@@ -302,8 +302,9 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         (rho, S, C, U, rho_Delta, h_x, h_y, sigma_rho, sigma_C, sigma_D, z_rho, z_rho_s, z_rho_Delta) of ALL cells measured at that time:
         z_rho uses the twin pairs of that group (N_a / N_b, each a clone of 2) and the cross-group sister measured then (N_cross singletons),
         N_clones_ta / N_clones_tb in total; z_rho_s and z_rho_Delta use the twin pairs. Then rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx,
-        delta (= rho_dag_xy - rho_dag_yx) and p_delta (its permutation p-value). Clones: rho, S, C, U, rho_Delta, h_x, h_y, sigma_rho,
-        sigma_C, sigma_D, z_rho, z_rho_s, z_rho_Delta. Every scenario adds inference_scenario (q_rho, q_rho_Delta with correction="bh").
+        delta (= |rho_dag_xy| - |rho_dag_yx|: > 0 = X -> Y stronger, < 0 = Y -> X stronger) and p_delta (its two-sided permutation
+        p-value, null built from the absolute correlations). Clones: rho, S, C, U, rho_Delta, h_x, h_y, sigma_rho, sigma_C, sigma_D,
+        z_rho, z_rho_s, z_rho_Delta. Every scenario adds inference_scenario (q_rho, q_rho_Delta with correction="bh").
         A gene without variance gives NaN in the statistics of its pairs (and in the cross-time columns, including p_delta).
     """
     if save_to is not None:
