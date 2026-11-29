@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 
 from matplotlib.colors import Normalize, LinearSegmentedColormap, ListedColormap
 from matplotlib.patches import FancyArrowPatch
+import matplotlib.patheffects as pe
 from adjustText import adjust_text
 
 # [2026-10-24 added: the direction rule shared with the ranked lists]
@@ -899,6 +900,23 @@ def plot_grn(
     edge_colors=None,
     # [2026-10-24 added: edge_signs]
     edge_signs=None,
+    # [2026-11-09 added: self-loops (autoregulation) of the diagonal]
+    show_self_loops=True,
+    # [2026-11-09 added: label placement and style]
+    label_distance=2.0,
+    label_fontweight="bold",
+    label_halo=False,
+    label_anchored=False,
+    # [2026-11-09 added: node_radius override, in data units; default None = automatic]
+    node_radius=None,
+    # [2026-11-09 added: loop_outward = self-loops point straight away from the centre of the graph, the label of such a node sits to the side of the loop]
+    loop_outward=False,
+    # [2026-11-09 added: node_styles = {node: dict(facecolor=..., edgecolor=..., linewidth=...)} to draw some nodes differently (e.g. miRNAs)]
+    node_styles=None,
+    # [2026-11-10 added: edge_linewidth = line width of the edges in points (default None: 2.0 x the figure scale); arrowhead sizes keep following the figure scale]
+    edge_linewidth=None,
+    # [2026-11-10 added: node_edge_width = width in points of the white outline of the nodes (default 2.0)]
+    node_edge_width=2.0,
 ):
     """
     Plot a signed, weighted directed GRN.
@@ -971,6 +989,25 @@ def plot_grn(
         weight; the colour still follows the weight. Edges not in the
         dict take the sign of their weight.
 
+    label_distance
+        Distance of the node label from the node centre, in node radii (default 2.0; smaller = closer to the node).
+
+    label_fontweight
+        Font weight of the node labels (default "bold").
+
+    label_anchored
+        Anchor each label by the edge of its text that faces the node (left-aligned on the right of a node, right-aligned on the left, bottom-aligned above, top-aligned below),
+        so a long name sits as close to the node as a short one (default False: the centre of the text is placed label_distance node radii from the node).
+
+    label_halo
+        Outline the node labels in white so that they stay readable where edges pass behind them (default False).
+
+    show_self_loops
+        Draw the non-zero diagonal entries matrix[i, i] (autoregulation) as a small loop on the
+        outward side of node i, ending in an arrowhead (activation) or a bar (repression), with
+        the colour, sign (edge_signs) and line style (edge_styles) of any other edge, keyed
+        (i, i). Default True.
+
     Notes
     -----
     `network_from_scenarios` builds the matrix, edge_styles,
@@ -1020,6 +1057,7 @@ def plot_grn(
             side_length,
         )
 
+    node_radius_override = node_radius                # [2026-11-09 added: user override kept before the automatic value]
     node_radius = max(
         0.012,
         min(
@@ -1027,6 +1065,8 @@ def plot_grn(
             0.15 / np.sqrt(n_nodes),
         ),
     )
+    if node_radius_override is not None:
+        node_radius = float(node_radius_override)
 
     if font_size is None:
         font_size = max(
@@ -1266,6 +1306,8 @@ def plot_grn(
     line_width = (
         2.0 * figure_scale
     )
+    if edge_linewidth is not None:
+        line_width = float(edge_linewidth)
 
     terminal_gap = (
         node_radius * 0.40
@@ -1603,12 +1645,14 @@ def plot_grn(
             )
 
             if edge_halo:
+                # [2026-11-09 changed: the white halo is drawn for the line only (arrowstyle "-"); with the old large white arrowhead it was bigger than the (smaller, filled) head
+                #  and cut a triangular notch out of neighbouring lines and bars]
                 ax.annotate(
                     "",
                     xy=arrow_end,
                     xytext=arrow_start,
                     arrowprops=dict(
-                        arrowstyle=arrow_style,
+                        arrowstyle="-" if not undirected else arrow_style,
                         color="white",
                         lw=line_width + 2.4,
                         connectionstyle=(
@@ -1620,45 +1664,159 @@ def plot_grn(
                     zorder=1.3,
                 )
 
-            ax.annotate(
-                "",
-                xy=arrow_end,
-                xytext=arrow_start,
-                arrowprops=dict(
-                    arrowstyle=arrow_style,
-                    color=color,
-                    lw=line_width,
-                    linestyle=line_style,
-                    connectionstyle=(
-                        connection_style
+            # [2026-11-09 replaced: a dashed / dotted line_style also broke the outline of the arrowhead (rough, "smudgy" heads);
+            #  now the shaft carries the line style and the arrowhead is drawn as a separate solid arrow]
+            # ax.annotate(
+            #     "",
+            #     xy=arrow_end,
+            #     xytext=arrow_start,
+            #     arrowprops=dict(
+            #         arrowstyle=arrow_style,
+            #         color=color,
+            #         lw=line_width,
+            #         linestyle=line_style,
+            #         connectionstyle=(
+            #             connection_style
+            #         ),
+            #         shrinkA=0,
+            #         shrinkB=0,
+            #     ),
+            #     zorder=2.0,
+            # )
+            if undirected:
+                ax.annotate(
+                    "",
+                    xy=arrow_end,
+                    xytext=arrow_start,
+                    arrowprops=dict(
+                        arrowstyle=arrow_style,
+                        color=color,
+                        lw=line_width,
+                        linestyle=line_style,
+                        connectionstyle=(
+                            connection_style
+                        ),
+                        shrinkA=0,
+                        shrinkB=0,
                     ),
-                    shrinkA=0,
-                    shrinkB=0,
-                ),
-                zorder=2.0,
-            )
+                    zorder=2.0,
+                )
+            else:
+                # [2026-11-09 changed: every activation edge is a plain line (any line style) ending in a solid filled triangle, the style of the
+                #  cycle diagrams (networks_cycles.pdf); the head is never dashed and has no outline]
+                # [2026-11-10 replaced: the shaft ran to the tip of the head, so its (thicker) end stuck out past the point of the triangle; it now stops at the base of the head (drawn below, after the geometry)]
+                # ax.annotate(
+                #     "",
+                #     xy=arrow_end,
+                #     xytext=arrow_start,
+                #     arrowprops=dict(
+                #         arrowstyle="-",
+                #         color=color,
+                #         lw=line_width,
+                #         linestyle=line_style,
+                #         connectionstyle=(
+                #             connection_style
+                #         ),
+                #         shrinkA=0,
+                #         shrinkB=0,
+                #     ),
+                #     zorder=2.0,
+                # )
+                tip = np.asarray(arrow_end, float)
+                tail = np.asarray(arrow_start, float)
+                control = (tail + tip) / 2 + curve_radius * np.array([tip[1] - tail[1], -(tip[0] - tail[0])])        # arc3 control point
+                head_length_here = node_radius * 0.60 * head_scale
+                # the head sits on the line: its axis is the chord of the last stretch of the (quadratic arc3) curve, as long as the head, so that the base of the head is centred on the line
+                t_grid = np.linspace(0.5, 1.0, 400)[:, None]
+                curve_points = (1 - t_grid) ** 2 * tail + 2 * (1 - t_grid) * t_grid * control + t_grid ** 2 * tip
+                base_point = curve_points[np.argmin(np.abs(np.linalg.norm(curve_points - tip, axis=1) - head_length_here))]
+                # shaft: the same quadratic arc3 curve from the tail up to a point just inside the base of the head (90 % of the head length from the tip), butt end
+                t_shaft = np.linspace(0.0, 1.0, 400)[:, None]
+                shaft = (1 - t_shaft) ** 2 * tail + 2 * (1 - t_shaft) * t_shaft * control + t_shaft ** 2 * tip
+                shaft = shaft[np.linalg.norm(shaft - tip, axis=1) > 0.9 * head_length_here]
+                ax.plot(shaft[:, 0], shaft[:, 1], color=color, lw=line_width, linestyle=line_style, solid_capstyle="butt", dash_capstyle="butt", zorder=2.0)
+                direction = (tip - base_point) / np.linalg.norm(tip - base_point)
+                ax.add_patch(_filled_head(tip, direction, head_length_here, node_radius * 0.26 * head_scale, color))
+
+    # --------------------------------------------------------
+    # Self-loops (autoregulation): a ring beside the node, away from the label
+    # --------------------------------------------------------
+    loop_label_angles = {}
+    if show_self_loops:
+        loop_centroid = np.mean([positions[node] for node in graph.nodes()], axis=0)
+        for node in range(n_nodes):
+            weight = float(matrix[node, node])
+            if weight == 0:
+                continue
+            edge = (node, node)
+            repression_loop = edge_signs.get(edge, weight) < 0
+            color = edge_colors.get(edge, colormap(color_norm(weight)))
+            line_style = edge_styles.get(edge, "solid")
+            centre_node = np.asarray(positions[node], float)
+            outward = centre_node - loop_centroid
+            outward = outward / np.linalg.norm(outward) if np.linalg.norm(outward) > 1e-6 else np.array([0.0, 1.0])
+            # direction of the loop and of the label: among candidate angles (every 10 degrees) take the one farthest from the other edges of this node
+            # (and, for the loop, from the label), closest to the outward direction in case of a tie
+            incident = [np.arctan2(*(np.asarray(positions[other], float) - centre_node)[::-1]) for other in set(graph.successors(node)) | set(graph.predecessors(node))]
+            outward_angle = np.arctan2(outward[1], outward[0])
+            candidates = outward_angle + np.deg2rad(np.arange(-180, 180, 10.0))
+            angular = lambda a, b: np.abs((a - b + np.pi) % (2 * np.pi) - np.pi)
+            def clearance(angle, others):
+                return min([angular(angle, o) for o in others] + [np.pi])
+            # [2026-11-09 changed: the label no longer moves for a node with a self-loop (so that the labels are the same in every panel of a figure, loops or not);
+            #  the loop keeps clear of the label, which sits straight outward, and of the other edges]
+            # loop_angle = max(candidates, key=lambda a: (min(clearance(a, incident), np.deg2rad(70.0)) - 0.15 * angular(a, outward_angle)))
+            # label_angle = max(candidates, key=lambda a: (min(clearance(a, incident + [loop_angle]), np.deg2rad(80.0)) - 0.15 * angular(a, outward_angle)))
+            # loop_label_angles[node] = label_angle
+            loop_angle = max(candidates, key=lambda a: (min(clearance(a, incident + [outward_angle]), np.deg2rad(70.0)) - 0.05 * angular(a, outward_angle)))
+            if loop_outward:                                                         # [2026-11-09 added] loop straight outward; label turned 65 degrees to the side with more free room
+                loop_angle = outward_angle
+                side = max([1.0, -1.0], key=lambda sgn: clearance(outward_angle + sgn * np.deg2rad(55.0), incident))
+                loop_label_angles[node] = outward_angle + side * np.deg2rad(55.0)
+            direction = np.array([np.cos(loop_angle), np.sin(loop_angle)])
+            # the loop is a teardrop (cubic Bezier) that leaves the node and comes back to it radially: it starts at angle +beta and ends at angle -beta around the loop direction,
+            # both points on the node circle; the arrowhead (or bar) at the end points straight at the node centre, its tip on the node edge
+            beta = np.deg2rad(32.0)
+            u_start = np.array([np.cos(loop_angle + beta), np.sin(loop_angle + beta)])
+            u_end = np.array([np.cos(loop_angle - beta), np.sin(loop_angle - beta)])
+            p0 = centre_node + node_radius * u_start
+            end_gap = node_radius * 0.12                                              # the arrowhead / bar stops short of the node, like the other edges
+            p3 = centre_node + (node_radius + end_gap) * u_end
+            reach = node_radius * 2.6
+            p1, p2 = p0 + u_start * reach, p3 + u_end * reach
+            t = np.linspace(0.0, 1.0, 160)[:, None]
+            curve = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
+            head_len = node_radius * 0.85
+            plain_loop = edge in undirected_edges                                    # [2026-11-10 added] an undirected self-loop: a plain loop, no arrowhead and no bar
+            if not repression_loop and not plain_loop:                               # the curve stops at the base of the filled arrowhead
+                curve = curve[np.linalg.norm(curve - p3, axis=1) > node_radius * 0.60 * head_scale * 0.9]
+            ax.plot(curve[:, 0], curve[:, 1], color=color, lw=line_width, linestyle=line_style, solid_capstyle="round", zorder=4.2)
+            if plain_loop:
+                pass
+            elif repression_loop:
+                inward = -u_end                                                      # from the loop end towards the node centre
+                normal = np.array([-inward[1], inward[0]])
+                half = node_radius * 0.55
+                ax.plot([p3[0] - normal[0] * half, p3[0] + normal[0] * half], [p3[1] - normal[1] * half, p3[1] + normal[1] * half],
+                        color=color, lw=line_width * 1.8, solid_capstyle="butt", zorder=4.3)
+            else:                                                                    # the head sits on the end of the curve: base centre = last curve point, tip = p3
+                base = curve[-1]
+                axis = (p3 - base) / np.linalg.norm(p3 - base)
+                ax.add_patch(_filled_head(p3, axis, node_radius * 0.60 * head_scale, node_radius * 0.26 * head_scale, color))
 
     # --------------------------------------------------------
     # Draw nodes
     # --------------------------------------------------------
     for node in graph.nodes():
-        ax.add_patch(
-            plt.Circle(
-                positions[node],
-                node_radius * 1.06,
-                facecolor="white",
-                edgecolor="none",
-                zorder=3.5,
-            )
-        )
-
+        # [2026-11-09 changed: one object per node (fill + white outline as its own edge); before: a white circle of 1.06 x the radius under a second circle]
+        # ax.add_patch(plt.Circle(positions[node], node_radius * 1.06, facecolor="white", edgecolor="none", zorder=3.5))
         ax.add_patch(
             plt.Circle(
                 positions[node],
                 node_radius,
-                facecolor=node_color,
-                edgecolor="white",
-                linewidth=1.3,
+                facecolor=(node_styles or {}).get(node, {}).get("facecolor", node_color),
+                edgecolor=(node_styles or {}).get(node, {}).get("edgecolor", "white"),
+                linewidth=(node_styles or {}).get(node, {}).get("linewidth", node_edge_width),
                 zorder=4.0,
             )
         )
@@ -1697,31 +1855,43 @@ def plot_grn(
                 [0.0, 1.0]
             )
 
+        if show_self_loops and node in loop_label_angles:                    # label of a node with a self-loop: the free direction chosen with the loop
+            label_direction = np.array([np.cos(loop_label_angles[node]), np.sin(loop_label_angles[node])])
+
         label_x = (
             x
             + label_direction[0]
             * node_radius
-            * 2.0
+            * label_distance * (2.0 if (loop_outward and node in loop_label_angles) else 1.0)
         )
 
         label_y = (
             y
             + label_direction[1]
             * node_radius
-            * 2.0
+            * label_distance * (2.0 if (loop_outward and node in loop_label_angles) else 1.0)
         )
+
+        if label_anchored:
+            ha = "left" if label_direction[0] > 0.35 else ("right" if label_direction[0] < -0.35 else "center")
+            va = "bottom" if label_direction[1] > 0.35 else ("top" if label_direction[1] < -0.35 else "center")
+        else:
+            ha, va = "center", "center"
 
         label_text = ax.text(
             label_x,
             label_y,
             node_labels[node],
-            ha="center",
-            va="center",
+            ha=ha,
+            va=va,
             fontsize=label_font_size,
             color=font_color,
-            fontweight="bold",
+            fontweight=label_fontweight,
             zorder=6,
         )
+
+        if label_halo:
+            label_text.set_path_effects([pe.withStroke(linewidth=3.2, foreground="white")])
 
         label_texts.append(
             label_text
@@ -2071,6 +2241,55 @@ def flat_t_head_arrow(start, end, color='red', linewidth=2, rad=0.2, abs_weight=
     t_xs = [tx - px * t_len, tx + px * t_len]
     t_ys = [ty - py * t_len, ty + py * t_len]
     ax.plot(t_xs, t_ys, color=color, linewidth=linewidth, solid_capstyle='round', zorder=2)
+
+def _filled_head(tip, direction, length, half_width, color):
+    """Solid filled triangular arrowhead: tip at `tip`, pointing along the unit vector `direction`, no outline (the head of the cycle diagrams of the paper)."""
+    direction = np.asarray(direction, float)
+    normal = np.array([-direction[1], direction[0]])
+    base = np.asarray(tip, float) - direction * length
+    return plt.Polygon([np.asarray(tip, float), base + normal * half_width, base - normal * half_width], closed=True, facecolor=color, edgecolor="none", linewidth=0, zorder=2.2)
+
+
+def low_crossing_circle(n_nodes, edges, radius=0.36, centre=(0.5, 0.5), n_restarts=12, n_steps=2500, seed=0):
+    """Circular layout (the one of plot_grn, clockwise from the upper left) whose order of the nodes has few crossing edges.
+
+    n_nodes : number of nodes (0 ... n_nodes - 1);  edges : iterable of (source, target), self-loops and the direction ignored.
+    The order is searched by simulated annealing (swapping two nodes) on the number of crossing chords, with a small extra cost for the circular distance
+    between linked nodes so that neighbours stay next to each other. Returns {node: (x, y)}, to be passed to plot_grn as fixed_pos (the same dict can be used for several panels).
+    """
+    chords = sorted({tuple(sorted((int(a), int(b)))) for a, b in edges if a != b})
+    rng = np.random.default_rng(seed)
+
+    def cost(order):
+        place = np.empty(n_nodes, dtype=int)
+        place[order] = np.arange(n_nodes)
+        crossings = 0
+        for i in range(len(chords)):
+            a, b = sorted((place[chords[i][0]], place[chords[i][1]]))
+            for j in range(i + 1, len(chords)):
+                c, d = place[chords[j][0]], place[chords[j][1]]
+                if len({a, b, c, d}) == 4 and ((a < c < b) != (a < d < b)):
+                    crossings += 1
+        length = sum(min(abs(place[u] - place[v]), n_nodes - abs(place[u] - place[v])) for u, v in chords)
+        return crossings + 0.01 * length
+
+    best_order, best_cost = None, np.inf
+    for _ in range(n_restarts):
+        order = rng.permutation(n_nodes)
+        current = cost(order)
+        for step in range(n_steps):
+            temperature = 1.5 * (1 - step / n_steps) + 0.02
+            i, j = rng.choice(n_nodes, 2, replace=False)
+            trial = order.copy()
+            trial[i], trial[j] = trial[j], trial[i]
+            new = cost(trial)
+            if new <= current or rng.random() < np.exp((current - new) / temperature):
+                order, current = trial, new
+        if current < best_cost:
+            best_order, best_cost = order.copy(), current
+    angles = np.linspace(3.0 * np.pi / 4.0, 3.0 * np.pi / 4.0 - 2.0 * np.pi, n_nodes, endpoint=False)
+    return {int(node): np.array([centre[0] + radius * np.cos(angles[k]), centre[1] + radius * np.sin(angles[k])]) for k, node in enumerate(best_order)}
+
 
 def polygon_layout(gene_list, radius=1.0):
     n = len(gene_list)
