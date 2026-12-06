@@ -67,7 +67,7 @@ clone label per cell (singletons allowed) instead of (N, 2) arrays and follow th
   h_x, h_y are floored at 0. For clones that all have two cells and no singletons these are exactly the formulas of `twin_stats`.
   The values are used as given: normalise (e.g. CP10k) before calling.
 
-Variance (`variance=`, every function that returns z-scores; [2026-11-18]):
+Variance (`variance=`, every function that returns z-scores; [2026-11-18]; [2026-12-03] "sandwich" removed, see below):
   "exact"     ([2026-11-22] default) z_rho and z_rho_s with the package SDs (formulas above); z_rho_Delta with the EXACT within-clone permutation
               SD (null: inside every clone the values of one gene are permuted among its cells; ranks do not change)
                   sigma_D^2 = sum_{n_c>=2} 4 SS_x,c SS_y,c / (n_c - 1)^3 / (dd_x dd_y),   twins: sum d_x^2 d_y^2 / (sum d_x^2 sum d_y^2)
@@ -84,34 +84,35 @@ Variance (`variance=`, every function that returns z-scores; [2026-11-18]):
               Why: the package SD of rho_Delta assumes every clone has average spread and that the sizes of x's and y's within-clone differences
               are independent; with a zero floor (mutual repression) or branches (drift) it is wrong in either direction (simulations: package SD
               1.48x the true SD in mutual repression, exact 0.99x), and with few contributing clones the bell curve fails (FM01 pairs with n_eff < 10:
-              tails at |z| > 3.29 up to 4x nominal). The sandwich was not adopted (it collapses for rarely co-expressed genes).
+              tails at |z| > 3.29 up to 4x nominal). The sandwich variance was not adopted (it collapses for rarely co-expressed genes) and was removed on 2026-12-03.
   "package"   (the default before 2026-11-22) the formulas above.
-  "sandwich"  the standard deviation of each correlation is estimated from the data (influence-function / sandwich variance), with
-              the independent unit as the observation: for rho one clone (singletons included), for rho_s and rho_Delta one
-              clone with n_c >= 2 (all its within-clone pairs together), for rho_dag one cross clone. For a correlation
-              r = mean(x y) of standardised values, u_unit = (sum of x y over the unit) - r (sum of x^2 + y^2 over the unit) / 2 with the
-              same weights as the estimate, and Var(r) = var(u) / (number of units). No distribution is assumed and the twin dependence
-              stays inside a unit, so no h correction is needed. sigma_rho, sigma_rho_s, sigma_D then hold the sandwich SDs and
-              z_rho = rho / sigma_rho, z_rho_s = sign(S) rho_s / sigma_rho_s, z_rho_Delta = rho_Delta / sigma_D, z_dag = rho_dag / sigma_dag.
-              With several time points it also adds sigma_dag_xy, sigma_dag_yx and the direction test
-              z_dir_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag_xy^2 + sigma_rho_s_tb^2) (z_dir_yx likewise); a direction is supported when
-              z_dir > 1.96 (the cross group and the twin pairs at t_b are different clones, so the variances add).
-              The point estimates (rho, S, rho_s, rho_Delta, rho_dag) are identical in both modes; only the standard deviations differ.
-              Low expression [2026-11-19]: when gene_x or gene_y is expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the
-              cells of a statistic, that pair uses the PACKAGE standard deviations instead (sigma_rho, sigma_rho_s, sigma_D from the formulas
-              above, sigma_dag = 1 / sqrt(N_cross - 1)), so all its z-scores and z_dir are package-based. The result also gets the column
-              low_expression (gene below the threshold in the cells used; twin_stats adds the key) and a warning names the genes.
-              Why: checked against the spread over independent simulated systems (figures 2-4) and a re-ranking clone bootstrap (parameter
-              scan, 2026-11-19): the sandwich matches both for well-expressed genes (ranking over all cells adds nothing measurable), but with
-              few expressed cells any data-based SD (sandwich or bootstrap) is unstable and often far too small: no-regulation false
-              positives 18-20% at <= 1% expressed cells, 6-9% at 1-2%, while the package formulas stay at ~5%.
-              # [2026-11-19 replaced: the flag only warned]
-              # Expression check: with "sandwich", a gene expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the cells used is
-              # flagged: the result gets the column low_expression (True when gene_x or gene_y is below the threshold; twin_stats adds the key
-              # low_expression) and a warning names the genes and asks to switch them to variance="package".
-              # Checked against the spread over independent simulated systems (figures 2-4 and the parameter scan): calibrated for
-              # z_rho_Delta and z_dir; for z_rho, z_rho_s and z_dag it is too small when a gene is almost never expressed (mean mRNA below
-              # about 0.02 per cell), which raises false positives there.
+  [2026-12-03 removed (user: "remove sandwich from the score entirely - it is a terrible estimate"); the former text:]
+  #   "sandwich"  the standard deviation of each correlation is estimated from the data (influence-function / sandwich variance), with
+  #               the independent unit as the observation: for rho one clone (singletons included), for rho_s and rho_Delta one
+  #               clone with n_c >= 2 (all its within-clone pairs together), for rho_dag one cross clone. For a correlation
+  #               r = mean(x y) of standardised values, u_unit = (sum of x y over the unit) - r (sum of x^2 + y^2 over the unit) / 2 with the
+  #               same weights as the estimate, and Var(r) = var(u) / (number of units). No distribution is assumed and the twin dependence
+  #               stays inside a unit, so no h correction is needed. sigma_rho, sigma_rho_s, sigma_D then hold the sandwich SDs and
+  #               z_rho = rho / sigma_rho, z_rho_s = sign(S) rho_s / sigma_rho_s, z_rho_Delta = rho_Delta / sigma_D, z_dag = rho_dag / sigma_dag.
+  #               With several time points it also adds sigma_dag_xy, sigma_dag_yx and the direction test
+  #               z_dir_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag_xy^2 + sigma_rho_s_tb^2) (z_dir_yx likewise); a direction is supported when
+  #               z_dir > 1.96 (the cross group and the twin pairs at t_b are different clones, so the variances add).
+  #               The point estimates (rho, S, rho_s, rho_Delta, rho_dag) are identical in both modes; only the standard deviations differ.
+  #               Low expression [2026-11-19]: when gene_x or gene_y is expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the
+  #               cells of a statistic, that pair uses the PACKAGE standard deviations instead (sigma_rho, sigma_rho_s, sigma_D from the formulas
+  #               above, sigma_dag = 1 / sqrt(N_cross - 1)), so all its z-scores and z_dir are package-based. The result also gets the column
+  #               low_expression (gene below the threshold in the cells used; twin_stats adds the key) and a warning names the genes.
+  #               Why: checked against the spread over independent simulated systems (figures 2-4) and a re-ranking clone bootstrap (parameter
+  #               scan, 2026-11-19): the sandwich matches both for well-expressed genes (ranking over all cells adds nothing measurable), but with
+  #               few expressed cells any data-based SD (sandwich or bootstrap) is unstable and often far too small: no-regulation false
+  #               positives 18-20% at <= 1% expressed cells, 6-9% at 1-2%, while the package formulas stay at ~5%.
+  #               # [2026-11-19 replaced: the flag only warned]
+  #               # Expression check: with "sandwich", a gene expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the cells used is
+  #               # flagged: the result gets the column low_expression (True when gene_x or gene_y is below the threshold; twin_stats adds the key
+  #               # low_expression) and a warning names the genes and asks to switch them to variance="package".
+  #               # Checked against the spread over independent simulated systems (figures 2-4 and the parameter scan): calibrated for
+  #               # z_rho_Delta and z_dir; for z_rho, z_rho_s and z_dag it is too small when a gene is almost never expressed (mean mRNA below
+  #               # about 0.02 per cell), which raises false positives there.
 
 Requires : numpy, pandas, scipy.
 Example  : from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
@@ -133,9 +134,10 @@ from scipy.stats import norm
 # STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "S", "C", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]   # [2026-11-18 renamed: C -> rho_s]
 STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "S", "rho_s", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]
 # VARIANCES = ("package", "sandwich")                                  # [2026-11-18] see "Variance" in the module header   # [2026-11-22 replaced: + "exact" (new default)]
-VARIANCES = ("exact", "package", "sandwich")                         # [2026-11-22] see "Variance" in the module header
+# VARIANCES = ("exact", "package", "sandwich")                       # [2026-11-22] see "Variance" in the module header   # [2026-12-03 replaced: sandwich removed]
+VARIANCES = ("exact", "package")                                     # [2026-12-03] see "Variance" in the module header (no "sandwich")
 DEFAULT_VARIANCE = "exact"                                           # [2026-11-22] new default (user decision 2026-11-22)
-MIN_EXPRESSED_FRACTION = 0.05                                        # [2026-11-18] sandwich: genes expressed in fewer cells are flagged
+# MIN_EXPRESSED_FRACTION = 0.05                                        # [2026-11-18] sandwich: genes expressed in fewer cells are flagged      [2026-12-03 removed with the sandwich variance]
 N_EFF_MIN = 20                                                       # [2026-11-22] exact: z_rho_Delta uses the normal p when n_eff >= N_EFF_MIN, else the shuffle p
 # SHUFFLE_START, SHUFFLE_MAX, SHUFFLE_CHUNK = 10_000, 1_000_000, 10_000  # [2026-11-22] adaptive number of within-clone shuffles   # [2026-11-22 replaced: cap 1e6 -> 1e5 (cost)]
 SHUFFLE_START, SHUFFLE_MAX, SHUFFLE_CHUNK = 10_000, 100_000, 10_000  # [2026-11-22] adaptive number of within-clone shuffles (see exact_shuffle_p_rho_Delta);
@@ -148,28 +150,29 @@ def expressed_fraction(values):
     return (np.asarray(values, float) > 0).mean(axis=0)
 
 
-def _warn_low_expression(genes, fractions):
-    """[2026-11-18] Warning for genes expressed in fewer than MIN_EXPRESSED_FRACTION of the cells under the sandwich variance."""
-    import warnings
-    low = [f"{g} ({100 * f:.1f}%)" for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION]
-    if low:
-        warnings.warn(f"variance='sandwich': {len(low)} gene(s) expressed in fewer than {100 * MIN_EXPRESSED_FRACTION:.0f}% of the cells: "
-                      + ", ".join(low[:20]) + (" ..." if len(low) > 20 else "")
-                      # + ". The sandwich standard deviation is unreliable for such genes (too small: false positives); switch their pairs to "
-                      #   "variance='package'. Their pairs are marked in the column low_expression.", stacklevel=3)   # [2026-11-19 replaced: automatic package SD]
-                      + ". The sandwich standard deviation is unreliable for such genes (too small: false positives), so their pairs use the "
-                        "package standard deviations; they are marked in the column low_expression.", stacklevel=3)
-    return {g for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION}
-
-
-def _low_expressed(*values):
-    """[2026-11-19] True when any of the given value arrays has fewer than MIN_EXPRESSED_FRACTION of its cells > 0 (sandwich -> package SD)."""
-    return bool(min(float(expressed_fraction(np.ravel(np.asarray(v, float)))) for v in values) < MIN_EXPRESSED_FRACTION)
+# def _warn_low_expression(genes, fractions):      [2026-12-03 removed with the sandwich variance (_warn_low_expression, _low_expressed)]
+    # """[2026-11-18] Warning for genes expressed in fewer than MIN_EXPRESSED_FRACTION of the cells under the sandwich variance."""
+    # import warnings
+    # low = [f"{g} ({100 * f:.1f}%)" for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION]
+    # if low:
+        # warnings.warn(f"variance='sandwich': {len(low)} gene(s) expressed in fewer than {100 * MIN_EXPRESSED_FRACTION:.0f}% of the cells: "
+                      # + ", ".join(low[:20]) + (" ..." if len(low) > 20 else "")
+                      # # + ". The sandwich standard deviation is unreliable for such genes (too small: false positives); switch their pairs to "
+                      # #   "variance='package'. Their pairs are marked in the column low_expression.", stacklevel=3)   # [2026-11-19 replaced: automatic package SD]
+                      # + ". The sandwich standard deviation is unreliable for such genes (too small: false positives), so their pairs use the "
+                        # "package standard deviations; they are marked in the column low_expression.", stacklevel=3)
+    # return {g for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION}
+# 
+# 
+# def _low_expressed(*values):
+    # """[2026-11-19] True when any of the given value arrays has fewer than MIN_EXPRESSED_FRACTION of its cells > 0 (sandwich -> package SD)."""
+    # return bool(min(float(expressed_fraction(np.ravel(np.asarray(v, float)))) for v in values) < MIN_EXPRESSED_FRACTION)
 
 
 def _check_variance(variance):
     if variance not in VARIANCES:
-        raise ValueError(f"variance must be one of {VARIANCES}")
+        # raise ValueError(f"variance must be one of {VARIANCES}")      [2026-12-03 replaced: say that the sandwich variance was removed]
+        raise ValueError(f"variance must be one of {VARIANCES}" + (" (the sandwich variance was removed on 2026-12-03)" if variance == "sandwich" else ""))
 
 
 def average_rank(values):
@@ -184,8 +187,8 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
     """Statistics of two genes in N twin pairs. x, y: arrays of shape (N, 2). Returns a dictionary with the keys of STAT_COLUMNS.
     variance: "exact" ([2026-11-22] default: package SDs for rho and rho_s, exact within-pair SD of rho_Delta
     sqrt(sum d_x^2 d_y^2 / (sum d_x^2 sum d_y^2)), adds sigma_D, n_eff, p_rho_Delta, B_rho_Delta), "package" (the formulas of the module
-    header) or "sandwich" (standard deviations from the data, see the header).
-    warn: with "sandwich", warn when x or y is expressed in fewer than MIN_EXPRESSED_FRACTION of the cells (the key low_expression is always set)."""
+    header). [2026-12-03] "sandwich" removed.
+    warn: no effect since 2026-12-03 (it warned on low expression under the sandwich variance); kept so that calls with warn= still work."""
     _check_variance(variance)
     n = len(x)
     rx = average_rank(x.ravel()).reshape(n, 2)
@@ -211,16 +214,16 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
         sigma_delta = ex["sigma_D"]
         extra.update(sigma_D=sigma_delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], B_rho_Delta=ex["B_rho_Delta"],
                      sigma_rho_s=sigma_C)                            # package SD of rho_s (needed for z_dir); sigma_C is the package value here
-    if variance == "sandwich":                                       # [2026-11-18] same twin pairs as clones of two (same ranks and estimates)
-        sd = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="sandwich")
-        # sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
-        sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]
-        fractions = [float(expressed_fraction(np.ravel(x))), float(expressed_fraction(np.ravel(y)))]
-        extra["low_expression"] = bool(min(fractions) < MIN_EXPRESSED_FRACTION)
-        # extra["sigma_C"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir   # [2026-11-18 renamed: C -> rho_s]
-        extra["sigma_rho_s"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir
-        if warn:
-            _warn_low_expression(["x", "y"], fractions)
+    # if variance == "sandwich":                                       # [2026-11-18] same twin pairs as clones of two (same ranks and estimates)      [2026-12-03 removed: sandwich variance]
+        # sd = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="sandwich")
+        # # sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
+        # sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]
+        # fractions = [float(expressed_fraction(np.ravel(x))), float(expressed_fraction(np.ravel(y)))]
+        # extra["low_expression"] = bool(min(fractions) < MIN_EXPRESSED_FRACTION)
+        # # extra["sigma_C"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir   # [2026-11-18 renamed: C -> rho_s]
+        # extra["sigma_rho_s"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir
+        # if warn:
+            # _warn_low_expression(["x", "y"], fractions)
     return dict(**extra,
         z_rho=S / sigma_rho,
         # z_rho_s=np.sign(S) * C / np.sqrt((1 + S * S + hx_pos * hy_pos) / (2 * n)),   # [2026-11-18 replaced: sigma_C named, sandwich option]
@@ -255,7 +258,9 @@ def twin_stats_or_nan(x, y, variance=DEFAULT_VARIANCE, warn=True):
         # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True} if variance == "sandwich" else {})   # [2026-11-18 replaced: + sigma_C, sigma_D keys]
         # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_C": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})   # [2026-11-18 renamed: C -> rho_s]
         # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_rho_s": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})   # [2026-11-22 replaced: + exact keys]
-        return ({name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_rho_s": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})
+        # return ({name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_rho_s": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})
+        #         | ({"sigma_D": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "B_rho_Delta": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}))      [2026-12-03 replaced: sandwich removed]
+        return ({name: np.nan for name in STAT_COLUMNS}
                 | ({"sigma_D": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "B_rho_Delta": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}))
     with np.errstate(all="ignore"):
         # return twin_stats(x, y)
@@ -432,11 +437,11 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         "multiple_time_points": which gene pairs get the cross-time correlation (z_dag_xy, z_dag_yx, delta, p_delta):
         "all" (default) every pair; "significant_rho" pairs whose z_rho is significant at t_b; "regulation" pairs in inference scenario
         2 or 3 at t_b. The other pairs get NaN in these columns (and skip the permutations).
-    variance : {"exact", "package", "sandwich"}
+    variance : {"exact", "package"}
         How the standard deviations of the z-scores are computed (see "Variance" in the module header). [2026-11-22] "exact" (default):
         package SDs for rho and rho_s, the exact within-clone SD for rho_Delta with n_eff and p_rho_Delta (normal if n_eff >= N_EFF_MIN,
         else exact shuffle p), the exact re-pairing SD for rho_dag, and z_dir with several time points. "package": the formulas of the module
-        header (the default before 2026-11-22). "sandwich" [2026-11-18]: estimated from the data.
+        header (the default before 2026-11-22). [2026-12-03] "sandwich" (data-based SDs, added 2026-11-18) removed.
     include_singletons : bool
         [2026-11-22] False (default): z_rho and every other statistic use only cells of clones with >= 2 cells (ranked among themselves);
         with several time points the cross-group sisters no longer enter the statistics at t_a / t_b. True: singletons (and the cross-group
@@ -496,11 +501,11 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     for label, names in (("genes", genes), ("regulators", regulators), ("targets", targets)):
         if names is not None and len(set(names)) != len(list(names)):
             raise ValueError(f"duplicate names in {label}: " + ", ".join(sorted({n for n in names if list(names).count(n) > 1})))
-    low_genes = set()
-    if variance == "sandwich":                                       # [2026-11-18] expression check of the cells used
-        cells_used = table if time_points is None or "time_step" not in table.columns else table[table["time_step"].isin(list(time_points))]
-        names = list(dict.fromkeys(list(genes) + list(regulators or []) + list(targets or [])))
-        low_genes = _warn_low_expression(names, expressed_fraction(cells_used[names].to_numpy(float)))
+    # low_genes = set()      [2026-12-03 removed: expression check of the sandwich variance]
+    # if variance == "sandwich":                                       # [2026-11-18] expression check of the cells used
+        # cells_used = table if time_points is None or "time_step" not in table.columns else table[table["time_step"].isin(list(time_points))]
+        # names = list(dict.fromkeys(list(genes) + list(regulators or []) + list(targets or [])))
+        # low_genes = _warn_low_expression(names, expressed_fraction(cells_used[names].to_numpy(float)))
     if scenario == "clones":
         # [2026-10-23 replaced: correction (BH on z_rho) added]
         # return _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds)
@@ -508,7 +513,8 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         # frame = _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance)   # [2026-11-22 replaced]
         frame = _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance, include_singletons,
                               max_shuffles)
-        return _flag_low_expression(frame, low_genes, variance)
+        # return _flag_low_expression(frame, low_genes, variance)      [2026-12-03 replaced: sandwich removed]
+        return frame
     if time_points is None:
         raise ValueError("time_points is required for twin-pair tables")
     time_points = sorted(time_points)
@@ -530,7 +536,8 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         # frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr)   # [2026-11-22 replaced: + p]
         frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
         # return frame   # [2026-11-18 replaced: expression flag of the sandwich variance]
-        return _flag_low_expression(frame.drop(columns=["low_expression"], errors="ignore"), low_genes, variance)
+        # return _flag_low_expression(frame.drop(columns=["low_expression"], errors="ignore"), low_genes, variance)      [2026-12-03 replaced: sandwich removed]
+        return frame
 
     # [2026-10-23 replaced: cross-time correlations can be limited to chosen pairs (cross_correlation_pairs); two passes]
     # for t_a, t_b in combinations(time_points, 2):
@@ -649,8 +656,8 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     # [2026-11-01 replaced: z_gamma added (z-score of delta against its permutation null)]
     # cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta"]
     cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta", "z_gamma"]
-    if variance == "sandwich":                                       # [2026-11-18] sandwich SDs of rho_dag and the direction test
-        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "z_dir_xy", "z_dir_yx"]
+    # if variance == "sandwich":                                       # [2026-11-18] sandwich SDs of rho_dag and the direction test      [2026-12-03 removed: sandwich variance]
+        # cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "z_dir_xy", "z_dir_yx"]
     if variance == "exact":                                          # [2026-11-22] exact re-pairing SD of rho_dag, z_dir with covariance
         cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "cov_dir_xy", "cov_dir_yx", "z_dir_xy", "z_dir_yx"]
     for column in cross_columns:
@@ -696,16 +703,16 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
             # [2026-11-18 replaced: variance option (sandwich SD of rho_dag, direction test z_dir)]
 #           frame.loc[i, cross_columns] = [rho_xy, rho_yx, rho_xy * np.sqrt(len(cross) - 1), rho_yx * np.sqrt(len(cross) - 1), delta, p_delta, z_gamma]
             values = [rho_xy, rho_yx, rho_xy * np.sqrt(len(cross) - 1), rho_yx * np.sqrt(len(cross) - 1), delta, p_delta, z_gamma]
-            if variance == "sandwich":
-                sd_xy, sd_yx = _sandwich_sd_of_correlation(xa, yb), _sandwich_sd_of_correlation(ya, xb)
-                if _low_expressed(at_a(gx), at_a(gy), at_b(gx), at_b(gy)):   # [2026-11-19] low expression in the cross cells: package SD
-                    sd_xy = sd_yx = 1 / np.sqrt(len(cross) - 1)
-                # sd_C = frame.at[i, "sigma_C_tb"]   # [2026-11-18 renamed: C -> rho_s]
-                sd_C = frame.at[i, "sigma_rho_s_tb"]
-                # c_tb = abs(frame.at[i, "C_tb"])   # [2026-11-18 renamed: C -> rho_s]
-                c_tb = abs(frame.at[i, "rho_s_tb"])
-                values[2], values[3] = rho_xy / sd_xy, rho_yx / sd_yx
-                values += [sd_xy, sd_yx, (abs(rho_xy) - c_tb) / np.sqrt(sd_xy ** 2 + sd_C ** 2), (abs(rho_yx) - c_tb) / np.sqrt(sd_yx ** 2 + sd_C ** 2)]
+            # if variance == "sandwich":      [2026-12-03 removed: sandwich variance]
+                # sd_xy, sd_yx = _sandwich_sd_of_correlation(xa, yb), _sandwich_sd_of_correlation(ya, xb)
+                # if _low_expressed(at_a(gx), at_a(gy), at_b(gx), at_b(gy)):   # [2026-11-19] low expression in the cross cells: package SD
+                    # sd_xy = sd_yx = 1 / np.sqrt(len(cross) - 1)
+                # # sd_C = frame.at[i, "sigma_C_tb"]   # [2026-11-18 renamed: C -> rho_s]
+                # sd_C = frame.at[i, "sigma_rho_s_tb"]
+                # # c_tb = abs(frame.at[i, "C_tb"])   # [2026-11-18 renamed: C -> rho_s]
+                # c_tb = abs(frame.at[i, "rho_s_tb"])
+                # values[2], values[3] = rho_xy / sd_xy, rho_yx / sd_yx
+                # values += [sd_xy, sd_yx, (abs(rho_xy) - c_tb) / np.sqrt(sd_xy ** 2 + sd_C ** 2), (abs(rho_yx) - c_tb) / np.sqrt(sd_yx ** 2 + sd_C ** 2)]
             if variance == "exact":
                 # exact re-pairing SD of rho_dag: sqrt(V V' / (m - 1)) with V, V' the variances of the standardised cross-group ranks = 1,
                 # i.e. 1 / sqrt(N_cross - 1) (= the package value; z_dag unchanged)
@@ -716,7 +723,8 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
                 values += [sd_dag, sd_dag, cov_xy, cov_yx, z_dir(rho_xy, rs_tb, sd_dag, sd_rs, cov_xy), z_dir(rho_yx, rs_tb, sd_dag, sd_rs, cov_yx)]
             frame.loc[i, cross_columns] = values
     # return frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]]   # [2026-11-18 replaced: expression flag]
-    return _flag_low_expression(frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]], low_genes, variance)
+    # return _flag_low_expression(frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]], low_genes, variance)      [2026-12-03 replaced: sandwich removed]
+    return frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]]
 
 
 def jackknife_covariance_rho_dag_rho_s(cross_clones, cross_terms, twin_clones, twin_terms):
@@ -751,23 +759,23 @@ def z_dir(rho_dag, rho_s, sd_dag, sd_rho_s, cov=0.0):
     return (np.abs(rho_dag) - np.abs(rho_s)) / np.sqrt(var)
 
 
-def _flag_low_expression(frame, low_genes, variance):
-    """[2026-11-18] Sandwich variance: column low_expression = gene_x or gene_y expressed in fewer than MIN_EXPRESSED_FRACTION of the cells."""
-    if variance == "sandwich":
-        frame = frame.copy()                                         # (a slice of the result: avoid pandas' chained-assignment warning)
-        frame["low_expression"] = frame["gene_x"].isin(low_genes) | frame["gene_y"].isin(low_genes)
-    return frame
-
-
-def _sandwich_sd_of_correlation(a, b):
-    """[2026-11-18] Sandwich SD of the correlation of two arrays of centred ranks of independent units (one value each)."""
-    x, y = a / np.sqrt((a ** 2).mean()), b / np.sqrt((b ** 2).mean())
-    r = (x * y).mean()
-    u = x * y - r * (x ** 2 + y ** 2) / 2
-    return np.sqrt(u.var(ddof=1) / len(u))
-
-
-# ---------------------------------------------------------------------------- clones of any size, singletons included
+# def _flag_low_expression(frame, low_genes, variance):      [2026-12-03 removed with the sandwich variance (_flag_low_expression, _sandwich_sd_of_correlation)]
+    # """[2026-11-18] Sandwich variance: column low_expression = gene_x or gene_y expressed in fewer than MIN_EXPRESSED_FRACTION of the cells."""
+    # if variance == "sandwich":
+        # frame = frame.copy()                                         # (a slice of the result: avoid pandas' chained-assignment warning)
+        # frame["low_expression"] = frame["gene_x"].isin(low_genes) | frame["gene_y"].isin(low_genes)
+    # return frame
+# 
+# 
+# def _sandwich_sd_of_correlation(a, b):
+    # """[2026-11-18] Sandwich SD of the correlation of two arrays of centred ranks of independent units (one value each)."""
+    # x, y = a / np.sqrt((a ** 2).mean()), b / np.sqrt((b ** 2).mean())
+    # r = (x * y).mean()
+    # u = x * y - r * (x ** 2 + y ** 2) / 2
+    # return np.sqrt(u.var(ddof=1) / len(u))
+# 
+# 
+# # ---------------------------------------------------------------------------- clones of any size, singletons included
 def weighted_ranks(values, weights):
     """Weighted mid-ranks of a 1-d array: for each value the weight of all smaller values plus half the weight of its ties."""
     _, inverse = np.unique(values, return_inverse=True)
@@ -916,36 +924,36 @@ def _gene_block(structure, values):
     d = ra - rb
     Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
     return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=(s.w[:, None] * Rc ** 2).sum(0), d=d, dd=(s.wp[:, None] * d ** 2).sum(0),
-                frac=expressed_fraction(values),                    # [2026-11-19] fraction of cells > 0 (low-expression fallback of the sandwich)
+                # frac=expressed_fraction(values),                  # [2026-11-19] fraction of cells > 0 (low-expression fallback of the sandwich)      [2026-12-03 removed with the sandwich]
                 R=R,                                                # [2026-11-22] cell ranks (shuffle p of rho_Delta)
                 Cd=np.asarray(Gp @ d ** 2))                         # [2026-11-22] per twin clone: sum of squared within-clone rank differences = n_c SS_c
 
 
-def _sandwich_sds(s, bx, by, rho, C, rho_Delta):
-    """[2026-11-18] Sandwich SDs (nx, ny) of rho (unit = clone), rho_s and rho_Delta (unit = twin clone) of every pair of two gene blocks.
-    For each statistic r = sum(weight * x * y) / (number of units) of standardised values, u_unit = sum over the unit of weight * (x y - r (x^2 + y^2) / 2),
-    Var(r) = var(u) / (number of units)."""
-    G = sparse.csr_matrix((np.ones(s.n_cells), (s.clone_of_cell, np.arange(s.n_cells))), shape=(s.N1, s.n_cells))
-    Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
-    w, wp = s.w[:, None], s.wp[:, None]
-    xc, yc = bx["Rc"] / np.sqrt(bx["v"] / s.N1), by["Rc"] / np.sqrt(by["v"] / s.N1)
-    xa, xb = bx["ra"] / np.sqrt(bx["M"] / s.Nt), bx["rb"] / np.sqrt(bx["M"] / s.Nt)
-    ya, yb = by["ra"] / np.sqrt(by["M"] / s.Nt), by["rb"] / np.sqrt(by["M"] / s.Nt)
-    px, py = bx["d"] / np.sqrt(bx["dd"] / s.Nt), by["d"] / np.sqrt(by["dd"] / s.Nt)
-    sq_c_y = G @ (w * yc ** 2)
-    sq_t_y = Gp @ (wp * 0.5 * (ya ** 2 + yb ** 2))
-    sq_d_y = Gp @ (wp * py ** 2)
-    # out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_C", "sigma_D")}   # [2026-11-18 renamed: C -> rho_s]
-    out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_rho_s", "sigma_D")}
-    for i in range(xc.shape[1]):
-        u = G @ (w * xc[:, [i]] * yc) - rho[i] * ((G @ (w[:, 0] * xc[:, i] ** 2))[:, None] + sq_c_y) / 2
-        out["sigma_rho"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.N1)
-        u = Gp @ (wp * 0.5 * (xa[:, [i]] * yb + xb[:, [i]] * ya)) - C[i] * ((Gp @ (wp[:, 0] * 0.5 * (xa[:, i] ** 2 + xb[:, i] ** 2)))[:, None] + sq_t_y) / 2
-        # out["sigma_C"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)   # [2026-11-18 renamed: C -> rho_s]
-        out["sigma_rho_s"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
-        u = Gp @ (wp * px[:, [i]] * py) - rho_Delta[i] * ((Gp @ (wp[:, 0] * px[:, i] ** 2))[:, None] + sq_d_y) / 2
-        out["sigma_D"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
-    return out
+# def _sandwich_sds(s, bx, by, rho, C, rho_Delta):      [2026-12-03 removed: sandwich variance]
+    # """[2026-11-18] Sandwich SDs (nx, ny) of rho (unit = clone), rho_s and rho_Delta (unit = twin clone) of every pair of two gene blocks.
+    # For each statistic r = sum(weight * x * y) / (number of units) of standardised values, u_unit = sum over the unit of weight * (x y - r (x^2 + y^2) / 2),
+    # Var(r) = var(u) / (number of units)."""
+    # G = sparse.csr_matrix((np.ones(s.n_cells), (s.clone_of_cell, np.arange(s.n_cells))), shape=(s.N1, s.n_cells))
+    # Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
+    # w, wp = s.w[:, None], s.wp[:, None]
+    # xc, yc = bx["Rc"] / np.sqrt(bx["v"] / s.N1), by["Rc"] / np.sqrt(by["v"] / s.N1)
+    # xa, xb = bx["ra"] / np.sqrt(bx["M"] / s.Nt), bx["rb"] / np.sqrt(bx["M"] / s.Nt)
+    # ya, yb = by["ra"] / np.sqrt(by["M"] / s.Nt), by["rb"] / np.sqrt(by["M"] / s.Nt)
+    # px, py = bx["d"] / np.sqrt(bx["dd"] / s.Nt), by["d"] / np.sqrt(by["dd"] / s.Nt)
+    # sq_c_y = G @ (w * yc ** 2)
+    # sq_t_y = Gp @ (wp * 0.5 * (ya ** 2 + yb ** 2))
+    # sq_d_y = Gp @ (wp * py ** 2)
+    # # out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_C", "sigma_D")}   # [2026-11-18 renamed: C -> rho_s]
+    # out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_rho_s", "sigma_D")}
+    # for i in range(xc.shape[1]):
+        # u = G @ (w * xc[:, [i]] * yc) - rho[i] * ((G @ (w[:, 0] * xc[:, i] ** 2))[:, None] + sq_c_y) / 2
+        # out["sigma_rho"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.N1)
+        # u = Gp @ (wp * 0.5 * (xa[:, [i]] * yb + xb[:, [i]] * ya)) - C[i] * ((Gp @ (wp[:, 0] * 0.5 * (xa[:, i] ** 2 + xb[:, i] ** 2)))[:, None] + sq_t_y) / 2
+        # # out["sigma_C"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)   # [2026-11-18 renamed: C -> rho_s]
+        # out["sigma_rho_s"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
+        # u = Gp @ (wp * px[:, [i]] * py) - rho_Delta[i] * ((Gp @ (wp[:, 0] * px[:, i] ** 2))[:, None] + sq_d_y) / 2
+        # out["sigma_D"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
+    # return out
 
 
 # def _pair_matrices(s, bx, by):   # [2026-11-18 replaced: variance option]
@@ -964,14 +972,14 @@ def _pair_matrices(s, bx, by, variance="package"):
     #             sigma_rho=sigma_rho, sigma_C=sigma_C, sigma_D=np.full(S.shape, s.sigma_D),
     #             z_rho=rho / sigma_rho, z_rho_s=np.sign(S) * C / sigma_C, z_rho_Delta=rho_Delta / s.sigma_D)   # [2026-11-18 replaced: variance option]
     sigma_D = np.full(S.shape, s.sigma_D)
-    if variance == "sandwich":
-        with np.errstate(all="ignore"):
-            sd = _sandwich_sds(s, bx, by, rho, C, rho_Delta)
-        # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
-        # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]   # [2026-11-19 replaced: package SD for low-expressed genes]
-        low = (bx["frac"] < MIN_EXPRESSED_FRACTION)[:, None] | (by["frac"] < MIN_EXPRESSED_FRACTION)[None, :]
-        sigma_rho, sigma_C, sigma_D = (np.where(low, package_sd, sd[key]) for package_sd, key in
-                                       ((sigma_rho, "sigma_rho"), (sigma_C, "sigma_rho_s"), (sigma_D, "sigma_D")))
+    # if variance == "sandwich":      [2026-12-03 removed: sandwich variance]
+        # with np.errstate(all="ignore"):
+            # sd = _sandwich_sds(s, bx, by, rho, C, rho_Delta)
+        # # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
+        # # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]   # [2026-11-19 replaced: package SD for low-expressed genes]
+        # low = (bx["frac"] < MIN_EXPRESSED_FRACTION)[:, None] | (by["frac"] < MIN_EXPRESSED_FRACTION)[None, :]
+        # sigma_rho, sigma_C, sigma_D = (np.where(low, package_sd, sd[key]) for package_sd, key in
+                                       # ((sigma_rho, "sigma_rho"), (sigma_C, "sigma_rho_s"), (sigma_D, "sigma_D")))
     extra = {}
     if variance == "exact":                                          # [2026-11-22] exact within-clone permutation SD of rho_Delta + n_eff
         a = 4.0 / (s.twin_sizes ** 2 * (s.twin_sizes - 1) ** 3)       # v_c = 4 SS_x SS_y / (n_c - 1)^3 with SS = Cd / n_c
@@ -1003,11 +1011,11 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
         memory is about (number of within-clone cell pairs) x chunk columns); None = everything at once.
     keys : list of str, optional
         Which statistics to return (default all).
-    variance : {"exact", "package", "sandwich"}
+    variance : {"exact", "package"}
         Standard deviations of the z-scores (see "Variance" in the module header). [2026-11-22] "exact" (default): package SDs for rho and
         rho_s, the exact within-clone permutation SD for rho_Delta, plus n_eff and the p-value of z_rho_Delta (p_rho_Delta: normal if
         n_eff >= N_EFF_MIN, else exact shuffle p; B_rho_Delta = number of shuffles, 0 for the normal p). "package": the package formulas
-        throughout (before 2026-11-22 the default). "sandwich": [2026-11-18] data-based SDs.
+        throughout (before 2026-11-22 the default). [2026-12-03] "sandwich" (data-based SDs) removed.
     include_singletons : bool
         [2026-11-22] False (default): only cells of clones with >= 2 cells are used (ranks among them), so rho, S, rho_s and rho_Delta describe
         the same cells and rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) exactly (h unfloored). True: every cell (singletons too) enters
