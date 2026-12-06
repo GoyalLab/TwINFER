@@ -17,6 +17,10 @@
    clone_twin_stats
    clone_twin_stats_matrix
    sister_arrays
+   drop_singletons
+   exact_shuffle_p_rho_Delta
+   z_dir
+   jackknife_covariance_rho_dag_rho_s
 ```
 
 ```{eval-rst}
