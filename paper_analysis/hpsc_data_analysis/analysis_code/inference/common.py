@@ -1,0 +1,78 @@
+"""Data shared by the inference scripts of the two-time-point hPSC endoderm analysis: cells, genes, expression, ChIP edges.
+
+Cells    : cells with a clone label (preprocessing/clone_labels.csv).
+Genes    : "universe" = genes detected (> 0 counts) in >= 5 % of those cells at 0 h AND at 15 h.
+Values   : counts per 10,000 of the cell's total counts.
+Edges    : ChIP-Atlas TF -> gene edges (preprocessing/chip_atlas_tf_gene_edges.tsv) between universe genes, TF -> non-TF, targets on exclusion list B removed."""
+import functools, json, os, sys
+from pathlib import Path
+import anndata as ad, h5py, numpy as np, pandas as pd
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
+sys.path.insert(0, str(HERE.parents[3] / "package"))        # REMINDER: replace with the pip-installed twinfer at release
+sys.path.insert(0, str(HERE.parents[1] / "preprocessing_code"))
+from twinfer.inference.covariance_decomposition_z_scores import clone_twin_stats_matrix, benjamini_hochberg, weighted_ranks
+import settings as pre
+
+DATA = ROOT / "final_figure_data/hpsc_data_analysis"
+OUT = DATA / "analysis_data/inference"
+PRE = DATA / "preprocessing"
+CFG = json.loads((HERE / "settings.json").read_text())
+MIN_DETECTION = CFG["min_detection"]
+Z_STAGE1 = CFG["stage1_z"]
+TWINS = functools.partial(clone_twin_stats_matrix, variance="package", include_singletons=False)    # twin cells only (heritability, rho_s)
+ALL_CELLS = functools.partial(clone_twin_stats_matrix, variance="package", include_singletons=True)  # every cell with a clone (Stage I)
+
+
+def tf_names():
+    return {l.strip().upper() for l in open(pre.path("tf_catalogue")) if l.strip()}
+
+
+def excluded_genes():
+    return set(json.load(open(ROOT / CFG["exclusion_list"]))["_union_all"])
+
+
+class Data:
+    """X[t] (cells x universe genes), clone[t], detection[t], genes (universe, sorted), column index u."""
+
+    def __init__(self):
+        table = pd.read_csv(PRE / "clone_labels.csv", keep_default_na=False)
+        with h5py.File(pre.path("h5ad"), "r") as f:
+            obs = ad.io.read_elem(f["obs"]); names = ad.io.read_elem(f["var"]).index.astype(str).to_numpy(); ptr = f["X/indptr"][:]
+            assert (table.cell.values == obs.index.astype(str).values).all()
+            timepoint = obs.timepoint.astype(str).to_numpy(); clone = table.clone.to_numpy()
+            rows = {t: np.flatnonzero((timepoint == t) & (clone != "")) for t in ("T0", "T15")}
+            detection = {}
+            for t, r_ in rows.items():
+                n = np.zeros(len(names))
+                for r in r_: n[f["X/indices"][ptr[r]:ptr[r + 1]]] += 1
+                detection[t] = pd.Series(n / len(r_), index=names)
+            keep = (detection["T0"] >= MIN_DETECTION) & (detection["T15"] >= MIN_DETECTION)
+            self.genes = np.array(sorted(set(names[keep.values])))
+            position = pd.Series(np.arange(len(names)), index=names)
+            column = -np.ones(len(names), int); column[position[self.genes].values] = np.arange(len(self.genes))
+            self.X = {}
+            for t, r_ in rows.items():
+                X = np.zeros((len(r_), len(self.genes)), np.float32)
+                for k, r in enumerate(r_):
+                    a, b = ptr[r], ptr[r + 1]; j = f["X/indices"][a:b]; v = f["X/data"][a:b].astype(float); m = column[j] >= 0
+                    X[k, column[j[m]]] = v[m] / v.sum() * 1e4
+                self.X[t] = X
+        self.clone = {t: clone[rows[t]] for t in rows}
+        self.detection = {t: detection[t][self.genes] for t in rows}
+        self.u = pd.Series(np.arange(len(self.genes)), index=self.genes)
+        self.cross = np.intersect1d(self.clone["T0"], self.clone["T15"])
+
+    def heritability(self, t):
+        h = np.zeros(len(self.genes))
+        for a in range(0, len(self.genes), 1000):
+            h[a:a + 1000] = TWINS(self.X[t][:, a:a + 1000].astype(float), self.X[t][:, :1].astype(float), self.clone[t], keys=["h_x"])["h_x"].ravel()
+        return pd.Series(h, index=self.genes)
+
+    def edges(self, path):
+        """ChIP edges TF -> non-TF between universe genes; targets on exclusion list B are removed (the list is not applied to TFs)."""
+        tfs, genes = tf_names(), set(self.genes)
+        targets = genes - excluded_genes()
+        e = pd.read_csv(path, sep="\t", header=None, names=["x", "y"])
+        return e[e.x.isin(genes) & e.y.isin(targets) & (e.x != e.y) & ~e.y.str.upper().isin(tfs)].drop_duplicates().reset_index(drop=True)

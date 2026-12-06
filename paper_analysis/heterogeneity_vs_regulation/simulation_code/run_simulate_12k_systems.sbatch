@@ -1,0 +1,35 @@
+#!/bin/bash
+# Figure 2 (heterogeneity_vs_regulation): all single-state / two-state simulations of the figure, 6 configurations x 100 systems of 12,000
+# clones, stored as <output_dir>/<configuration>.tar.gz (simulate_12k_systems.py; settings in simulation_settings.json, models in
+# simulation_configs.py). The drift scenarios have their own launcher (paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch).
+#
+# Tasks    : 60 = 6 configurations x 10 blocks of 10 systems (task t = configuration t // 10, systems 10 (t % 10) .. +9); 2 systems at a time
+#            with 10 numba threads each. If you change n_systems or systems_per_task in the settings, change --array to
+#            0-(6 x ceil(n_systems / systems_per_task) - 1). The task that finishes a configuration's last system packs its archive.
+# Compute  : measured at 6,000 clones on 20 cores: 0.5-7.4 min per replicate (medians A_B_low_k_on 0.6, A_B 2.0, A_to_B_low_k_on 2.6,
+#            A_B_high_k_on 3.5, A_to_B 3.9, A_to_B_high_k_on 6.0 min). 12,000 clones is twice the cells, so about twice that, and about
+#            twice again on 10 threads: up to about 30 min per system, at most about 2.5 h per task of 10 systems (5 rounds of 2).
+#            All 600 systems: about 1,250 CPU-hours. Memory about 2.6 GB per running system.
+# Disk     : about 46 MB per system file (staging, kept) + about 11 MB per system in the archive: about 34 GB in total.
+# Usage    : edit simulation_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_12k_systems.sbatch
+#            Nothing has to be exported or sourced. A resubmitted task skips the systems it already finished.
+#
+#SBATCH --account=b1042
+#SBATCH --partition=genomics
+#SBATCH --array=0-59
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=20
+#SBATCH --mem=12G
+#SBATCH --time=04:00:00
+#SBATCH --job-name=fig2_sim12k
+#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/fig2_sim12k_%A_%a.log
+
+set -euo pipefail
+PY=/home/gzu5140/.conda/envs/twinfer-code/bin/python        # python of an environment with the twinfer package
+cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/heterogeneity_vs_regulation/simulation_code
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_12k_${SLURM_ARRAY_TASK_ID}"
+echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
+"$PY" simulate_12k_systems.py
+echo "finished $(date)"

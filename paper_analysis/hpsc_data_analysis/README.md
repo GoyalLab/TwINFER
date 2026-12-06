@@ -1,0 +1,70 @@
+# hpsc_data_analysis
+
+Figures from the two-time-point (0 h, 15 h) hPSC endoderm lineage-tracing dataset: from the count matrix (h5ad) and ChIP-Atlas to the PDFs.
+
+| Figure (`final_plots/hpsc_data_analysis/`) | Shows | `analysis_code/` | `plot_code/` |
+|---|---|---|---|
+| `endo2_pca_distance_twins_vs_random_normalized.pdf` | Transcriptome distance of twin pairs against random pairs | `pca_distance_twins_vs_random.py` | `plot_pca_distance_twins_vs_random.py` |
+| `direction_vs_standins.pdf` | Share of direction calls TF -> target for TwINFER, GRNBoost2, GENIE3 and SCODE, against matched stand-in genes | `direction_vs_standins.py` | `plot_direction_vs_standins.py` |
+| `direction_across_tf_heritability.pdf` | The same share across four groups of TF heritability | `direction_across_tf_heritability.py` | `plot_direction_across_tf_heritability.py` |
+| `twinfer_calls_network.pdf` | Network of TwINFER's direction calls | `twinfer_calls_network.py` | `plot_twinfer_calls_network.py` |
+| `tf_network_top15.pdf` | The 15 most co-expressed TFs: co-expression network and TwINFER network | `tf_network_top15.py` | `plot_tf_network_top15.py` |
+| `tf_network_top15_grnboost2_genie3.pdf` | The same TFs: GRNBoost2 and GENIE3 networks, all pairs, edges coloured by weight | `tf_network_top15_methods.py` | `plot_tf_network_top15_methods.py` |
+
+## Layout
+
+```
+preprocessing_code/       Cell Ranger and barcode reads -> h5ad, clone labels, ChIP-Atlas edges (see its README)
+analysis_code/inference/  h5ad + clone labels + ChIP edges -> pair statistics, stand-ins, direction tests, method fits
+analysis_code/            tables -> the plot data of each figure
+plot_code/                plot data -> PDF; reads only the plot data
+```
+
+Data are outside the repository, under `$TWINFER_PROJECT_ROOT`: `final_figure_data/hpsc_data_analysis/{preprocessing, analysis_data, input_folder, plot_data}` and `final_plots/hpsc_data_analysis/`.
+
+## Inputs
+
+| Input | Set in |
+|---|---|
+| Count matrix (h5ad, raw counts; `obs`: `cell_id`, `timepoint`) | `preprocessing_code/settings.json` |
+| Lineage-barcode reads (clone calling) | `preprocessing_code/settings.json` |
+| ChIP-Atlas Target Genes tables and experiment list; Lambert et al. 2018 TF catalogue | `preprocessing_code/settings.json` |
+| Exclusion list B (genes removed from the targets) | `analysis_code/inference/settings.json` |
+
+## Run
+
+```bash
+export TWINFER_PROJECT_ROOT=/path/to/project
+```
+
+**1. Preprocessing** (`preprocessing_code/`):
+
+```bash
+python call_clones.py          # clone label of every cell
+python chip_atlas_edges.py     # TF -> gene edges
+```
+
+**2. Inference** (`analysis_code/inference/`; edit `cluster_settings.sh` first, submit from that folder). A job can start when the jobs named under "after" are done.
+
+| Step | Command | After | Time |
+|---|---|---|---|
+| PCA, pseudotime | `sbatch run_pseudotime.sbatch` | preprocessing | 5 min |
+| Pair statistics, then refit inputs | `sbatch run_pairs.sbatch` | PCA, pseudotime | 20 min |
+| Stand-in genes | `sbatch run_standins.sbatch` | pair statistics | 20 min |
+| Direction test (20 tasks) | `sbatch run_direction.sbatch` | stand-ins | 15 min each |
+| Top-15 TFs | `python tf_top15.py` | preprocessing | 3 min |
+| Fits on the heritable genes | `sbatch run_grnboost2.sbatch`, `run_genie3.sbatch`, `run_scode.sbatch` | pair statistics | 20 / 60 / 35 min |
+| Fits on all genes | `python all_gene_inputs.py`, then `sbatch run_grnboost2_all.sbatch`, `run_genie3_all.sbatch` | preprocessing | 3 h / 2.5 h per task |
+| SCODE on all genes | `python all_gene_inputs.py --scode`, then `sbatch run_scode_all.sbatch` | all-gene inputs, pseudotime | 2.5 h |
+| Spread of SCODE between random starts (optional) | `sbatch run_scode_seeds_refit.sbatch`, `run_scode_seeds_all.sbatch` | as the SCODE fits | |
+
+SCODE is seeded (seed 0 in the figures); GRNBoost2 and GENIE3 use seed 666.
+
+**3. Figures** (`analysis_code/`, `plot_code/`):
+
+```bash
+python analysis_code/link_inputs.py
+for f in pca_distance_twins_vs_random direction_vs_standins direction_across_tf_heritability twinfer_calls_network tf_network_top15 tf_network_top15_methods; do
+    python analysis_code/$f.py && python plot_code/plot_$f.py
+done
+```

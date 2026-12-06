@@ -1,0 +1,19 @@
+{
+  "_comment": "Settings of shuffle_nulls.py (extended figure: null distributions). Edit here; the script takes no command-line options. [2026-11-29] rho / rho_s / rho_Delta now come from the four Figure 2 scenarios (twin_statistics); the Figure 3 systems give only rho_cross (cross_time). Before: one block with scenarios A_B, A_to_B, A_rep_B and systems {A_B: 0, A_to_B: 0, A_rep_B: 58} for all five statistics.",
+  "twin_statistics": {
+    "_comment": "Figure 2 (heterogeneity_vs_regulation): N twin pairs at 20 h of one 6,000-clone replicate, chosen exactly as in twin_covariance_decomposition_z_scores.py. Replicates (user 2026-11-29: chosen to show the expected inference scenario): each matches its scenario's pattern (|z| above 1.96 / 2.326 / 1.96) and is the closest such replicate to the scenario's medians of (z_rho, z_rho_s, z_rho_Delta) at N = 3000.",
+    "scenarios": ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"],
+    "replicates": {"A_B (single state)": 66, "A_to_B (single state)": 66, "A_to_B (two states)": 74, "A_B (two states)": 50},
+    "n_twins": 3000
+  },
+  "cross_time": {
+    "_comment": "Figure 3 (causal_direction_inference) 12,000-clone systems, split 1 : 1 : 2 with seed 101010 + system as in merged_replicates_12k.py (6000 cross clones). A_rep_B system 58 (user: crosses the threshold; z_dag_xy -7.21, z_dag_yx -0.84).",
+    "scenarios": ["A_B", "A_to_B", "A_rep_B"],
+    "systems": {"A_B": 0, "A_to_B": 0, "A_rep_B": 58},
+    "time_points": [1, 20],
+    "split": [1, 1, 2]
+  },
+  "n_shuffles": 10000,
+  "shuffle_seed": 20261129,
+  "n_checked_against_package": 20
+}

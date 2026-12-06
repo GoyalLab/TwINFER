@@ -1,0 +1,18 @@
+{
+  "_comment": "Settings of the inference scripts. stage1_z: fixed Stage I cut on |z_rho| at 15 h (from a Benjamini-Hochberg correction, FDR 0.05, over the ChIP TF-target pairs of the first edge list).",
+  "min_detection": 0.05,
+  "stage1_z": 3.052219484441948,
+  "exclusion_list": "final_figure_data/real_data_analysis_and_melanoma/input_folder/exclusion_list_B.json",
+  "standin_excluded_prefixes": ["MT-"],
+  "standin_excluded_genes": ["MALAT1", "XACT", "NEAT1", "XIST", "TSIX", "RPL23AP7"],
+  "standin_max_candidates": 30,
+  "standin_min_candidates": 5,
+  "standin_draws": 1000,
+  "standin_seed": 20261203,
+  "direction_shuffles": 20000,
+  "direction_refine_shuffles": 200000,
+  "direction_refine_max_count": 10,
+  "direction_seed": 20261119,
+  "direction_refine_seed": 20261124,
+  "direction_chunks": 20
+}

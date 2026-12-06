@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Settings of the drift simulations (extended figure drift_simulation; archives also used by Figure 2) (simulate_drift_12k_systems.py). This is the only file to edit; the model (k_on ramp,",
+    "burn-in, live K) is written at the top of simulate_drift_12k_systems.py.",
+    "input_dir        : connectivity matrices and median_parameter.csv.",
+    "output_dir       : folder for drift_A_B.tar.gz and drift_A_to_B.tar.gz: the stored set is final_figure_data/extended_figures/drift_simulation/simulation_data/merged_12k.",
+    "n_cells          : clones per system (12,000 in the figure).",
+    "n_systems        : systems per network (100 in the figure).",
+    "systems_per_task : systems simulated by one SLURM array task. Tasks = 2 networks x ceil(n_systems / systems_per_task):",
+    "                   with 100 / 10 that is 20 tasks, --array=0-19 in run_simulate_drift_12k_systems.sbatch.",
+    "workers, cores_per_worker : systems run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task."
+  ],
+  "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/input_folder",
+  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/extended_figures/drift_simulation/simulation_data_regenerated/merged_12k",
+  "n_cells": 12000,
+  "n_systems": 100,
+  "systems_per_task": 10,
+  "workers": 2,
+  "cores_per_worker": 10
+}

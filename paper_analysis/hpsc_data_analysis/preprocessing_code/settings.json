@@ -1,0 +1,16 @@
+{
+  "_comment": "Raw inputs of the two-time-point hPSC endoderm dataset. Edit the paths to your copies. {project} = TWINFER_PROJECT_ROOT.",
+  "samples": {"TwINFER_endoT0": "T0", "TwINFER_endoT15": "T15"},
+  "cellranger_dir": "/gpfs/projects/b1255/yscher/Transcriptomic Distance/datasets/twinfer_2way_endo/cellranger_out",
+  "barcode_reads_h5ad": "/gpfs/projects/b1255/yscher/Transcriptomic Distance/datasets/twinfer_2way_endo/sidereaction/stepThree",
+  "barcode_column_h5ad": "BC50StarcodeD8",
+  "barcode_reads_clones": "/projects/b1042/GoyalLab/Hanxiao/20261021_2wayTwINFER/sidereaction_merged_2runs/stepThreed7",
+  "barcode_column_clones": "BC50StarcodeD7",
+  "h5ad": "{project}/finalized_data/hPSC_2timepoint_endo_20261024/endo2_counts_mito20_min200genes_barcodes2runs.h5ad",
+  "clone_singletcode": {"min_umi_cutoff": 4, "umi_cutoff_ratio": 0.0, "umi_dominant_threshold": 50, "umi_diff_threshold": 0},
+  "chipatlas_target_dir": "/gpfs/projects/b1255/yscher/Transcriptomic Distance/resources/reference/chipatlas5",
+  "chipatlas_experiment_list": "/gpfs/projects/b1255/yscher/Transcriptomic Distance/resources/reference/chipatlas/experimentList.tab",
+  "tf_catalogue": "/gpfs/projects/b1255/yscher/Transcriptomic Distance/resources/reference/tf_catalogues/Lambert2018_TF_names_v_1.01.txt",
+  "chip": {"genome": "hg38", "antigen_class": "TFs and others", "min_score": 100, "min_detection": 0.05, "detection_timepoint": "T15",
+           "excluded_targets": ["MALAT1", "NEAT1", "XIST", "FIRRE"], "excluded_prefixes": ["MT-", "MT.", "MTRNR"]}
+}

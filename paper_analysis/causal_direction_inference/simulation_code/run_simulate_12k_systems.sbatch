@@ -1,0 +1,34 @@
+#!/bin/bash
+# Figure 3 (causal_direction_inference): the four scenarios simulated for this figure, 100 systems of 12,000 clones each, stored as
+# <output_dir>/<scenario>.tar.gz (simulate_12k_systems.py; settings in simulation_settings.json, models in simulation_configs.py).
+# A_B and A_to_B come from the Figure 2 run (heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch); each task links
+# their archives into output_dir once they exist.
+#
+# Tasks    : 40 = 4 scenarios x 10 blocks of 10 systems (task t = scenario t // 10, systems 10 (t % 10) .. +9); 2 systems at a time with
+#            10 numba threads each. If you change n_systems or systems_per_task, change --array to 0-(4 x ceil(n_systems / systems_per_task) - 1).
+# Compute  : measured at 6,000 clones: about 130 s per replicate on 20 cores (1,900 s on 1). 12,000 clones on 10 threads: about 9 min per
+#            system, about 45 min per task of 10 systems. All 400 systems: 400 x 9 min x 10 threads = about 600 CPU-hours.
+#            Memory about 4 GB per running system.
+# Disk     : about 46 MB per system file (staging, kept) + the archives: about 23 GB in total.
+# Usage    : edit simulation_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_12k_systems.sbatch
+#            Nothing has to be exported or sourced. A resubmitted task skips the systems it already finished.
+#
+#SBATCH --account=b1042
+#SBATCH --partition=genomics
+#SBATCH --array=0-39
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=20
+#SBATCH --mem=16G
+#SBATCH --time=03:00:00
+#SBATCH --job-name=fig3_sim12k
+#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/fig3_sim12k_%A_%a.log
+
+set -euo pipefail
+PY=/home/gzu5140/.conda/envs/twinfer-code/bin/python        # python of an environment with the twinfer package
+cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/causal_direction_inference/simulation_code
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig3_12k_${SLURM_ARRAY_TASK_ID}"
+echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
+"$PY" simulate_12k_systems.py
+echo "finished $(date)"

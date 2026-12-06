@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "[2026-12-01] NOT USED (superseded the same day: the cycles of 3-5 genes are rerun at 12k, 10 replicates, in simulation_settings_12k_clones.json). Rerun of the 6k pure cycles of 3, 4 and 5 genes with a 6000 h burn-in (simulate_network_configurations_12k_clones.py with this file).",
+    "The earlier 6k runs of these cycles used 1000 h, which is not steady (protein about 4 % below its plateau, relaxation time about 250 h);",
+    "the 6-gene cycle and both network sets already used 6000 h, so they are not rerun.",
+    "Same model and settings as simulate_cyclic_networks.py (6000 clones, 10 replicates, 48 h twins hourly), only the burn-in is 6000 h.",
+    "output_root is a new folder: the 1000 h data in simulation_data/cyclic_g3..g5 is not touched (it is moved to _archive only after the rerun).",
+    "Tasks: 3 cycles x 10 replicates = 30 (cycle of 5 genes first). See simulation_settings_12k_clones.json for the meaning of every setting."
+  ],
+  "output_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/cycle_networks_6k_clones_6000h",
+  "n_clones": 6000,
+  "first_replicate": 0,
+  "n_replicates": 10,
+  "sets": ["cycle_networks"],
+  "cycle_sizes": [5, 4, 3],
+  "burnin_hours": {"cycle_g3": 6000, "cycle_g4": 6000, "cycle_g5": 6000},
+  "twin_hours": 48,
+  "twin_resolution_hours": 1,
+  "threads": 52
+}

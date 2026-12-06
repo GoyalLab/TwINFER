@@ -1,0 +1,6 @@
+{
+  "_comment": "Settings of twin_correlations_over_time.py: Figure 2 replicates (0-99), twin pairs per replicate (3000 = the Figure 2 plots), worker processes (login node: at most 4).",
+  "reps": [0, 99],
+  "n_twins": 3000,
+  "processes": 3
+}

@@ -1,0 +1,26 @@
+{
+  "_comment": [
+    "Settings of drift_simulation_analysis.py (extended figure: drift simulation, k_on ramp). Edit here; the script takes no options except",
+    "the network to score (SLURM array index or first argument).",
+    "simulation_dir   : folder with drift_A_B.tar.gz / drift_A_to_B.tar.gz (12,000 clones per system; moved here from heterogeneity_vs_regulation/simulation_data/merged_12k, 2026-12-01).",
+    "networks         : archive names; A_B = X, Y unconnected; A_to_B = X -> Y.",
+    "systems          : systems scored per network (0 .. n-1).",
+    "time_points      : t_a, t_b [h] (the t1 / t2 of the trajectory plot).",
+    "split            : clone split (twins at t_a, twins at t_b, cross group) and seed 101010 + system, as the Figure 3 12k analysis.",
+    "n_shuffles       : cross-group re-pairings for the shuffle z of L (and of rho_dag, as a check of the exact SD).",
+    "shuffle_seed     : seed of the re-pairings (+ system).",
+    "heritable_fdr    : k of L is C(t_a) / h_y(t_a) only when y is heritable at t_a (one-sided p of h_y, BH over the two genes, q <= this), else 0,",
+    "                   as direction_pipeline_endo2.py.",
+    "trajectory_system: the system drawn in the mean +- SD trajectory plot."
+  ],
+  "simulation_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/extended_figures/drift_simulation/simulation_data/merged_12k",
+  "networks": ["drift_A_B", "drift_A_to_B"],
+  "systems": 100,
+  "genes": ["gene_1_mRNA", "gene_2_mRNA"],
+  "time_points": [1, 20],
+  "split": [1, 1, 2],
+  "n_shuffles": 10000,
+  "shuffle_seed": 20261201,
+  "heritable_fdr": 0.05,
+  "trajectory_system": 0
+}

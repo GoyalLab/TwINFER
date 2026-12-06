@@ -1,0 +1,32 @@
+{
+  "_comment": [
+    "Settings of the 12,000-clone synthetic-network simulations (simulate_network_configurations_12k_clones.py). This is the only file to edit.",
+    "output_root      : one folder per set inside it: <output_root>/six_gene_random_networks/, <output_root>/cycle_chain_autoreg_networks/ and",
+    "                   <output_root>/cyclic_g<n>/ (the layout analysis_code/run_twinfer.py reads: --simulation_folder and --cycle_simulation_folder = output_root).",
+    "n_clones         : clones = twin pairs = cells before division (12,000).",
+    "first_replicate, n_replicates : simulation replicates per network (0-4 = 5 replicates).",
+    "n_replicates_by_set : [2026-12-01] other replicate counts by set name or cycle_g<n>: the cycles of 3-5 genes get 10 (their 1000 h 6k data is replaced).",
+    "sets             : the sets to simulate, in the order of the job list (slowest first: SLURM starts array tasks in index order).",
+    "                   cycle_networks = the pure cycles of cycle_sizes (input_folder/cycle_networks/cycle_g<n>.txt).",
+    "cycle_sizes      : cycle lengths, in this order in the job list.",
+    "burnin_hours     : hours simulated before the division: 6000 h for every set. [2026-12-01] The cycles of 3-5 genes were 1000 h in the 6k runs,",
+    "                   which is not steady (protein about 4 % below its plateau at 1000 h, relaxation time about 250 h); 6000 h for all since then.",
+    "twin_hours, twin_resolution_hours : twins simulated for 48 h after the division, sampled every hour (same as 6k).",
+    "threads          : numba threads per simulation (= --cpus-per-task of the launcher).",
+    "sims_per_task_by_set : [2026-12-01] simulations run one after the other in one array task, by set name or cycle_g<n> (default 1):",
+    "                   the cycles of 3-5 genes 2 per task (about 1-1.7 h each, so 2-3.4 h per task, under the 4 h limit of short).",
+    "One SLURM array task = one simulation unless set above. The tasks are printed by  python simulate_network_configurations_12k_clones.py list"
+  ],
+  "output_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones",
+  "n_clones": 12000,
+  "first_replicate": 0,
+  "n_replicates": 5,
+  "n_replicates_by_set": {"cycle_g3": 10, "cycle_g4": 10, "cycle_g5": 10},
+  "sims_per_task_by_set": {"cycle_g3": 2, "cycle_g4": 2, "cycle_g5": 2},
+  "sets": ["cycle_chain_autoreg_networks", "cycle_networks", "six_gene_random_networks"],
+  "cycle_sizes": [6, 5, 4, 3],
+  "burnin_hours": {"six_gene_random_networks": 6000, "cycle_chain_autoreg_networks": 6000, "cycle_g3": 6000, "cycle_g4": 6000, "cycle_g5": 6000, "cycle_g6": 6000},
+  "twin_hours": 48,
+  "twin_resolution_hours": 1,
+  "threads": 52
+}

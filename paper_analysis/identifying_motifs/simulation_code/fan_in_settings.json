@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "Settings of the fan-in simulations (1 -> 3, 2 -> 3; not in Figure 4). Same model as the three figure motifs (simulation_configs.py:",
+    "parameter row 0 for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model for gene 3).",
+    "Run with run_simulate_fan_in_12k_systems.sbatch. Keys as in simulation_settings.json; tasks = ceil(n_systems / systems_per_task):",
+    "with 100 / 3 that is 34 tasks, --array=0-33 in the launcher."
+  ],
+  "configurations": ["fan_in"],
+  "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/identifying_motifs/input_folder",
+  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/identifying_motifs/simulation_data/fan_in_12k",
+  "n_cells": 12000,
+  "n_systems": 100,
+  "systems_per_task": 3,
+  "workers": 3,
+  "cores_per_worker": 16
+}

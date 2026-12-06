@@ -1,0 +1,129 @@
+"""Cross-time correlation of the four Figure 2 scenarios with perfect (identical) and binomial division (extended figure: binomial_division).
+
+Figure   : extended_figures / binomial_division (plot_code/plot_binomial_division.py). The three twin z-scores of the same systems come from the
+           final Figure 2 analysis (heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py): perfect = the shipped
+           table, binomial = the same script run with --simulation-dir .../simulation_data_binomial (see the README of this figure).
+Data     : 12,000-clone systems 0-99, all time points; x = gene_1_mRNA, y = gene_2_mRNA.
+             perfect  final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/<config>.tar.gz          (sisters identical at division)
+             binomial final_figure_data/heterogeneity_vs_regulation/simulation_data_binomial/merged_12k/<config>.tar.gz (every molecule split
+                      binomially between the sisters, p = 0.5)
+           Scenarios (Figure 2 order = inference scenarios 1-4): A_B (single state), A_to_B (single state), A_to_B (two states), A_B (two states).
+           Two states: a 12,000-clone system made of 6,000 clones of the low-k_on system k and 6,000 of the high-k_on system k (random clones,
+           numpy RandomState(10 k + scenario index), the same seeding rule as the Figure 2 twin mixing; high clone ids + 12,000).
+Design   : the package's split of a two-time-point table (infer_with_twinfer, 1 : 1 : 2, seed 101010 + system), t1 = 1 h, t2 = 20 h (Figure 3):
+           6,000 cross clones, one sister at t1 (chosen at random by the package) and the other at t2.
+             rho_dag_xy = Spearman(x at t1, y at t2), rho_dag_yx = Spearman(y at t1, x at t2); z = rho_dag sqrt(N_cross - 1) (exact re-pairing SD).
+Check    : for system 0 of every division and scenario, infer_with_twinfer on the same table gives the same rho_dag_xy / rho_dag_yx (stops otherwise).
+Inputs   : analysis_code/cross_correlation_perfect_binomial_settings.json (systems, processes).
+Output   : final_figure_data/extended_figures/binomial_division/analysis_data/cross_correlation_perfect_binomial.csv
+           (division, scenario, system, N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx)
+Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
+Runtime  : reading the archives dominates (~15-30 min with 3 processes; one system per archive in memory at a time).
+Usage    : python cross_correlation_perfect_binomial.py
+"""
+import io
+import json
+import multiprocessing as mp
+import os
+import pathlib
+import re
+import tarfile
+
+import numpy as np
+import pandas as pd
+
+from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, infer_with_twinfer
+
+HERE = pathlib.Path(__file__).resolve().parent
+PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
+FIG2 = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
+SOURCES = {"perfect": os.path.join(FIG2, "simulation_data", "merged_12k"), "binomial": os.path.join(FIG2, "simulation_data_binomial", "merged_12k")}
+OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "binomial_division", "analysis_data", "cross_correlation_perfect_binomial.csv")
+# scenario -> archives (one = single state; low, high = two states); index = the Figure 2 seed index
+SCENARIOS = {"A_B (single state)": ["A_B"], "A_to_B (single state)": ["A_to_B"],
+             "A_B (two states)": ["A_B_low_k_on", "A_B_high_k_on"], "A_to_B (two states)": ["A_to_B_low_k_on", "A_to_B_high_k_on"]}
+FIG2_INDEX = {"A_B (single state)": 0, "A_to_B (single state)": 1, "A_B (two states)": 2, "A_to_B (two states)": 3}   # Figure 2 SCENARIOS order
+GENES = ["gene_1_mRNA", "gene_2_mRNA"]
+COLUMNS = ["time_step", "clone_id", "replicate"] + GENES
+T1, T2 = 1, 20
+SPLIT = (1, 1, 2)
+N_CLONES = 12000
+TOLERANCE = 1e-10
+
+
+def spearman(u, v):
+    ru, rv = average_rank(u), average_rank(v)
+    ru, rv = ru - ru.mean(), rv - rv.mean()
+    return (ru * rv).sum() / np.sqrt((ru ** 2).sum() * (rv ** 2).sum())
+
+
+def systems_of(path, wanted):
+    """Yield (system, table at T1 and T2) in archive order, one member in memory at a time."""
+    with tarfile.open(path, "r|gz") as tar:
+        for member in tar:
+            match = re.search(r"system_(\d+)\.csv$", member.name)
+            if match is None or int(match.group(1)) not in wanted:
+                continue
+            table = pd.read_csv(io.BytesIO(tar.extractfile(member).read()), usecols=COLUMNS)
+            yield int(match.group(1)), table[table.time_step.isin([T1, T2])].reset_index(drop=True)
+
+
+def two_state_table(low, high, k, index):
+    """6,000 random clones of the low system + 6,000 of the high system (high clone ids + N_CLONES)."""
+    rng = np.random.RandomState(10 * k + index)
+    pick_low = rng.choice(N_CLONES, N_CLONES // 2, replace=False)
+    pick_high = rng.choice(N_CLONES, N_CLONES // 2, replace=False)
+    high = high[high.clone_id.isin(pick_high)].copy()
+    high["clone_id"] += N_CLONES
+    return pd.concat([low[low.clone_id.isin(pick_low)], high], ignore_index=True)
+
+
+def cross_correlations(table, system):
+    """rho_dag of the package's cross group (same rng calls as infer_with_twinfer)."""
+    a = table[table.time_step == T1].set_index(["clone_id", "replicate"])
+    b = table[table.time_step == T2].set_index(["clone_id", "replicate"])
+    clones = sorted(set(a.index.get_level_values(0)) & set(b.index.get_level_values(0)))
+    rng = np.random.RandomState(101010 + system)
+    _, _, cross = _split_clones(clones, SPLIT, rng)
+    sister1 = rng.randint(1, 3, len(cross))
+    at1 = a.reindex(list(zip(cross, sister1)))[GENES].to_numpy(float)
+    at2 = b.reindex(list(zip(cross, 3 - sister1)))[GENES].to_numpy(float)
+    return len(cross), spearman(at1[:, 0], at2[:, 1]), spearman(at1[:, 1], at2[:, 0])
+
+
+def job(args):
+    division, scenario, wanted = args
+    archives = [os.path.join(SOURCES[division], f"{name}.tar.gz") for name in SCENARIOS[scenario]]
+    streams = [systems_of(path, wanted) for path in archives]
+    rows = []
+    for parts in zip(*streams):                                    # the same system of each archive (archives are in system order)
+        ks = {k for k, _ in parts}
+        if len(ks) != 1:
+            raise SystemExit(f"{division} {scenario}: archives out of step {ks}")
+        k = ks.pop()
+        table = parts[0][1] if len(parts) == 1 else two_state_table(parts[0][1], parts[1][1], k, FIG2_INDEX[scenario])
+        n, xy, yx = cross_correlations(table, k)
+        if k == min(wanted):                                       # check against the package
+            ref = infer_with_twinfer(table, GENES, time_points=[T1, T2], split=SPLIT, seed=101010 + k, correction="none", n_permutations=2).iloc[0]
+            if not (abs(ref.rho_dag_xy - xy) <= TOLERANCE and abs(ref.rho_dag_yx - yx) <= TOLERANCE):
+                raise SystemExit(f"check failed: {division} {scenario} system {k}")
+        rows.append(dict(division=division, scenario=scenario, system=k, N_cross=n, rho_dag_xy=xy, rho_dag_yx=yx,
+                         z_dag_xy=xy * np.sqrt(n - 1), z_dag_yx=yx * np.sqrt(n - 1)))
+    if {r["system"] for r in rows} != wanted:
+        raise SystemExit(f"{division} {scenario}: systems missing")
+    print(f"{division} {scenario}: {len(rows)} systems (system {min(wanted)} = infer_with_twinfer)", flush=True)
+    return rows
+
+
+if __name__ == "__main__":
+    settings = json.loads((HERE / "cross_correlation_perfect_binomial_settings.json").read_text())
+    wanted = set(range(settings["systems"][0], settings["systems"][1] + 1))
+    jobs = [(d, s, wanted) for d in SOURCES for s in SCENARIOS]
+    with mp.Pool(settings["processes"]) as pool:
+        results = pool.map(job, jobs, chunksize=1)
+    table = pd.DataFrame([r for rows in results for r in rows])
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    table.to_csv(OUT, index=False)
+    summary = table.groupby(["scenario", "division"], sort=False)[["z_dag_xy", "z_dag_yx"]].median()
+    print(summary.round(2).to_string())
+    print(f"wrote {OUT}: {len(table)} rows")

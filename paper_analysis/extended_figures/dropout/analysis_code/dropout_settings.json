@@ -1,0 +1,28 @@
+{
+  "_comment": "Settings of score_dropout.py: Chan et al. dropout on the Figure 2 and 3 simulations (q = 0 is the identity check against the shipped tables). The run of record is job 4268798 (2026-11-29), whose code and results are kept in analysis_data/dropout_20261129/; its tables were copied to out_dir.",
+  "figures": [
+    2,
+    3
+  ],
+  "q": [
+    0,
+    50,
+    70
+  ],
+  "reps": [
+    0,
+    99
+  ],
+  "n_twins": [
+    250,
+    500,
+    1000,
+    1500,
+    2000,
+    2500,
+    3000,
+    6000
+  ],
+  "jobs": 32,
+  "out_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/extended_figures/dropout/analysis_data"
+}

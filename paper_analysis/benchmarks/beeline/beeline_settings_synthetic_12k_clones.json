@@ -1,0 +1,146 @@
+{
+  "_comment": [
+    "[2026-12-02] Copy of beeline_settings.json for the 12,000-clone synthetic set (runs below only; environment, algorithms and groups unchanged).",
+    "Inputs: synthetic_network/analysis_code/run_analysis_12k_clones.py prepare. 24,000 cells per piece (6k set: 12,000).",
+    "environment : software installed outside the repository. beeline_python runs BLRunner.py (pandas, pyyaml, tqdm, scipy); arboreto_python = conda env",
+    "              with arboreto (GENIE3, GRNBoost2); scsgl_env = conda env of scSGL; julia_depot = Julia packages of PIDC; r_lib = R library of PPCOR and SCODE;",
+    "              modules = loaded by run_beeline.sbatch before the run.",
+    "algorithms  : BEELINE algorithm entries (same settings as the paper: PPCOR pVal 0.01; SCODE z 4, nIter 200, nRep 2; SCSGL densities 0.45, correlation).",
+    "groups      : methods run together in one task; workers = BLRunner processes at the same time (one per network x replicate piece);",
+    "              null = the cores of the job. GENIE3 uses about 8 cores and up to 33 GB per process, so it runs one piece at a time.",
+    "runs        : input_dir/<network>/simrep<k>/{ExpressionData.csv, PseudoTime.csv} (+ <network>/GroundTruthNetwork.csv)",
+    "              -> output_dir/<network>/simrep<k>/<METHOD>/rankedEdges.csv. The inputs are written next to the simulations",
+    "              (synthetic: synthetic_network/analysis_code/run_beeline.py --prepare_only; real: as copied from code/Beeline/inputs on 2026-12-01).",
+    "tasks       : SLURM array task i = (run, group) pair i of: every run in the order below x every group in the order above (python run_beeline.py list).",
+    "only        : restrict the pieces (empty = all): runs, networks, replicates. config_dir: where the per-piece BEELINE yaml files and logs are written.",
+    "seed        : [2026-12-02] random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
+    "[2026-12-02] environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib}).",
+    "[2026-12-02] genie3 workers 1 -> 6 for the 12k set: measured 1.5 min, 17.7 GB and ~4 cores per 10-gene 24,000-cell piece (job 4541218); run on genomics (run_beeline_synthetic_12k_clones_genie3.sbatch)."
+  ],
+  "environment": {
+    "beeline_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/BEELINE/bin/python",
+    "arboreto_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/grnboost310/bin/python",
+    "scsgl_env": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/scsgl",
+    "julia_depot": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/julia_depot",
+    "r_lib": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/r_lib",
+    "modules": [
+      "julia/1.10.2",
+      "R/4.2.3",
+      "ruby/3.1.0-gcc-4.8.5"
+    ]
+  },
+  "seed": 0,
+  "algorithms": [
+    {
+      "algorithm_id": "PIDC",
+      "image": "grnbeeline/pidc:base"
+    },
+    {
+      "algorithm_id": "GENIE3",
+      "image": "grnbeeline/arboreto:base"
+    },
+    {
+      "algorithm_id": "GRNBOOST2",
+      "image": "grnbeeline/arboreto:base"
+    },
+    {
+      "algorithm_id": "PPCOR",
+      "image": "grnbeeline/ppcor:base",
+      "params": {
+        "pVal": [
+          0.01
+        ]
+      }
+    },
+    {
+      "algorithm_id": "SCODE",
+      "image": "grnbeeline/scode:base",
+      "params": {
+        "z": [
+          4
+        ],
+        "nIter": [
+          200
+        ],
+        "nRep": [
+          2
+        ]
+      }
+    },
+    {
+      "algorithm_id": "SCSGL",
+      "image": "grnbeeline/scsgl:base",
+      "params": {
+        "pos_density": [
+          0.45
+        ],
+        "neg_density": [
+          0.45
+        ],
+        "assoc": [
+          "correlation"
+        ]
+      }
+    },
+    {
+      "algorithm_id": "PEARSON",
+      "image": "local"
+    }
+  ],
+  "groups": {
+    "main": {
+      "methods": [
+        "PIDC",
+        "PPCOR",
+        "SCODE",
+        "SCSGL",
+        "PEARSON"
+      ],
+      "workers": null
+    },
+    "grnboost2": {
+      "methods": [
+        "GRNBOOST2"
+      ],
+      "workers": null
+    },
+    "genie3": {
+      "methods": [
+        "GENIE3"
+      ],
+      "workers": 6
+    }
+  },
+  "runs": {
+    "synthetic12k_t20_all_six_gene": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/six_gene_random_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/six_gene_random_networks"
+    },
+    "synthetic12k_t20_all_cycle_chain_autoreg": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/cycle_chain_autoreg_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/cycle_chain_autoreg_networks"
+    },
+    "synthetic12k_t20_all_cycles": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/cycle_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/cycle_networks"
+    },
+    "synthetic12k_t1_t20_six_gene": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/six_gene_random_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/six_gene_random_networks"
+    },
+    "synthetic12k_t1_t20_cycle_chain_autoreg": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/cycle_chain_autoreg_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/cycle_chain_autoreg_networks"
+    },
+    "synthetic12k_t1_t20_cycles": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/cycle_networks",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/cycle_networks"
+    }
+  },
+  "only": {
+    "runs": [],
+    "networks": [],
+    "replicates": []
+  },
+  "config_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_configs"
+}

@@ -1,0 +1,5 @@
+{
+  "_comment": "Settings of score_fan_in.py: fan-in systems to score (0-99 = all of job 4251142) and worker processes (login node: at most 4).",
+  "systems": [0, 99],
+  "processes": 3
+}

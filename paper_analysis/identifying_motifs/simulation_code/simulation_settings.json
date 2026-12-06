@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Settings of the Figure 4 simulations (simulate_12k_systems.py). This is the only file to edit; the model settings of the three",
+    "motifs are in simulation_configs.py.",
+    "input_dir        : connectivity matrices and median_parameter.csv (final_figure_data/identifying_motifs/input_folder/).",
+    "output_dir       : new folder for <motif>.tar.gz (the analysis reads final_figure_data/identifying_motifs/simulation_data/merged_12k/).",
+    "n_cells          : clones per system (12,000 in the figure).",
+    "n_systems        : systems per motif (100 in the figure).",
+    "systems_per_task : systems simulated by one SLURM array task. Tasks = 3 motifs x ceil(n_systems / systems_per_task):",
+    "                   with 100 / 3 that is 3 x 34 = 102 tasks, --array=0-101 in run_simulate_12k_systems.sbatch.",
+    "workers, cores_per_worker : systems run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task.",
+    "                   One 12,000-clone system needs about 15 GB of memory (6,000 h burn-in), so keep workers x 16 GB below --mem."
+  ],
+  "configurations": ["fan_out", "feed_forward", "mutual_regulation"],
+  "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/identifying_motifs/input_folder",
+  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/identifying_motifs/simulation_data_regenerated/merged_12k",
+  "n_cells": 12000,
+  "n_systems": 100,
+  "systems_per_task": 3,
+  "workers": 3,
+  "cores_per_worker": 16
+}

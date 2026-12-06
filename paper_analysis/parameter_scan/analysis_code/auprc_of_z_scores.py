@@ -14,6 +14,9 @@ Output   : plot_data/auprc_summary.csv  one row per score and curve: positives, 
            plot_data/auprc_curves.csv   score, curve, recall, precision; each curve is thinned to at most --max-points points
            These two files are the data of the plots (final_figure_data/parameter_scan/plot_data).
 Usage    : python auprc_of_z_scores.py [--z-scores CSV] [--out-dir DIR (default plot_data)] [--max-points 2000]
+[2026-11-17] Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
+           the twin pairs of the 12k-clone design; the 6,000-twin outputs are archived in _archive/parameter_scan_6000_twins_2026-11-17.
+           70 parameter sets that never finished simulating (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
 Requires : numpy, pandas, scikit-learn.
 """
 import argparse
@@ -55,7 +58,8 @@ if __name__ == "__main__":
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--z-scores", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores.csv"))
+    # ap.add_argument("--z-scores", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores.csv"))   # [2026-11-17 replaced: 3,000 twin pairs at t2 (12k-clone design)]
+    ap.add_argument("--z-scores", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
     args = ap.parse_args()

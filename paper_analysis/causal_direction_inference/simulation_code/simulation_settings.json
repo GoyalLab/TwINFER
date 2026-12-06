@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Settings of the Figure 3 simulations (simulate_12k_systems.py). This is the only file to edit; the model settings of the four",
+    "scenarios are in simulation_configs.py.",
+    "input_dir           : connectivity matrices and median_parameter.csv.",
+    "output_dir          : new folder for <scenario>.tar.gz (the analysis reads <simulation-dir>/merged_12k/, so name the folder merged_12k).",
+    "figure_2_output_dir : output_dir of the Figure 2 simulations; its A_B and A_to_B archives are linked into output_dir.",
+    "n_cells             : clones per system (12,000 in the figure).",
+    "n_systems           : systems per scenario (100 in the figure).",
+    "systems_per_task    : systems simulated by one SLURM array task. Tasks = 4 scenarios x ceil(n_systems / systems_per_task):",
+    "                      with 100 / 10 that is 40 tasks, --array=0-39 in run_simulate_12k_systems.sbatch.",
+    "workers, cores_per_worker : systems run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task."
+  ],
+  "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/causal_direction_inference/input_folder",
+  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/causal_direction_inference/simulation_data_regenerated/merged_12k",
+  "figure_2_output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/simulation_data_regenerated/merged_12k",
+  "n_cells": 12000,
+  "n_systems": 100,
+  "systems_per_task": 10,
+  "workers": 2,
+  "cores_per_worker": 10
+}

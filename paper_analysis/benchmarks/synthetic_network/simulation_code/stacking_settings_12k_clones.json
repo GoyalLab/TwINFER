@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "[2026-12-01] Settings of stack_6k_to_12k_clones.py: 12,000-clone systems made by stacking two independent 6,000-clone replicates of the same",
+    "network (same model, 6000 h burn-in; the clones never interact, so the stack is distributed like one 12,000-clone simulation).",
+    "They are replicates 5-9 of the 12k set; replicates 0-4 are new 12k simulations (simulate_network_configurations_12k_clones.py).",
+    "sources        : 6k folder per set (one df_*.csv per network and replicate). cyclic_g6 = the 6-gene cycle (its 6k run used 6000 h).",
+    "                 Not stacked: the cycles of 3-5 genes (their 6k runs used a 1000 h burn-in, not steady; they get 10 new 12k replicates).",
+    "output_root    : the 12k folder (the same as simulation_settings_12k_clones.json): <output_root>/<set>/ and <output_root>/cyclic_g6/.",
+    "pairs          : 6k replicates stacked into one system, in this order; stacked replicate = first_stacked_replicate + pair index.",
+    "n_tasks        : SLURM array tasks the systems are split over (task i takes systems i, i + n_tasks, ...): --array=0-(n_tasks - 1)."
+  ],
+  "sources": {
+    "cycle_chain_autoreg_networks": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_6k_clones/cycle_chain_autoreg_networks",
+    "six_gene_random_networks": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_6k_clones/six_gene_random_networks",
+    "cyclic_g6": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/cyclic_g6"
+  },
+  "output_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones",
+  "pairs": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]],
+  "first_stacked_replicate": 5,
+  "n_clones_per_source": 6000,
+  "n_tasks": 4
+}

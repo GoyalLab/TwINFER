@@ -1,0 +1,25 @@
+{
+  "_comment": [
+    "[2026-12-02] Settings of run_analysis_12k_clones.py: TwINFER scores, BEELINE inputs, SPEARMAN baseline and metrics of the 12,000-clone synthetic set",
+    "(replicates 0-4 = new 12k simulations, 5-9 = stacked 6k pairs; the 3-5 gene cycles have 10 new 12k replicates). Every path is separate from the 6k analysis.",
+    "simulation_root : the 12k output_root of simulate_network_configurations_12k_clones.py and stack_6k_to_12k_clones.py (<set>/ and cyclic_g<n>/).",
+    "beeline_input   : BEELINE inputs <beeline_input>/<scheme>/<set>/<network>/simrep<k>/ (next to the simulations, as for the 6k set).",
+    "analysis_data   : <analysis_data>/twinfer_scores/<scheme>/<set>/, <analysis_data>/beeline_output/<scheme>/<set>/ (BEELINE runs: beeline/beeline_settings_synthetic_12k_clones.json).",
+    "plot_data       : tables of compute_metrics.py (replicates.csv, summary_by_type.csv, ...).",
+    "final_plots     : [2026-12-03] figures written by the driver (step inferred_network: <final_plots>/inferred_networks/directed/).",
+    "sets            : the three synthetic sets; expected_replicates: every network must have exactly these replicates before the analysis starts (check step).",
+    "jobs            : parallel workers of the TwINFER scoring and of the BEELINE input writing (one per core of the job).",
+    "python          : python of the twinfer environment (pandas, scipy, scikit-learn, pyyaml, twinfer)."
+  ],
+  "simulation_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones",
+  "beeline_input": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones",
+  "analysis_data": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones",
+  "plot_data": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/plot_data_12k_clones",
+  "final_plots": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_plots/benchmarks/synthetic_network",
+  "input_folder": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/input_folder",
+  "sets": ["six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks"],
+  "expected_replicates": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "jobs": 16,
+  "python": "/home/gzu5140/.conda/envs/twinfer-code/bin/python",
+  "twinfer_data_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data"
+}

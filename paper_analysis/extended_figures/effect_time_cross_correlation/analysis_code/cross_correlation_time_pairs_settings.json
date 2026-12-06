@@ -1,0 +1,5 @@
+{
+  "_comment": "Settings of cross_correlation_time_pairs.py: Figure 3 systems shown in the time-pair heatmaps (repression, activation) and the system index (0-99 of merged_12k).",
+  "scenarios": ["A_rep_B", "A_to_B"],
+  "system": 0
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Settings of the binomial-division version of the Figure 2 simulations (simulate_12k_systems.py binomial_settings.json).",
+    "Same six configurations and model as simulation_settings.json (simulation_configs.py); only the division differs:",
+    "divide_binomial : true = every mRNA and protein count of the mother is doubled and split binomially between the two sisters",
+    "                  (false = both sisters get the mother's counts, the figure).",
+    "p_major         : probability that a molecule goes to the larger daughter; 0.5 = unbiased binomial split.",
+    "Tasks = 6 configurations x ceil(n_systems / systems_per_task) = 30 with 100 / 20 (--array=0-29 in run_simulate_binomial_12k_systems.sbatch).",
+    "The drift scenarios are not simulated here."
+  ],
+  "divide_binomial": true,
+  "p_major": 0.5,
+  "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/input_folder",
+  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/simulation_data_binomial/merged_12k",
+  "n_cells": 12000,
+  "n_systems": 100,
+  "systems_per_task": 20,
+  "workers": 4,
+  "cores_per_worker": 10
+}

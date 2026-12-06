@@ -1,0 +1,5 @@
+{
+  "_comment": "Settings of cross_correlation_perfect_binomial.py: systems (0-99 of both the perfect and the binomial 12,000-clone sets) and worker processes (login node: at most 4).",
+  "systems": [0, 99],
+  "processes": 3
+}

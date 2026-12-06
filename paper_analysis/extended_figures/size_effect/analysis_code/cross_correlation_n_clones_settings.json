@@ -1,0 +1,6 @@
+{
+  "_comment": "Settings of cross_correlation_n_clones.py (extended figure size_effect, Figure 3 cross-time correlation). N = the numbers of the Figure 2 size-effect plot.",
+  "systems": [0, 99],
+  "n_clones": [250, 500, 1000, 3000, 6000, 12000],
+  "processes": 3
+}

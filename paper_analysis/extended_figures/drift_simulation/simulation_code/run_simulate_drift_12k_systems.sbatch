@@ -1,0 +1,34 @@
+#!/bin/bash
+# Extended figure drift_simulation (moved from heterogeneity_vs_regulation/simulation_code, 2026-12-01), drift scenarios: A_B and A_to_B, 100 systems of 12,000 clones each, every system with its own
+# burn-in, stored as <output_dir>/drift_<network>.tar.gz (simulate_drift_12k_systems.py; settings in drift_settings.json). Separate from the
+# single-state / two-state simulations (run_simulate_12k_systems.sbatch); the two can run at the same time.
+#
+# Tasks    : 20 = 2 networks x 10 blocks of 10 systems (task t = network t // 10); 2 systems at a time with 10 numba threads each. If you
+#            change n_systems or systems_per_task, change --array to 0-(2 x ceil(n_systems / systems_per_task) - 1).
+# Compute  : estimated from the 6,000-clone runs (burn-in 2-4 min on 20 cores, drift 1-2.5 min on 4 threads): about 10-15 min per 12,000-clone
+#            system on 10 threads, about 1-1.5 h per task. All 200 systems: 200 x about 12 min x 10 threads = about 400 CPU-hours.
+#            Memory about 2 GB per running system.
+# Disk     : about 50 MB per system file (staging, kept) + the archives: about 12 GB in total.
+# Usage    : edit drift_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_drift_12k_systems.sbatch
+#            Nothing has to be exported or sourced. A resubmitted task skips the systems it already finished.
+#
+#SBATCH --account=b1042
+#SBATCH --partition=genomics
+#SBATCH --array=0-19
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=20
+#SBATCH --mem=8G
+#SBATCH --time=04:00:00
+#SBATCH --job-name=fig2_drift12k
+#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/fig2_drift12k_%A_%a.log
+
+set -euo pipefail
+PY=/home/gzu5140/.conda/envs/twinfer-code/bin/python        # python of an environment with the twinfer package
+# cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/heterogeneity_vs_regulation/simulation_code   (old location)
+cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/extended_figures/drift_simulation/simulation_code
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_drift12k_${SLURM_ARRAY_TASK_ID}"
+echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
+"$PY" simulate_drift_12k_systems.py
+echo "finished $(date)"
