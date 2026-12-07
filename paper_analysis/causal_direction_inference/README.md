@@ -62,7 +62,7 @@ sbatch $PA/simulation_code/run_simulate_12k_systems.sbatch
 python $PA/analysis_code/merged_replicates_12k.py --jobs 8
 python $PA/analysis_code/cross_time_correlation_matrix_12k.py --jobs 8
 
-# 3. plots (the paths must be given: the script defaults point to an earlier 6,000-clone version)
+# 3. plots (since 2026-12-06 the script defaults are these 12,000-clone tables and folders, so the --data / --out-dir / --plot-data-dir arguments below can be left out; give them to plot another table)
 python $PA/plot_code/plot_z_scores_cross_correlation.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
 python $PA/plot_code/plot_cross_correlation_scores.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
 python $PA/plot_code/plot_directed_score_z.py --data $D/directed_score_z_scores_12k.csv --out-dir $O --plot-data-dir $P

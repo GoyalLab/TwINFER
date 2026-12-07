@@ -22,6 +22,7 @@ The connectivity matrices are in `final_figure_data/benchmarks/synthetic_network
 | | `run_simulate_network_configurations_6k_clones.sh` | SLURM array for the script above |
 | | `simulate_cyclic_networks.py` | one script for all cycle sizes: the number of genes is read from `--input_matrix` (`input_folder/cycle_networks/cycle_g3.txt` ... `cycle_g6.txt`), 10 replicates of 6,000 clones, 1000 h before division (6000 h for 6 genes) |
 | | `run_simulate_cyclic_networks.sh` | SLURM array, one task per cycle size |
+| `analysis_code/` | `build_beeline_inputs.py` | writes the BEELINE inputs (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`) of every simulation for the two schemes `t20_all` and `t1_t20`, into `simulation_data/beeline_input/`; the methods are run by `paper_analysis/benchmarks/beeline/run_beeline.py` (settings `beeline_settings_synthetic_12k_clones.json`) |
 
 ## Run
 Simulations are written to `$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/` (`network_configurations_6k_clones/<set>/`, `cyclic_g<n>/`). Every script accepts other paths as arguments (see its header).

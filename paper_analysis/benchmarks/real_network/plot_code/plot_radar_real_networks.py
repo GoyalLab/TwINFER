@@ -4,7 +4,7 @@ One radar per design and metric; each axis is a network (mean over the 10 simula
   same_time   one time point (20 h), UNDIRECTED pairs: TwINFER |z_rho_Delta| of the twin pairs vs BEELINE on the same cells
   directed    two time points (1 h and 20 h), DIRECTED pairs on the 12,000-clone split 3,000 | 3,000 | 6,000 (see analysis_code/run_twinfer.py): TwINFER |rho_cross| - |rho_s| (absolute values subtracted) vs BEELINE on the same cells
   cross_time  the same directed pairs, TwINFER = |rho_cross| alone (--directed_only); a symmetric BEELINE method ties the two directions of a pair
-SIGNED radars (--signed): the project's signed AUPRC / top-k F1 (paper_analysis/benchmarks/signed_scoring.py), files radar_signed_<design>_<metric>; the sign of a TwINFER score is the sign of z_rho_Delta (same_time) or of rho_cross
+SIGNED radars (--signed): the project's signed AUPRC / top-k F1 (paper_analysis/benchmarks/analysis_code/signed_scoring.py), files radar_signed_<design>_<metric>; the sign of a TwINFER score is the sign of z_rho_Delta (same_time) or of rho_cross
 (directed, cross_time); BEELINE: sign of the weight; all methods are drawn (GENIE3, GRNBoost2, PIDC, SCODE take the sign of the Spearman correlation of the pair).
 AUPRC x base rate: 1.0 (black dashed circle) = a random ranking.   top-k F1: k = number of true edges, 1.0 = perfect. Axis names: the network names. No title (the file name says design and metric).
 
@@ -55,10 +55,11 @@ MEAN_METRICS_PLOT_DATA = {}      # [2026-12-03] set name -> plot_data folder ove
 
 
 def load_mean_metrics_style():
-    """[2026-11-16] Colours of ../../plot_radar_metric_means.py: TwINFER orange, competitors on its blue -> green gradient in the same order
+    """[2026-11-16] Colours of ../../plot_code/plot_radar_metric_means.py: TwINFER orange, competitors on its blue -> green gradient in the same order
     (mean over all 8 axes of both sets, one_and_two_time variant, weakest first), so the per-network radars and their legends match the mean-metrics radar."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_radar_metric_means.py")
+    # spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_radar_metric_means.py")      [2026-12-06 replaced: moved into plot_code / analysis_code]
+    spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_code" / "plot_radar_metric_means.py")
     mm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mm)
     pooled = 0

@@ -62,11 +62,15 @@ TRUE_DIRECTION = {"A_to_B": "X->Y", "A_rep_B": "X->Y", "A_and_B_both_repress": "
 project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
 figure_data = os.path.join(project, "final_figure_data", "causal_direction_inference")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores.csv"))
-ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "6k_clones"))
-ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))
+# ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores.csv"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv"))
+# ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "6k_clones"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "12k_clones"))
+# ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "12k_clones"))
 ap.add_argument("--z-threshold", type=float, default=1.96)
-ap.add_argument("--directed-data", default=os.path.join(figure_data, "analysis_data", "directed_score_z_scores.csv"))      # [2026-11-17]
+# ap.add_argument("--directed-data", default=os.path.join(figure_data, "analysis_data", "directed_score_z_scores.csv"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--directed-data", default=os.path.join(figure_data, "analysis_data", "merged_12k_100systems", "directed_score_z_scores_12k.csv"))      # [2026-11-17]
 ap.add_argument("--thresholds", type=float, nargs=3, default=[1.96, 1.96, 1.96], help="z_rho, z_rho_s, z_rho_Delta (two-sided p < 0.05)")
 args = ap.parse_args()
 os.makedirs(args.out_dir, exist_ok=True)

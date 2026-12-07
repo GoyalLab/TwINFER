@@ -52,10 +52,14 @@ def make_reds_blues_colormap(vmin=-0.05, vmax=0.18):
 project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
 figure_data = os.path.join(project, "final_figure_data", "causal_direction_inference")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "cross_time_correlation_matrices.csv"))
-ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "6k_clones"))
-ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))
-ap.add_argument("--z-table", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores.csv"))    # [2026-11-17] for N_cross
+# ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "cross_time_correlation_matrices.csv"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "merged_12k_100systems", "cross_time_correlation_matrices_12k.csv"))
+# ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "6k_clones"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "12k_clones"))
+# ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "12k_clones"))
+# ap.add_argument("--z-table", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores.csv"))   # [2026-12-06 replaced: defaults now the 12,000-clone figure (tables in merged_12k_100systems)]
+ap.add_argument("--z-table", default=os.path.join(figure_data, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv"))    # [2026-11-17] for N_cross
 ap.add_argument("--z-threshold", type=float, default=1.96)
 ap.add_argument("--directed-data", default=None, help="[2026-11-19] directed_score_z_scores(_12k).csv for the directed-score matrices; default: next to --data")
 args = ap.parse_args()

@@ -57,12 +57,20 @@ def get_data_root() -> Path:
     project already uses on disk, without hardcoding a user-specific path.
 
     Returns:
-        Path: TWINFER_DATA_ROOT if set, otherwise
+        Path: TWINFER_DATA_ROOT if set (symlinks are not followed), otherwise
+            $TWINFER_PROJECT_ROOT/analysis_data if that is set, otherwise
             <repo_root>/../../analysis_data.
     """
+    # override = os.environ.get("TWINFER_DATA_ROOT")      # [2026-12-06 replaced: .resolve() followed symlinks, so a project root made of symlinks
+    # if override:                                         #  (TWINFER_DATA_ROOT=<root>/analysis_data -> real analysis_data) sent every script that uses
+    #     return Path(override).expanduser().resolve()     #  get_data_root().parent back to the REAL project folder; now abspath (symlinks kept)]
+    # return get_repo_root().parent.parent / "analysis_data"
     override = os.environ.get("TWINFER_DATA_ROOT")
     if override:
-        return Path(override).expanduser().resolve()
+        return Path(os.path.abspath(Path(override).expanduser()))
+    project = os.environ.get("TWINFER_PROJECT_ROOT")      # [2026-12-06] the project folder named by TWINFER_PROJECT_ROOT (as the figure scripts read it) holds analysis_data
+    if project:
+        return Path(os.path.abspath(Path(project).expanduser())) / "analysis_data"
     return get_repo_root().parent.parent / "analysis_data"
 
 

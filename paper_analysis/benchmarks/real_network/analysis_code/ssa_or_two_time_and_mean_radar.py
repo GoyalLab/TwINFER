@@ -29,8 +29,8 @@ def load(name, path):
     return module
 
 
-two = load("undirected_two_time", BENCH / "compute_metrics_undirected_two_time.py")
-mm = load("radar_metric_means", BENCH / "plot_radar_metric_means.py")
+two = load("undirected_two_time", BENCH / "analysis_code" / "compute_metrics_undirected_two_time.py")
+mm = load("radar_metric_means", BENCH / "plot_code" / "plot_radar_metric_means.py")
 
 
 def two_time_real(analysis, sim):

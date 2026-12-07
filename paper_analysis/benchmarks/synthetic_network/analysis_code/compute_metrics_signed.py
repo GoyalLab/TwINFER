@@ -1,4 +1,4 @@
-"""Signed scores of TwINFER and the BEELINE methods on the synthetic networks: signed AUPRC x base rate and signed top-k F1 (see paper_analysis/benchmarks/signed_scoring.py).
+"""Signed scores of TwINFER and the BEELINE methods on the synthetic networks: signed AUPRC x base rate and signed top-k F1 (see paper_analysis/benchmarks/analysis_code/signed_scoring.py).
 
 Three designs (cross_time = plain |rho_cross| with its sign, kept apart from the new metric), both sets (six_gene_random_networks, cycle_chain_autoreg_networks), 10 replicates per topology:
   t20_all   undirected pairs: TwINFER ranks by |z_rho_Delta| and its sign is the sign of z_rho_Delta;  BEELINE on the same 12,000 cells at 20 h (sign of the weight)
@@ -20,7 +20,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from paper_analysis.benchmarks.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs
+# from paper_analysis.benchmarks.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
+from paper_analysis.benchmarks.analysis_code.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs
 from twinfer.utils.paths import get_data_root
 
 ROOT = get_data_root().parent

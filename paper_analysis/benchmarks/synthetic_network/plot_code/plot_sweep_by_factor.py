@@ -1,6 +1,6 @@
 """AUPRC x base rate of TwINFER and the seven BEELINE methods across one property of the six-gene random networks (network_sweep), one time point (20 h), 6000 clones, undirected pairs.
 
-SIGNED version (--signed): the project's signed AUPRC x base rate (paper_analysis/benchmarks/signed_scoring.py), only the methods whose output has a sign (TwINFER, SPEARMAN, PPCOR, SCSGL); TwINFER's sign is the sign of
+SIGNED version (--signed): the project's signed AUPRC x base rate (paper_analysis/benchmarks/analysis_code/signed_scoring.py), only the methods whose output has a sign (TwINFER, SPEARMAN, PPCOR, SCSGL); TwINFER's sign is the sign of
 z_rho_Delta (t20_all) or of rho_cross (directed); files <figure>_signed_auprc_x and <figure>_signed_directed_auprc_x.
 Two figures per scheme (--factors), three schemes (--schemes; |rho_cross| and the new metric are separate plots):
   cross_time  the directed scoring with plain |rho_cross| as TwINFER (X at 1 h with Y at 20 h)  -> <figure>_cross_time_auprc_x.pdf

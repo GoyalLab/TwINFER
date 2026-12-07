@@ -35,7 +35,8 @@ import sys
 import numpy as np
 import pandas as pd
 
-PROJECT = "/gpfs/projects/b1255/hzhang/TwINFER_KA"
+# PROJECT = "/gpfs/projects/b1255/hzhang/TwINFER_KA"      [2026-12-06 replaced: the project folder named by TWINFER_PROJECT_ROOT (same default)]
+PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
 PA = os.path.join(PROJECT, "code", "TwINFER", "paper_analysis")
 FFD = os.path.join(PROJECT, "final_figure_data")
 for sub in ("heterogeneity_vs_regulation/analysis_code", "causal_direction_inference/analysis_code", "identifying_motifs/analysis_code"):

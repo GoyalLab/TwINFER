@@ -49,6 +49,8 @@ The simulation is an exact Gillespie SSA: every reaction (promoter on/off, mRNA 
 | `analysis_code/` | `run_twinfer.py` | TwINFER scores of every gene pair: `same_time` (both sisters at 20 h) and `cross_12000` (cross-time split of the 12,000 clones, see its header) |
 | | `compute_metrics.py` | AUPRC x base rate and top-k F1 of TwINFER and the BEELINE methods (same-time undirected, cross-time directed) |
 | | `compute_metrics_signed.py` | the signed versions of the same scores |
+| | `score_gene_sister_correlation.py` | sister correlation h of every single gene over time (mRNA and protein) for the protein half-life test of the B cell network (10 h vs 45 h) |
+| | `build_beeline_inputs.py` | writes the BEELINE inputs of one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`) for the same-time and cross-time designs, into `simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/`; checked to reproduce the stored inputs byte for byte (mCAD, EMT) |
 | `plot_code/` | `plot_radar_real_networks.py` | radar plots (same-time, directed, cross-time, signed) |
 | | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | the network inferred by TwINFER and by the best BEELINE method next to the ground truth |
 
@@ -72,6 +74,8 @@ python paper_analysis/benchmarks/real_network/analysis_code/compute_metrics.py
 python paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_signed.py
 python paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
 ```
+
+The BEELINE methods are run by `paper_analysis/benchmarks/beeline/run_beeline.py` (settings `beeline_settings.json`, runs `real_same_time` and `real_cross_12000`, tasks 18-23 of `run_beeline.sbatch`) and SPEARMAN by `paper_analysis/benchmarks/analysis_code/run_compute_spearman_baseline_ssa.sh`.
 
 `compute_metrics.py` also reads the BEELINE results, `analysis_data/beeline_output/{same_time,cross_12000}/<network>/simrep<k>/<METHOD>/rankedEdges.csv`: BEELINE (GENIE3, GRNBOOST2, PEARSON, PIDC, PPCOR, SCODE, SCSGL) run on the same cells as TwINFER, one run per replicate. `same_time` uses both sisters of all 12,000 clones at 20 h; `cross_12000` uses the 3,000 | 3,000 | 6,000 split of `run_twinfer.py` (3,000 clones at 1 h only, 3,000 at 20 h only, 6,000 with sister 1 at 1 h and sister 2 at 20 h), the clones taken in the order of the seed-101010 permutation of the clone ids.
 

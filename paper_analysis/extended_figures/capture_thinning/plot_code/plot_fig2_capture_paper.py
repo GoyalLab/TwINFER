@@ -32,7 +32,8 @@ from matplotlib.lines import Line2D                                     # noqa: 
 from matplotlib.patches import Patch                                    # noqa: E402
 from matplotlib.transforms import Bbox, ScaledTranslation, blended_transform_factory   # noqa: E402
 
-FONT_DIR = pathlib.Path(__file__).resolve().parents[2] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
+# FONT_DIR = pathlib.Path(__file__).resolve().parents[2] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # [2026-12-06 replaced: moved one level deeper, the repository root is parents[4]]
+FONT_DIR = pathlib.Path(__file__).resolve().parents[4] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
 for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
     fm.fontManager.addfont(str(FONT_DIR / font_file))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",

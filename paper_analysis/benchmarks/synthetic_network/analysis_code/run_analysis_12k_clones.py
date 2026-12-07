@@ -4,15 +4,15 @@
 but every input and output folder differs; this driver reads them from one settings file and calls the existing scripts with them:
   check           every (set, network) has exactly one simulation file per expected replicate (stops on a missing or duplicate file)
   twinfer         run_twinfer.py           -> <analysis_data>/twinfer_scores/{t20_all,t1_t20,directed}/<set>/<network>_rep<k>.csv
-  beeline_inputs  run_beeline.py --prepare_only, one process per (scheme, set) -> <beeline_input>/<scheme>/<set>/<network>/simrep<k>/
-  spearman        ../../compute_spearman_baseline.py --set synthetic   -> <analysis_data>/beeline_output/<scheme>/<set>/<network>/simrep<k>/SPEARMAN/
+  beeline_inputs  build_beeline_inputs.py, one process per (scheme, set) -> <beeline_input>/<scheme>/<set>/<network>/simrep<k>/
+  spearman        ../../analysis_code/compute_spearman_baseline.py --set synthetic   -> <analysis_data>/beeline_output/<scheme>/<set>/<network>/simrep<k>/SPEARMAN/
   prepare         check + twinfer + beeline_inputs + spearman (the SLURM job before the BEELINE runs)
   metrics         compute_metrics.py (undirected, then --directed_only) -> <plot_data>/  (after the BEELINE runs: beeline/run_beeline_synthetic_12k_clones.sbatch)
-  metrics_extra   [2026-12-03] compute_metrics_signed.py (replicates_signed.csv, summary_signed_by_type.csv: signed radars) and ../../compute_metrics_undirected_two_time.py --set synthetic
+  metrics_extra   [2026-12-03] compute_metrics_signed.py (replicates_signed.csv, summary_signed_by_type.csv: signed radars) and ../../analysis_code/compute_metrics_undirected_two_time.py --set synthetic
                   (replicates_[signed_]undirected_two_time.csv: mean-metric radars, variant two_time) -> <plot_data>/
-  nonedge         [2026-12-03] input of ../../plot_nonedge_and_direction_250pt_45deg.py (co-expressed non-edges, left panel): ../../state_and_scenario/classify_states_and_scenarios.py
+  nonedge         [2026-12-03] input of ../../plot_code/plot_nonedge_and_direction_250pt_45deg.py (co-expressed non-edges, left panel): ../../state_and_scenario/classify_states_and_scenarios.py
                   (gene states + TwINFER scenario per pair, <analysis_data>/state_scenario/, then --combine -> synthetic_pair_states.csv), classify_pair_motifs.py (synthetic_pair_groups.csv),
-                  ../../nonedge_correlated_pairs.py --one_per_clone (nonedge_correlated_allpairs_synthetic_oneclone.csv ...) -> <plot_data>/
+                  ../../analysis_code/nonedge_correlated_pairs.py --one_per_clone (nonedge_correlated_allpairs_synthetic_oneclone.csv ...) -> <plot_data>/
   inferred_network [2026-12-03] final 2 x 2 inferred-network figure (ground truth | co-expression / TwINFER | best BEELINE, best top-k F1 replicate of each method)
                   of grn_n10_e10_c5_a0_pos50_rep1: ../plot_code/plot_inferred_network.py --grid (needs <plot_data>/replicates_directed.csv of the metrics step)
                   -> <plot_data>/synthetic_inferred_network_<network>_2x2.csv, <final_plots>/inferred_networks/directed/synthetic_inferred_network_<network>_2x2.pdf
@@ -93,12 +93,14 @@ def main():
     if step in ("twinfer", "prepare"):
         run([py, "run_twinfer.py", "--sets", *s["sets"], *paths, "--output", analysis / "twinfer_scores", "--jobs", s["jobs"]], env)
     if step in ("beeline_inputs", "prepare"):
-        commands = [[py, "run_beeline.py", "--prepare_only", "--schemes", scheme, "--sets", name, *paths, "--input_root", s["beeline_input"], "--output", analysis]
+        # commands = [[py, "run_beeline.py", "--prepare_only", "--schemes", scheme, "--sets", name, *paths, "--input_root", s["beeline_input"], "--output", analysis]   # [2026-12-06 replaced: build_beeline_inputs.py]
+        commands = [[py, "build_beeline_inputs.py", "--schemes", scheme, "--sets", name, *paths, "--input_root", s["beeline_input"]]
                     for scheme in ("t20_all", "t1_t20") for name in s["sets"]]
         with ThreadPoolExecutor(min(len(commands), s["jobs"])) as pool:
             list(pool.map(lambda c: run(c, env), commands))
     if step in ("spearman", "prepare"):
-        run([py, HERE.parents[1] / "compute_spearman_baseline.py", "--set", "synthetic", "--synthetic_inputs", s["beeline_input"], "--synthetic_analysis_data", analysis], env)
+        # run([py, HERE.parents[1] / "compute_spearman_baseline.py", "--set", "synthetic", "--synthetic_inputs", s["beeline_input"], "--synthetic_analysis_data", analysis], env)      [2026-12-06 replaced: moved into plot_code / analysis_code]
+        run([py, HERE.parents[1] / "analysis_code" / "compute_spearman_baseline.py", "--set", "synthetic", "--synthetic_inputs", s["beeline_input"], "--synthetic_analysis_data", analysis], env)
     if step == "metrics":
         common = ["--sets", *s["sets"], "--input_folder", s["input_folder"], "--analysis_data", analysis, "--plot_data", s["plot_data"]]
         run([py, "compute_metrics.py", *common], env)
@@ -106,14 +108,16 @@ def main():
     if step == "metrics_extra":                                          # [2026-12-03 added]
         run([py, "compute_metrics_signed.py", "--input_folder", s["input_folder"], "--analysis_data", analysis, "--plot_data", s["plot_data"],
              "--directed_beeline", analysis / "beeline_output" / "t1_t20"], env)
-        run([py, HERE.parents[1] / "compute_metrics_undirected_two_time.py", "--set", "synthetic", "--synthetic_analysis_data", analysis, "--synthetic_plot_data", s["plot_data"]], env)
+        # run([py, HERE.parents[1] / "compute_metrics_undirected_two_time.py", "--set", "synthetic", "--synthetic_analysis_data", analysis, "--synthetic_plot_data", s["plot_data"]], env)      [2026-12-06 replaced: moved into plot_code / analysis_code]
+        run([py, HERE.parents[1] / "analysis_code" / "compute_metrics_undirected_two_time.py", "--set", "synthetic", "--synthetic_analysis_data", analysis, "--synthetic_plot_data", s["plot_data"]], env)
     if step == "nonedge":                                                # [2026-12-03 added]
         states = HERE.parents[1] / "state_and_scenario"
         folders = ["--synthetic_simulation_folder", root, "--synthetic_cycle_folder", root, "--analysis_data", analysis, "--plot_data", s["plot_data"]]
         run([py, states / "classify_states_and_scenarios.py", "--kind", "synthetic", "--jobs", s["jobs"], *folders], env)
         run([py, states / "classify_states_and_scenarios.py", "--kind", "synthetic", "--combine", *folders], env)
         run([py, states / "classify_pair_motifs.py", "--kind", "synthetic", "--plot_data", s["plot_data"]], env)
-        run([py, HERE.parents[1] / "nonedge_correlated_pairs.py", "--set", "synthetic", "--one_per_clone", "--synthetic_inputs", s["beeline_input"],
+        # run([py, HERE.parents[1] / "nonedge_correlated_pairs.py", "--set", "synthetic", "--one_per_clone", "--synthetic_inputs", s["beeline_input"],      [2026-12-06 replaced: moved into plot_code / analysis_code]
+        run([py, HERE.parents[1] / "analysis_code" / "nonedge_correlated_pairs.py", "--set", "synthetic", "--one_per_clone", "--synthetic_inputs", s["beeline_input"],
              "--synthetic_analysis_data", analysis, "--synthetic_plot_data", s["plot_data"]], env)
     if step == "inferred_network":                                       # [2026-12-03 added] same options as the 6k final figure of 2026-11-26
         run([py, HERE.parent / "plot_code" / "plot_inferred_network.py", "--grid", "--network", "grn_n10_e10_c5_a0_pos50_rep1", "--set", "cycle_chain_autoreg_networks",

@@ -26,7 +26,8 @@ import numpy as np                                                      # noqa: 
 import pandas as pd                                                     # noqa: E402
 from matplotlib import font_manager                                     # noqa: E402
 
-FONTS = "/gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/package/twinfer/plotting/assets/fonts"
+# FONTS = "/gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/package/twinfer/plotting/assets/fonts"      [2026-12-06 replaced: relative to this file (repository root = parents[4])]
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "package", "twinfer", "plotting", "assets", "fonts")
 for f in glob.glob(os.path.join(FONTS, "*.ttf")):
     font_manager.fontManager.addfont(f)
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 7, "axes.linewidth": 0.5,
@@ -135,7 +136,8 @@ def summary(t, figure, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-dir", default="/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data/capture_thinning_20261129")
+    # ap.add_argument("--data-dir", default="/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data/capture_thinning_20261129")      [2026-12-06 replaced: TWINFER_PROJECT_ROOT]
+    ap.add_argument("--data-dir", default=os.path.join(os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA"), "analysis_data", "capture_thinning_20261129"))
     ap.add_argument("--out-dir", default=None, help="default <data-dir>/plots")
     a = ap.parse_args()
     out = a.out_dir or os.path.join(a.data_dir, "plots")

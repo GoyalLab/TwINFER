@@ -2,7 +2,7 @@
 
 Edges are scored as UNDIRECTED pairs (TwINFER's twin statistic has no direction here), self-loops are dropped, every method ranks by |score|:
   TwINFER   |z_rho_Delta| (scheme t20_all, one time point) or |cc| (scheme t1_t20, twin cross-correlation of two time points), from run_twinfer.py
-  BEELINE   |EdgeWeight| of rankedEdges.csv from run_beeline.py (GENIE3, GRNBOOST2, SPEARMAN, PIDC, PPCOR, SCODE, SCSGL)
+  BEELINE   |EdgeWeight| of rankedEdges.csv from beeline/run_beeline.py (GENIE3, GRNBOOST2, SPEARMAN, PIDC, PPCOR, SCODE, SCSGL)
   - the two directions of a pair collapse to the stronger one; a pair a method did not rank (or scored NaN) gets 0
   - true edges = the undirected pairs of the connectivity matrix; base rate = true pairs / (n (n - 1) / 2)
   - auprc_x  = area under the precision-recall curve over all n (n - 1) / 2 pairs, divided by the base rate (1.0 = chance, a random ranking)
@@ -16,7 +16,7 @@ base rate = true edges / (n (n - 1)). TwINFER's directed score is |rho_cross| - 
 Network type = the topology without its _rep<r> suffix (r = 0, 1, 2: three random networks per type); each simulation replicate (0-9) is one run.
 
 Inputs  : <analysis_data>/twinfer_scores/<scheme>/<set>/<network>_rep<k>.csv      (run_twinfer.py; scheme t20_all = one time point, all 12,000 cells)
-          <analysis_data>/beeline_output/<scheme>/<set>/<network>/simrep<k>/<METHOD>/rankedEdges.csv   (run_beeline.py)
+          <analysis_data>/beeline_output/<scheme>/<set>/<network>/simrep<k>/<METHOD>/rankedEdges.csv   (beeline/run_beeline.py)
           <input_folder>/<set>/<network>.txt                              (true network)
 Outputs : <plot_data>/replicates.csv        one row per scheme, set, network, simulation replicate and method
           <plot_data>/summary_by_type.csv   mean over the runs of a network type (n_runs = number of runs)

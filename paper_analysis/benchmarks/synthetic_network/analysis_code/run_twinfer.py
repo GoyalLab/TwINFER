@@ -11,7 +11,7 @@ using only gene_<i>_mRNA:
   t1_t20   two time points (1 h and 20 h), scenario "multiple_time_points" of the package: the clones are split at random (seed 101010, 1:1:2) into twin
            pairs measured at 1 h, twin pairs measured at 20 h and a cross group (one sister at 1 h, the other at 20 h, drawn per clone). Score: the twin
            cross-correlation of the cross group, rho_dag_xy = Spearman(X at 1 h, Y at 20 h) and rho_dag_yx; cc = the one with the larger |value|
-           (ranked by |cc|); also gamma (= delta), z_dag_xy, z_dag_yx and the permutation p_delta. run_beeline.py rebuilds the cells of this split
+           (ranked by |cc|); also gamma (= delta), z_dag_xy, z_dag_yx and the permutation p_delta. build_beeline_inputs.py rebuilds the cells of this split
            (it calls the package's own _split_clones), so every method sees the same 12,000 cells.
   directed  the directed score |rho_cross| - |rho_s| (compute_metrics.py), on the clone split of the package, i.e. the same 12,000 cells as the t1_t20 BEELINE inputs (RandomState(101010),
            _split_clones of the sorted clone ids 1 : 1 : 2; the sister of every cross clone measured at 1 h is drawn per clone, the other sister is measured at 20 h).
@@ -108,7 +108,7 @@ def direction_test_exact(R1, R2, st, pairs, cross_ids, twin_ids):
 def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
     """rho_cross (both directions) of the cross clones and rho_s (of the twin pairs at t2) for every gene pair, on the clone split of the package (infer_with_twinfer, multiple_time_points):
     RandomState(seed), _split_clones of the sorted clone ids (1500 twins at t1 | 1500 twins at t2 | 3000 cross), the sister of every cross clone measured at t1 drawn with rng.randint(1, 3), the other at t2.
-    These are exactly the cells of the package-split BEELINE inputs (run_beeline.py cells_of_scheme)."""
+    These are exactly the cells of the package-split BEELINE inputs (build_beeline_inputs.py cells_of_scheme)."""
     rng = np.random.RandomState(seed)
     twin_a, twin_b, cross = _split_clones(sorted(table.clone_id.unique()), split, rng)
     sister_a = rng.randint(1, 3, len(cross))
