@@ -26,6 +26,7 @@ Usage   : source env.sh; python compute_metrics.py [--schemes t20_all t1_t20] [-
 Requires: numpy, pandas, scikit-learn
 Runtime : seconds
 """
+# %% Imports
 import argparse
 import re
 from itertools import combinations
@@ -37,15 +38,16 @@ from sklearn.metrics import auc, precision_recall_curve
 
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
 SCHEMES = {"t20_all": ("TwINFER |z_U|", "z_rho_Delta"), "t1_t20": ("TwINFER |cc|", "cc")}     # scheme: (method label, score column)
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]      # [2026-11-12: SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline]
+BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]  # SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline
 METRICS = ["auprc_x", "topk_f1", "topk_precision", "topk_recall"]
 
 
+# %% Functions
 def true_pairs_of(matrix):
     """Undirected true pairs {gene_i, gene_j} of a signed matrix (rows = regulators, columns = targets); self-loops ignored."""
     return {frozenset((f"gene_{i + 1}", f"gene_{j + 1}")) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
@@ -101,6 +103,7 @@ def score_directed(table, genes, true_edges, nonneg):
 
 
 def directed(args):
+    """Directed metrics of every synthetic network and replicate from the directed TwINFER scores (|rho_cross| and |rho_cross| - |rho_s|) against the true edge directions."""
     rows = []
     for name in args.sets:
         for score_file in sorted((Path(args.analysis_data) / "twinfer_scores" / "directed" / name).glob("*.csv")):
@@ -110,12 +113,11 @@ def directed(args):
             true_edges = {(genes[i], genes[j]) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
             z = pd.read_csv(score_file)
             def both(f12, f21):
+                """Edge table in both directions: (gene_1, gene_2) with ``f12`` and (gene_2, gene_1) with ``f21`` as scores."""
                 return pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": f12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": f21})])
-            # minus = both(z.rho_cross_12.abs() - z.C.abs(), z.rho_cross_21.abs() - z.C.abs())   # [2026-11-18 replaced: direction score = sandwich z_dir when the scores have it (user)]
-            # minus = both(z.rho_cross_12.abs() - z.C.abs(), z.rho_cross_21.abs() - z.C.abs())   # [2026-11-18 renamed: C -> rho_s]
             minus = both(z.rho_cross_12.abs() - z.rho_s.abs(), z.rho_cross_21.abs() - z.rho_s.abs())
-            if "z_dir_12" in z:
-                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_dir_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_dir_21})])
+            if "z_rho_dag_minus_rho_s_12" in z:
+                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
             cross = both(z.rho_cross_12.abs(), z.rho_cross_21.abs())
             base = dict(design="directed", set=name, network_type=re.sub(r"_rep\d+$", "", network), network=network, sim_rep=int(replicate))
             rows.append(dict(base, method="TwINFER", **score_directed(minus, genes, true_edges, False)))
@@ -143,6 +145,7 @@ def directed(args):
 
 
 def main():
+    """Command line entry point of the script: score the edges inferred by TwINFER and by the BEELINE methods against the true network: AUPRC x base rate and top-k F1."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--schemes", nargs="+", default=list(SCHEMES), choices=list(SCHEMES))
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
@@ -197,5 +200,6 @@ def main():
     print(summary.groupby(["scheme", "set", "method"])[["auprc_x", "topk_f1"]].mean().round(3).to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

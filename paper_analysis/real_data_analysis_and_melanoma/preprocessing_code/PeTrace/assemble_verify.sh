@@ -1,6 +1,6 @@
 #!/bin/bash
 # waits for chunk downloads, appends parts to the partial files in order, verifies size + md5 vs Zenodo
-ROOT=${TWINFER_PROJECT_ROOT:-/gpfs/projects/b1255/hzhang/TwINFER_KA}
+ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 cd "${PETRACE_DIR:-$ROOT/final_figure_data/real_data_analysis_and_melanoma/raw_data/PeTrace_zenodo_23088914}"      # folder that holds the .h5td files, parts/, sizes.txt
 while ! grep -q ALLDONE chunk_dl.log; do sleep 20; done
 declare -A loc=( [E9.5-R1.h5td]=E9.5-R1.h5td [E9.5-R3.h5td]=E9.5-R3.h5td [E9.5-R2.h5td]=E9.5-R2_redownload/E9.5-R2.h5td )

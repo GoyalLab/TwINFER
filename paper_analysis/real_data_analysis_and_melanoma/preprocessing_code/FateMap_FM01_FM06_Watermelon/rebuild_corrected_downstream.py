@@ -4,6 +4,7 @@ The criterion-4 rescue is applied with a cell identified by (sample, cellID) and
 (check_rescue_logic.py: the original pools rows by cellID alone).
 usage: rebuild_corrected_downstream.py wm_qc | wm_split | larry | larry_table1 | fm_integrated <FM01|FM06|FM08> | wm_stage <naive|lag|late>
 """
+# %% Imports
 import contextlib
 import importlib
 import io
@@ -13,6 +14,7 @@ import sys
 
 import numpy as np
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, ".."), os.path.join(HERE, "..", "LARRY")]      # this folder, fig5_paths.py, build_final_matrix_umi3.py (LARRY)
 from fig5_paths import FINAL as FIN, REBUILD                                            # noqa: E402
@@ -25,6 +27,7 @@ from singletcode_cross_sample_rescue import apply_cross_sample_rescue as ORIG   
 RESC_UNITS = set()          # (sample, cellID) units rescued; the builders only receive plain cellIDs, so their criterion4_rescued flag is rewritten afterwards
 
 
+# %% Functions
 def corrected_rescue(good_data):
     """same function, cell = (sample, cellID): returns (good_data with original cellIDs, rescued as plain cellIDs of rescued (sample, cellID) units)"""
     g = good_data.copy()
@@ -36,6 +39,7 @@ def corrected_rescue(good_data):
 
 
 def main(a):
+    """Run one step of the corrected rebuild (Watermelon QC, LARRY stage 2, ...) with the corrected cross-sample rescue and write only into the new folder."""
     st = a[0]
     if st == "wm_qc":
         u = importlib.import_module("fatemap_qc_utils")
@@ -66,6 +70,7 @@ def main(a):
             it = iter(libs)
 
             def table1_whitelist(counts):
+                """Replacement of the library whitelist: keep the cells at or above the UMI threshold of the Table 1 of the paper for the current library."""
                 lib = next(it)
                 assert len(counts) == nlib[lib], (lib, len(counts), nlib[lib])
                 thr = TB[lib.split("_d")[1][0]]
@@ -108,5 +113,6 @@ def main(a):
         raise SystemExit(__doc__)
 
 
+# %% Main
 if __name__ == "__main__":
     main(sys.argv[1:])

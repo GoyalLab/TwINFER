@@ -16,6 +16,7 @@ Steps    : 1. system k -> <output_dir>/staging/<archive name>/system_<k>.csv (wr
 Archive  : member = the simulator's table of one system: cell_id 0 .. 2 n_cells - 1, clone_id 0 .. n_cells - 1, replicate 1 / 2 (the two
            sisters), time_step 0 .. 48 (hourly after division), the gene columns. This is the layout of the stored merged_12k archives.
 """
+# %% Imports
 import json
 import math
 import multiprocessing as mp
@@ -26,6 +27,7 @@ import time
 import pandas as pd
 
 
+# %% Functions
 def read_settings(path, required):
     """The json settings of a figure; stops with a message if a required key is missing."""
     with open(path) as handle:
@@ -48,6 +50,7 @@ def task_blocks(n_configurations, n_systems, systems_per_task):
 
 
 def n_tasks(n_configurations, n_systems, systems_per_task):
+    """Number of array tasks needed: configurations x ceil(systems / systems per task)."""
     return n_configurations * math.ceil(n_systems / systems_per_task)
 
 

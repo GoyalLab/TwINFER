@@ -10,6 +10,9 @@ Inputs  : <plot_data>/nonedge_correlated_pooled_pairs_<set>_oneclone.csv; ground
 Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_correlated_counts.pdf and <set>_nonedge_correlated_precision_recall.pdf (no titles; Illustrator-editable) ; plot data <plot_data>/<set>_nonedge_correlated_paths.csv and _paths_precision_recall.csv
 Usage   : source env.sh; python plot_nonedge_correlated_paths.py
 """
+# %% Imports
+import os
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -20,21 +23,22 @@ import pandas as pd
 from matplotlib import font_manager
 
 import twinfer
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
 
+# %% Settings
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "mathtext.fontset": "cm", "font.family": "sans-serif", "font.sans-serif": ["Arial"]})
-SCRATCH = Path("/gpfs/home/gzu5140/.claude-tmp/claude-2000104/-gpfs-projects-b1255-hzhang-TwINFER-KA/287ee1a0-4f0f-40d0-bcc6-e08ccaee0d3c/scratchpad")
-# SIM = ROOT / "simulation_data" / "real_networks_rule_model_12k"   # [2026-11-17 replaced: final simulation folder, no links]
+SCRATCH = Path(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")) / "test_plots"   # control images
+SCRATCH.mkdir(parents=True, exist_ok=True)
 SIM = ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"
 METHODS = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 NAME = {"GRNBOOST2": "GRNBoost2"}
 
 
+# %% Functions
 def bracket(ax, x0, x1, label="top-k", y=-0.17):
     """a bracket under the x tick labels, from x0 to x1 (data units), with one shared label (the methods inside it are all top-k calls)."""
     tr = ax.get_xaxis_transform()
@@ -61,6 +65,7 @@ def adjacency(name, set_, network):
 
 
 def classes(name, p):
+    """Class of every non-edge pair from the network: common regulator, path through the network, or other."""
     out = {}
     for (set_, network), _ in p.groupby(["set", "network"]):
         genes, a = adjacency(name, set_, network)
@@ -82,6 +87,7 @@ def classes(name, p):
 
 
 def main():
+    """Command line entry point of the script: correlated NON-EDGE pairs (Spearman p < 0.01 on one cell per clone, no ground-truth edge in either direction) by class, in the top-k of each method and after the TwINFER scenario filter; precision / recall of the scenario filter."""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         p = pd.read_csv(FIGURE / folder / "plot_data" / f"nonedge_correlated_pooled_pairs_{name}_oneclone.csv")
         cl = classes(name, p)
@@ -105,6 +111,7 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
 
         def save(fig, stem):
+            """Save ``fig`` as a transparent PDF without clip paths and as a check PNG in the scratch folder, with the top and right spines removed, and close it."""
             for a in fig.findobj():                                       # no clips / masks (Illustrator-editable)
                 if hasattr(a, "set_clip_on"):
                     a.set_clip_on(False)
@@ -127,8 +134,7 @@ def main():
             for xi, b in zip(xs, v):
                 ax.text(xi, b, f"{b:.2f}", ha="center", va="bottom", fontsize=5, rotation=90, color="black")
         ax.set_xticks(range(len(groups) - 1))
-        # ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g, _ in groups[1:]], rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g, _ in groups[1:]]], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g, _ in groups[1:]]], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, 1.6, len(groups) - 1 - 0.4)
         ax.set_ylabel("fraction of correlated non-edge pairs excluded", fontsize=7, color="black")
         ax.set_ylim(0, 1.15)
@@ -143,8 +149,7 @@ def main():
         ax.bar(y - w / 2, pr.precision, width=w, color="#4FA56B", label="Precision")
         ax.bar(y + w / 2, pr.recall, width=w, color="#285C9A", label="Recall")
         ax.set_xticks(y)
-        # ax.set_xticklabels(pr.label, rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([str(s).replace("SPEARMAN", "co-expression") for s in pr.label], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([str(s).replace("SPEARMAN", "co-expression") for s in pr.label], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, 1.6, len(pr) - 1 + 0.4)
         ax.set_ylim(0, 1.05)
         ax.set_ylabel("Precision / recall", fontsize=7, color="black")
@@ -154,5 +159,6 @@ def main():
         print(name, E, "true edges, correlated non-edges by class:", c.path_class.value_counts().to_dict())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

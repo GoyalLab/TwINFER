@@ -4,9 +4,11 @@ Sister pair = internal node with exactly two children, both sequenced cells (lea
 Funnel: all pairs -> parent dated >= E12.5 -> both cells also in the 655,701-tip dated backbone.
 Outputs (<DTT_OUT> = <REBUILD>/DTT_mouse/F): sister_pairs_strict.csv, cousin_cells.csv
 """
+# %% Imports
 import sys, os, gzip, csv, numpy as np, pandas as pd
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import DTT_GEO, DTT_REPO, FINAL, INPUT, REBUILD      # noqa: E402
+# %% Settings
 DTT_OUT = os.environ.get("DTT_OUT", os.path.join(REBUILD, "DTT_mouse", "F"))      # rebuilt files; final_data is never overwritten
 REPO = DTT_REPO                                   # the authors' dtt-mouse repository (raw_data link): dated tape tree, support data
 sys.path.insert(0, REPO + '/tools'); from tree_io import load_tree
@@ -36,6 +38,9 @@ st = df[(df.age >= 12.5) & df.in_backbone].copy()
 st['same_type'] = st.celltype_A == st.celltype_B
 log('strict:', len(st), 'same type', int(st.same_type.sum()), 'diff', int((~st.same_type).sum()), 'types', len(set(st.celltype_A) | set(st.celltype_B)))
 
+# %% edit-distance evidence (differing called sites) for Figure 1
+# %% edit-distance evidence (differing called sites) for Figure 1
+# %% edit-distance evidence (differing called sites) for Figure 1
 # edit-distance evidence (differing called sites) for Figure 1
 g = np.load(S + 'newcode_v8_all.npz', allow_pickle=True); code = g['code']; grow = {c: i for i, c in enumerate(g['cell_ids'])}
 ga = st.cell_A.map(grow).values; gb = st.cell_B.map(grow).values

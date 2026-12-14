@@ -15,10 +15,11 @@ Output   : <output_root>/<design>/<net>/GroundTruthNetwork.csv  and  <output_roo
            default output_root = <final_figure_data>/benchmarks/real_network/simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k
 Usage    : source env.sh; python build_beeline_inputs.py <net> [--reps 0-9] [--division 200 (EMT: 600)] [--n_clones 12000] [--output_root DIR]
            networks: mCAD VSC HSC GSD B_cell_activation Pluripotent EMT
-History  : [2026-12-06] one file replacing build_or_beeline_inputs.py + build_new_k_beeline_inputs.py + twinfer_to_boolode_format.py (the old chain wrote code/Beeline/inputs/rule_model_ssa_or_*
+History  : one file replacing build_or_beeline_inputs.py + build_new_k_beeline_inputs.py + twinfer_to_boolode_format.py (the old chain wrote code/Beeline/inputs/rule_model_ssa_or_*
            folders with simrep<k>_n<N>_* run folders and clone numbers 1500-12000). The files written here for mCAD replicate 0 were compared with the stored ones: identical.
 Requires : numpy, pandas, twinfer (project root only); awk.
 """
+# %% Imports
 import argparse
 import importlib.util
 import io
@@ -30,6 +31,7 @@ import pandas as pd
 
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 HERE = Path(__file__).resolve().parent
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
@@ -44,6 +46,7 @@ _ssa = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_ssa)
 
 
+# %% Functions
 def read_times(path, times, n_genes):
     """Rows of the given time steps, mRNA and protein columns only (the files are large, so awk selects first)."""
     header = open(path).readline().strip().split(",")
@@ -66,6 +69,7 @@ def write_run(rows, names, labels, pseudotime, run_dir):
 
 
 def build(net, rep, division, n_clones, output_root, sim_root=SIM):
+    """Write the BEELINE inputs of one network and replicate (ground truth, expression and pseudotime files) for the same-time and the cross-time design from the simulation."""
     genes, _, edges = _ssa.load_rules(_ssa.RULES / f"{net}_rules.txt")
     n = len(genes)
     names = [f"gene_{i + 1}" for i in range(n)]
@@ -89,6 +93,7 @@ def build(net, rep, division, n_clones, output_root, sim_root=SIM):
     write_run(rows, names, [f"cell{c}_t{t}" for c, t in zip(rows.cell_id, rows.time_step)], rows.time_step.to_numpy(), output_root / "cross_12000" / net / f"simrep{rep}")
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("net", choices=_ssa.NETWORKS)

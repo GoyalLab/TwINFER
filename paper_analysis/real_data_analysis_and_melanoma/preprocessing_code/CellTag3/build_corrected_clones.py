@@ -14,8 +14,10 @@ Methods, matching the definitions used throughout:
 Cell-type labels are taken from the authors' master table (cell_type2), which covers far more cells than the
 Seurat annotation available for the old filtered subset.
 """
+# %% Imports
 import os, numpy as np, pandas as pd, anndata as ad, scipy.sparse as sp
 from scipy.sparse.csgraph import connected_components
+# %% Settings
 HERE=os.path.dirname(os.path.abspath(__file__))
 # CT_SOURCE / TAG_MIN / TAG_MAX / PAIR_SUFFIX exist so the same pairing rule can be re-derived on a
 # quality-controlled cell set without touching the artifacts already on disk. Unset, every value below
@@ -32,8 +34,12 @@ TAG_MIN=int(os.environ.get("TAG_MIN","2")); TAG_MAX=int(os.environ.get("TAG_MAX"
 assert 1<=TAG_MIN<=TAG_MAX, f"tag bounds out of order: {TAG_MIN}..{TAG_MAX}"
 assert os.path.exists(DS), f"missing input: {DS}"
 THR=0.6
-def log(m): print(m,flush=True)
+# %% Functions
+def log(m):
+    """Print the message and flush the output."""
+    print(m,flush=True)
 
+# %% Run
 A=ad.read_h5ad(DS, backed='r')
 obs=A.obs.copy()
 tags=[sorted(set(s.split(','))) for s in obs['lineage_barcodes']]
@@ -56,6 +62,7 @@ def jac_pairs(idx):
     return rr[k],cc[k],len(sub)
 
 def components_labels(idx,prefix):
+    """Clone labels of the cells ``idx`` from the connected components of the Jaccard graph of their CellTags; components with fewer than two cells get no label."""
     rr,cc,n=jac_pairs(idx)
     g=sp.coo_matrix((np.ones(len(rr)),(rr,cc)),shape=(n,n))
     ncomp,lab=connected_components(g,directed=False)

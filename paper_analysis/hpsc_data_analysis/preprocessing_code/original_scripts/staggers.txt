@@ -1,4 +1,5 @@
+# paths are relative to final_figure_data/hpsc_data_analysis/raw_data/Transcriptomic_Distance (run from there)
 # sample_name<TAB>index<TAB>stagger_sequence<TAB>filtered_bc_matrix_dir
 # index and stagger read off the Undetermined reads of this run (first 2M reads of lane 1): TGCGTAGA+TGC carries T0 cell barcodes, CAGAGTCG+GCTC carries T15
-TwINFER_endoT0	TGCGTAGA	TGC	/gpfs/projects/b1255/yscher/TranscriptomicDistance/datasets/twinfer_2way_endo/cellranger_out/TwINFER_endoT0/outs/filtered_feature_bc_matrix/
-TwINFER_endoT15	CAGAGTCG	GCTC	/gpfs/projects/b1255/yscher/TranscriptomicDistance/datasets/twinfer_2way_endo/cellranger_out/TwINFER_endoT15/outs/filtered_feature_bc_matrix/
+TwINFER_endoT0	TGCGTAGA	TGC	datasets/twinfer_2way_endo/cellranger_out/TwINFER_endoT0/outs/filtered_feature_bc_matrix/
+TwINFER_endoT15	CAGAGTCG	GCTC	datasets/twinfer_2way_endo/cellranger_out/TwINFER_endoT15/outs/filtered_feature_bc_matrix/

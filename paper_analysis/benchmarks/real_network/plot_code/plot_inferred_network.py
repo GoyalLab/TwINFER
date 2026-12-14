@@ -17,6 +17,7 @@ Outputs : <plot_data>/real_inferred_network_<network>[_cross_time].csv (every or
 Usage   : source env.sh; python plot_inferred_network.py [--network HSC] [--score directed|cross_time]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -31,11 +32,12 @@ from matplotlib import font_manager
 import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 
-# [2026-11-11 added: wider angular spread of crowded terminals and wider separation of mutual pairs (the overlap of heads / bars at a node and of the two edges of a mutual pair); terminal_depth_step stays 0 as in the header]
-ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"          # ground-truth edges: blue arrowhead = activation, red bar = repression (as in plot_ground_truth_real.py) [2026-11-11 added]
+# %% Settings
+ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"
 SPACING = dict(terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 
 from twinfer.utils.paths import get_data_root
+from paper_analysis.benchmarks.plot_code.benchmark_plots import f1_of, radar_select, top_k
 
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
@@ -45,25 +47,21 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
 
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-SIGNED_BEELINE = ["SPEARMAN", "PPCOR", "SCSGL"]      # [2026-11-15 added: methods whose weights carry a sign (as in the signed radars); their correct edges are drawn with that sign]
-# LABEL = {"GRNBOOST2": "GRNBoost2"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
-# CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "Spearman"}      # [2026-11-19 added: panel name of a method chosen with --beeline_method]      [2026-11-25 replaced]
-CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
-# OK, WRONG, MISSED = "#111111", "#d62728", "#999999"      [2026-11-15: wrong edges #8d2c2d]
+SIGNED_BEELINE = ["SPEARMAN", "PPCOR", "SCSGL"]
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 OK, WRONG, MISSED = "#111111", "#8d2c2d", "#999999"
 MISSED_STYLE = (0, (4, 3))
 WRONG_STYLE = ":"
 
 
-# CLEAN_NAME = {"PU_1": "PU.1", "C_EBPa": "C/EBPα"}      # [2026-11-16 added] --clean_names: these two by their standard names; every other name only loses its underscores      [2026-11-16 replaced: the labels of the source figure (Singh 2005, Fig 3)]
 CLEAN_NAME = {"PU_1": "PU.1", "C_EBPa": "C/EBPα", "IL_7R": "IL-7R", "GATA_1": "GATA-1", "Notch_1": "Notch-1", "PAX5": "Pax-5"}      # --clean_names: B cell names as in Singh 2005 Fig 3; any other name: "_" -> "-"
-NODE_RADIUS, LABEL_FONT_SIZE, CIRCLE_RADIUS = 0.04, 5, 0.27      # node size, gene-name size (pt) and radius of the gene circle [2026-11-16 added: were fixed in draw() / the layout; options below]
-EDGE_LINEWIDTH = 0.8                                   # line width of every edge in pt [2026-11-16 added: was written as 0.8 in draw(); --edge_linewidth sets it]
+NODE_RADIUS, LABEL_FONT_SIZE, CIRCLE_RADIUS = 0.04, 5, 0.27
+EDGE_LINEWIDTH = 0.8
 
 
+# %% Functions
 def draw(ax, matrix, names, label, edges=None, signs=None, pos=None):
     """The package's plot_grn. edges: [(source, target, colour, linestyle)] for an inferred network (no self-loops), drawn as arrowheads or, with signs = {(s, t): +1/-1}, as arrowhead (+1) or bar (-1);
     for the ground truth edges=None."""
@@ -78,14 +76,8 @@ def draw(ax, matrix, names, label, edges=None, signs=None, pos=None):
     ax.text(0.5, 1.03, label, transform=ax.transAxes, ha="center", va="bottom", fontsize=6, linespacing=1.0)
 
 
-def top_k(scores, k):
-    """Ordered pairs with a score >= the k-th highest (NaN never selected)."""
-    s = scores.dropna().sort_values(ascending=False)
-    return set(s.index[s >= s.iloc[k - 1]])
-
-
 def spread_wrong_circle(n, true_edges, wrong_edges, weight, radius=0.27, n_restarts=12, n_steps=4000, seed=0):
-    """[2026-11-15 added] Circular layout (same circle and start angle as twinfer.plotting.network_plots.low_crossing_circle) whose order has few crossings of the TRUE edges AND spreads the nodes
+    """Circular layout (same circle and start angle as twinfer.plotting.network_plots.low_crossing_circle) whose order has few crossings of the TRUE edges AND spreads the nodes
     that carry wrong predictions around the circle: cost = crossings + 0.01 x chord length (as low_crossing_circle) + weight x sum over pairs of such nodes of c_u c_v / (circular distance),
     c = number of wrong edges (both inferred panels, direction ignored) at the node. Simulated annealing on swaps, fixed seed."""
     chords = sorted({tuple(sorted((int(a), int(b)))) for a, b in true_edges if a != b})
@@ -94,10 +86,11 @@ def spread_wrong_circle(n, true_edges, wrong_edges, weight, radius=0.27, n_resta
         count[a] += 1
         count[b] += 1
     hot = [u for u in range(n) if count[u] > 0]
-    wrong_pairs = sorted({tuple(sorted(e)) for e in wrong_edges})                     # [2026-11-15 added: the wrong edges themselves, direction ignored]
+    wrong_pairs = sorted({tuple(sorted(e)) for e in wrong_edges})
     rng = np.random.default_rng(seed)
 
     def parts(order):
+        """Crossings, total chord length and crowding of a node order on the circle."""
         place = np.empty(n, dtype=int)
         place[order] = np.arange(n)
         crossings = 0
@@ -108,14 +101,12 @@ def spread_wrong_circle(n, true_edges, wrong_edges, weight, radius=0.27, n_resta
                 if len({a, b, c, d}) == 4 and ((a < c < b) != (a < d < b)):
                     crossings += 1
         length = sum(min(abs(place[u] - place[v]), n - abs(place[u] - place[v])) for u, v in chords)
-        # crowd = sum(count[u] * count[v] / min(abs(place[u] - place[v]), n - abs(place[u] - place[v])) for x, u in enumerate(hot) for v in hot[x + 1:])
-        # [2026-11-15 replaced: most nodes carry a wrong edge, so spreading those nodes did not stop wrong edges (and the reverse arrow of a found edge) between NEIGHBOURS, whose heads pile up
-        #  in the short gap; now every wrong edge pays 1 / (circular distance)^2: neighbours 1, two apart 0.25, ...; the node term stays with a small weight]
         crowd = sum(1.0 / min(abs(place[u] - place[v]), n - abs(place[u] - place[v])) ** 2 for u, v in wrong_pairs) \
             + 0.1 * sum(count[u] * count[v] / min(abs(place[u] - place[v]), n - abs(place[u] - place[v])) for x, u in enumerate(hot) for v in hot[x + 1:])
         return crossings, length, crowd
 
     def cost(order):
+        """Layout cost of a node order: crossings + 0.01 x length + weight x crowding."""
         crossings, length, crowd = parts(order)
         return crossings + 0.01 * length + weight * crowd
 
@@ -142,48 +133,26 @@ def spread_wrong_circle(n, true_edges, wrong_edges, weight, radius=0.27, n_resta
     return {int(node): np.array([0.5 + radius * np.cos(angles[k]), 0.5 + radius * np.sin(angles[k])]) for k, node in enumerate(best_order)}
 
 
-
-def radar_select(scores, n, k, nonneg):
-    """[2026-11-15 added] The top-k rule of compute_metrics.score_directed (the radar top-k F1) on ONE replicate: every ordered pair (unscored or NaN = 0 for BEELINE (nonneg), = lowest score - 1 for TwINFER),
-    k = number of true directed edges, every pair scoring >= the k-th score is selected (ties kept), nonneg: zero scores never selected. scores: Series indexed by (source, target)."""
-    pairs = [(a, b) for a in range(n) for b in range(n) if a != b]
-    lookup = scores.groupby(level=[0, 1]).max().to_dict()
-    values = [v for v in lookup.values() if np.isfinite(v)]
-    floor = 0.0 if nonneg else (min(values) - 1.0 if values else -1.0)
-    s = np.array([lookup.get(p, floor) for p in pairs], float)
-    s = np.where(np.isnan(s), floor, s)
-    kth = np.sort(s)[::-1][min(k, len(s)) - 1]
-    threshold = max(s[s > 0].min() if (s > 0).any() else np.inf, kth) if nonneg else kth
-    return {p for p, v in zip(pairs, s) if v >= threshold}
-
-
-def f1_of(chosen, truth, k):
-    tp = sum(1 for e in chosen if e in truth)
-    p, r = (tp / len(chosen) if chosen else 0.0), tp / k
-    return 2 * p * r / (p + r) if p + r > 0 else 0.0
-
-
 def main():
+    """Command line entry point of the script: the network inferred by TwINFER (directed) and by the best BEELINE method, drawn next to the ground truth, for one real-network simulation."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network", default="HSC")
-    parser.add_argument("--spread_wrong", type=float, default=0.0, help="> 0: circular order that also spreads the nodes with wrong predictions around the circle (weight of that term; spread_wrong_circle); 0 = the low-crossing order [2026-11-15 added]")
+    parser.add_argument("--spread_wrong", type=float, default=0.0, help="> 0: circular order that also spreads the nodes with wrong predictions around the circle (weight of that term; spread_wrong_circle); 0 = the low-crossing order ")
     parser.add_argument("--score", default="directed", choices=["directed", "cross_time"], help="directed: |rho_cross| - |rho_s|;  cross_time: plain |rho_cross|")
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
-    parser.add_argument("--clean_names", action="store_true", help="gene names of the source figure instead of the file-safe simulation names (B cell: IL-7R, GATA-1, Pax-5, PU.1, C/EBPα, Notch-1; others: _ -> -) [2026-11-16 added]")
-    parser.add_argument("--panel_gap_pt", type=float, default=0.0, help="extra space (pt) between neighbouring panels; panels keep their size, the page grows by twice this [2026-11-16 added: long gene names]")
-    parser.add_argument("--side_margin_pt", type=float, default=0.0, help="extra empty margin (pt) on the left and on the right of the page; panels keep their size, the page grows by twice this [2026-11-15 added: long gene names at the page edge]")
-    parser.add_argument("--best_by", default="auprc_x", choices=["auprc_x", "topk_f1"], help="metric that chooses the best BEELINE method on this network (mean over its replicates) [2026-11-15 added]")
-    # parser.add_argument("--replicate", default="mean", choices=["mean", "best_f1"], help="mean: scores averaged over the replicates, then the top k; best_f1: each panel shows ONE replicate, the one with the method's best top-k F1 in replicates_directed.csv, selected with the radar top-k rule (radar_select) [2026-11-15 added]")      [2026-11-26 replaced: default mean]
-    parser.add_argument("--replicate", default="best_f1", choices=["mean", "best_f1"], help="mean: scores averaged over the replicates, then the top k; best_f1: each panel shows ONE replicate, the one with the method's best top-k F1 in replicates_directed.csv, selected with the radar top-k rule (radar_select) [2026-11-15 added]")      # [2026-11-26] user: only best-replicate inferred networks are final; replicate-averaged plots archived (_archive/inferred_network_replicate_averaged_20261126)
-    parser.add_argument("--edge_linewidth", type=float, default=0.8, help="line width of every edge in pt (all three panels) [2026-11-16 added]")
-    parser.add_argument("--node_radius", type=float, default=0.04, help="node radius (axes units; the synthetic plot uses 0.055) [2026-11-16 added]")
-    parser.add_argument("--label_font_size", type=float, default=5, help="gene-name size in pt (synthetic: 6) [2026-11-16 added]")
-    parser.add_argument("--circle_radius", type=float, default=0.27, help="radius of the gene circle (axes units; synthetic: 0.36) [2026-11-16 added]")
-    parser.add_argument("--beeline_method", default=None, choices=BEELINE, help="draw this BEELINE method in the third panel instead of the best one; files get the suffix _<method> (lower case) [2026-11-19 added: Spearman panels]")
+    parser.add_argument("--clean_names", action="store_true", help="gene names of the source figure instead of the file-safe simulation names (B cell: IL-7R, GATA-1, Pax-5, PU.1, C/EBPα, Notch-1; others: _ -> -) ")
+    parser.add_argument("--panel_gap_pt", type=float, default=0.0, help="extra space (pt) between neighbouring panels; panels keep their size, the page grows by twice this ")
+    parser.add_argument("--side_margin_pt", type=float, default=0.0, help="extra empty margin (pt) on the left and on the right of the page; panels keep their size, the page grows by twice this ")
+    parser.add_argument("--best_by", default="auprc_x", choices=["auprc_x", "topk_f1"], help="metric that chooses the best BEELINE method on this network (mean over its replicates) ")
+    parser.add_argument("--replicate", default="best_f1", choices=["mean", "best_f1"], help="mean: scores averaged over the replicates, then the top k; best_f1: each panel shows ONE replicate, the one with the method's best top-k F1 in replicates_directed.csv, selected with the radar top-k rule (radar_select) ")  # user: only best-replicate inferred networks are final; replicate-averaged plots archived (_archive/inferred_network_replicate_averaged_20261126)
+    parser.add_argument("--edge_linewidth", type=float, default=0.8, help="line width of every edge in pt (all three panels) ")
+    parser.add_argument("--node_radius", type=float, default=0.04, help="node radius (axes units; the synthetic plot uses 0.055) ")
+    parser.add_argument("--label_font_size", type=float, default=5, help="gene-name size in pt (synthetic: 6) ")
+    parser.add_argument("--circle_radius", type=float, default=0.27, help="radius of the gene circle (axes units; synthetic: 0.36) ")
+    parser.add_argument("--beeline_method", default=None, choices=BEELINE, help="draw this BEELINE method in the third panel instead of the best one; files get the suffix _<method> (lower case) ")
     args = parser.parse_args()
     global EDGE_LINEWIDTH
     EDGE_LINEWIDTH = args.edge_linewidth
@@ -191,11 +160,10 @@ def main():
     NODE_RADIUS, LABEL_FONT_SIZE, CIRCLE_RADIUS = args.node_radius, args.label_font_size, args.circle_radius
     Path(args.output).mkdir(parents=True, exist_ok=True)
     suffix = "" if args.score == "directed" else "_cross_time"
-    if args.beeline_method:                                                    # [2026-11-19 added]
+    if args.beeline_method:
         suffix += f"_{args.beeline_method.lower()}"
     names =pd.read_csv(Path(args.simulation_folder) / args.network / "gene_order.txt", sep="\t").name.tolist()
-    if args.clean_names:                                                       # [2026-11-16 added: gene names as written in biology (labels and plot-data csv), not the file-safe simulation names]
-        # names = [CLEAN_NAME.get(g, g.replace("_", "")) for g in names]      [2026-11-16 replaced: hyphen, as in the source figure]
+    if args.clean_names:
         names = [CLEAN_NAME.get(g, g.replace("_", "-")) for g in names]
     n = len(names)
     gt = pd.read_csv(Path(args.simulation_folder) / args.network / "GroundTruthNetwork.csv")
@@ -211,7 +179,6 @@ def main():
     for r in reps:
         z = pd.read_csv(Path(args.analysis_data) / "twinfer_scores" / "cross_12000" / args.network / f"{args.network}_rep{r}.csv")
         a, b = z.gene_1.str[5:].astype(int) - 1, z.gene_2.str[5:].astype(int) - 1
-        # shared = z.C.abs() if args.score == "directed" else 0.0   # [2026-11-18 renamed: C -> rho_s]
         shared = z.rho_s.abs() if args.score == "directed" else 0.0
         rho.append(pd.concat([pd.Series(z.rho_cross_12.to_numpy(), index=pd.MultiIndex.from_arrays([a, b])), pd.Series(z.rho_cross_21.to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]))
         tw.append(pd.concat([pd.Series((z.rho_cross_12.abs() - shared).to_numpy(), index=pd.MultiIndex.from_arrays([a, b])),
@@ -220,21 +187,20 @@ def main():
     rho_cross = pd.concat(rho, axis=1).mean(axis=1)                        # signed cross-time correlation of X at 1 h with Y at 20 h, mean over the replicates
     table = pd.read_csv(Path(args.plot_data) / "replicates_directed.csv")
     table = table[(table.network == args.network) & table.method.isin(BEELINE)]
-    # best = table.groupby("method").auprc_x.mean().idxmax()      [2026-11-15: metric chosen by --best_by, default auprc_x as before]
     best = table.groupby("method")[args.best_by].mean().idxmax()
-    if args.beeline_method:                                                    # [2026-11-19 added: a chosen BEELINE method instead of the best one]
+    if args.beeline_method:
         best = args.beeline_method
     bl = []
-    bl_signed = []                                                            # [2026-11-15 added: the signed weights (the sign of a signed BEELINE method)]
+    bl_signed = []
     for r in reps:
         e = pd.read_csv(Path(args.analysis_data) / "beeline_output" / "cross_12000" / args.network / f"simrep{r}" / best / "rankedEdges.csv", sep="\t")
         e = e[e.Gene1 != e.Gene2]
         bl.append(pd.Series(e.EdgeWeight.abs().to_numpy(), index=pd.MultiIndex.from_arrays([e.Gene1.str[5:].astype(int) - 1, e.Gene2.str[5:].astype(int) - 1])))
         bl_signed.append(pd.Series(e.EdgeWeight.to_numpy(), index=pd.MultiIndex.from_arrays([e.Gene1.str[5:].astype(int) - 1, e.Gene2.str[5:].astype(int) - 1])))
     beeline_score = pd.concat(bl, axis=1).mean(axis=1)
-    beeline_signed = pd.concat(bl_signed, axis=1).mean(axis=1)                  # [2026-11-15 added: mean signed weight over the replicates]
+    beeline_signed = pd.concat(bl_signed, axis=1).mean(axis=1)
     picks = {"TwINFER": top_k(twinfer_score, k), best: top_k(beeline_score, k)}
-    if args.replicate == "best_f1":                                           # [2026-11-15 added: same scoring as the radar, the best top-k F1 replicate of each method]
+    if args.replicate == "best_f1":
         allreps = pd.read_csv(Path(args.plot_data) / "replicates_directed.csv")
         allreps = allreps[allreps.network == args.network]
         rcol = "sim_rep" if "sim_rep" in allreps.columns else "rep"
@@ -246,24 +212,21 @@ def main():
         twinfer_score, rho_cross = tw[reps.index(chosen_rep["TwINFER"][0])], rho[reps.index(chosen_rep["TwINFER"][0])]
         twinfer_score, rho_cross = twinfer_score.groupby(level=[0, 1]).max(), rho_cross.groupby(level=[0, 1]).max()
         beeline_score = bl[reps.index(chosen_rep[best][0])].groupby(level=[0, 1]).max()
-        beeline_signed = bl_signed[reps.index(chosen_rep[best][0])]                 # [2026-11-15 added]
+        beeline_signed = bl_signed[reps.index(chosen_rep[best][0])]
         picks = {"TwINFER": radar_select(twinfer_score, n, k, args.score != "directed"), best: radar_select(beeline_score, n, k, True)}
         for name in picks:
             r, f1_table = chosen_rep[name]
             f1 = f1_of(picks[name], truth, k)
             assert abs(f1 - f1_table) < 1e-9, (name, r, f1, f1_table)
             print(f"{name}: replicate {r} (best top-k F1 {f1_table:.3f}; recomputed here {f1:.3f})")
-    if args.spread_wrong > 0:                                                  # [2026-11-15 added: layout from the wrong predictions of both inferred panels]
+    if args.spread_wrong > 0:
         wrong = [e for chosen in picks.values() for e in chosen if e not in truth]
         layout = spread_wrong_circle(n, list(truth), wrong, args.spread_wrong, radius=CIRCLE_RADIUS)
-    # fig, axes = plt.subplots(1, 3, figsize=(230 / 72, 100 / 72))               # exactly 230 pt wide, one row; all text in real points
-    # page = 230 + 2 * args.side_margin_pt                                         # [2026-11-15: 230 pt + the side margins (default 0: exactly 230 pt)]
-    panel = 230 * 0.99 / 3.06                                                    # [2026-11-16: width of one panel in pt at the 230 pt layout (3 panels, wspace 0.03); kept fixed]
-    page = 230 + 2 * args.side_margin_pt + 2 * args.panel_gap_pt                 # [2026-11-16: + the extra gaps between the panels (default 0: as before)]
+    panel = 230 * 0.99 / 3.06  # width of one panel in pt at the 230 pt layout (3 panels, wspace 0.03); kept fixed
+    page = 230 + 2 * args.side_margin_pt + 2 * args.panel_gap_pt  # + the extra gaps between the panels (default 0: as before)
     fig, axes = plt.subplots(1, 3, figsize=(page / 72, 100 / 72))
     draw(axes[0], matrix_all, names, "ground truth", pos=layout)
     twinfer_name = r"TwINFER $|\hat{\rho}^{\dagger}| - |\rho_{s}|$" if args.score == "directed" else r"TwINFER $|\hat{\rho}^{\dagger}|$"
-    # labels = {"TwINFER": twinfer_name, best: f"{LABEL.get(best, best)} \n(best BEELINE)"}      [2026-11-19: "(BEELINE)" for a chosen method]
     labels = {"TwINFER": twinfer_name, best: f"{CHOSEN_LABEL.get(best, best)} \n(BEELINE)" if args.beeline_method else f"{LABEL.get(best, best)} \n(best BEELINE)"}
     rows = []
     for ax, method in zip(axes[1:], ["TwINFER", best]):
@@ -273,7 +236,7 @@ def main():
         signs = {e: truth[e] for e in missed}                                     # missed edges (grey dashed) are reference edges: the true sign, in every panel
         if method == "TwINFER":                                                    # TwINFER's sign (that of rho_cross in the direction of the edge) only on the correct edges
             signs.update({(s, t): (1 if rho_cross[(s, t)] >= 0 else -1) for (s, t) in chosen if (s, t) in truth})
-        if method in SIGNED_BEELINE:                                               # [2026-11-15 added: a BEELINE method with a sign (signed partial / Spearman correlation, SCSGL weight): its sign on the correct edges]
+        if method in SIGNED_BEELINE:
             w = beeline_signed.groupby(level=[0, 1]).mean()
             signs.update({(s, t): (1 if w[(s, t)] >= 0 else -1) for (s, t) in chosen if (s, t) in truth})
             found = [e for e in chosen if e in truth]
@@ -291,10 +254,7 @@ def main():
                                  twinfer_rho_cross=rho_cross.get((s, t), np.nan), twinfer_selected=(s, t) in picks["TwINFER"], beeline_method=best,
                                  beeline_score=beeline_score.get((s, t), np.nan), beeline_selected=(s, t) in picks[best]))
     pd.DataFrame(rows).to_csv(Path(args.plot_data) / f"real_inferred_network_{args.network}{suffix}.csv", index=False)
-    # fig.subplots_adjust(left=0.005, right=0.995, top=0.86, bottom=0.01, wspace=0.03)     # [2026-11-09 replaced fig.tight_layout(): the page is 230 pt wide]
-    # edge = (0.005 * 230 + args.side_margin_pt) / page                             # [2026-11-15: same panels, the side margins added]
-    # fig.subplots_adjust(left=edge, right=1 - edge, top=0.86, bottom=0.01, wspace=0.03)
-    edge = (0.005 * 230 + args.side_margin_pt) / page                             # [2026-11-16: panels keep their width; the gaps grow by --panel_gap_pt]
+    edge = (0.005 * 230 + args.side_margin_pt) / page  # panels keep their width; the gaps grow by --panel_gap_pt
     fig.subplots_adjust(left=edge, right=1 - edge, top=0.86, bottom=0.01, wspace=(0.03 * panel + args.panel_gap_pt) / panel)
     for artist in fig.findobj():                                       # no clips / masks (Illustrator-editable PDF)
         if hasattr(artist, "set_clip_on"):
@@ -305,5 +265,6 @@ def main():
     plt.close(fig)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -2,6 +2,7 @@
 """Step 8 of yscher's michaels_barcodes.py (min-cut / degree pruning) depends on PYTHONHASHSEED. Run michaels_step8_only.py for seeds 0-19 with yscher's interpreter
 (networkx 3.4.2) and compare each result with yscher's cell_to_clone.csv: clones, cells, identical rows, Adjusted Rand Index on the shared cells.
 Writes <REBUILD>/Michaels_T1T2/michaels_rerun/step8_seeds.json  (run with the python that has sklearn; the per-seed runs use raw_data/external_tools/mamba_python3.10)"""
+# %% Imports
 import csv
 import json
 import os
@@ -11,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from sklearn.metrics import adjusted_rand_score
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MAMBA_PYTHON, MICHAELS_CLONES, REBUILD      # noqa: E402
@@ -21,7 +23,9 @@ Y = MICHAELS_CLONES
 ref = {r[0]: r[2] for r in list(csv.reader(open(Y)))[1:]}
 
 
+# %% Functions
 def run(seed):
+    """Run the clone-splitting step with one hash seed and compare its clones with the reference table (adjusted Rand index on the shared cells, cells and clones only in one of the two)."""
     out = f"{OUT}/seeds/seed_{seed}.csv"
     p = subprocess.run([YPY, f"{HERE}/michaels_step8_only.py", out], env={**os.environ, "PYTHONHASHSEED": str(seed)}, capture_output=True, text=True)
     rows = list(csv.reader(open(out)))[1:]
@@ -32,6 +36,7 @@ def run(seed):
                 ARI_shared=round(ari, 5), rows_identical_to_yscher="rows identical incl. ids and order: True" in p.stdout, networkx=p.stdout.split()[1] if p.stdout else None)
 
 
+# %% Run
 with ThreadPoolExecutor(4) as ex:
     res = list(ex.map(run, range(20)))
 summ = dict(yscher_clones=len({v for v in ref.values()}), yscher_cells=len(ref), seeds=res, clones_min=min(r["clones"] for r in res), clones_max=max(r["clones"] for r in res),

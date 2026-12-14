@@ -2,6 +2,7 @@
 # Build locally from the repository root:  sphinx-build -b html docs docs/_build/html
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -47,7 +48,8 @@ extensions = [
     "sphinx.ext.autosummary",
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
-    "sphinx.ext.mathjax",
+    # "sphinx.ext.mathjax",   # [2026-12-07 replaced: KaTeX is faster (equations are pre-rendered at build time)]
+    "sphinxcontrib.katex",
     "sphinx_copybutton",
     "sphinx_design",
     "myst_nb",
@@ -66,6 +68,13 @@ autodoc_default_options = {"members": False}
 autodoc_member_order = "bysource"
 napoleon_google_docstring = False
 napoleon_numpy_docstring = True
+
+# Maths: KaTeX. With Node.js on the PATH the equations are rendered while the docs are built, so the pages need no maths JavaScript;
+# the KaTeX 0.19 stylesheet and fonts are in _static/katex (MIT licence in that folder). Without Node.js the extension's own browser rendering is used.
+if shutil.which("node"):
+    katex_prerender = True
+    katex_js_path = str(Path(__file__).parent / "_static" / "katex" / "katex.min.js")   # read by the build (pre-rendering)
+    katex_css_path = "katex/katex.min.css"                                              # served from html_static_path
 
 html_theme = "sphinx_rtd_theme"
 html_theme_options = {"navigation_depth": 4}
@@ -95,4 +104,5 @@ def _tagged_math_as_written(app, doctree):
 
 
 def setup(app):
-    app.connect("doctree-read", _tagged_math_as_written)
+    # app.connect("doctree-read", _tagged_math_as_written)   # [2026-12-07 replaced: only needed for MathJax; KaTeX handles \tag in display equations itself]
+    pass

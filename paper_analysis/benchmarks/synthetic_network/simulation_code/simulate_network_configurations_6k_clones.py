@@ -15,6 +15,7 @@ Usage   : source env.sh
 Runtime : about 0.6-1 h per six_gene_random_networks simulation and 0.85 h per cycle_chain_autoreg_networks simulation on 52 cores (the 6-gene ones are faster).
 Requires: twinfer, numba
 """
+# %% Imports
 import argparse
 import glob
 import os
@@ -24,15 +25,16 @@ from numba import set_num_threads
 from twinfer.simulation.gillespie_simulations import process_param_set, read_input_matrix
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 PROJECT_ROOT = get_data_root().parent
 INPUT_FOLDER = PROJECT_ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "input_folder"      # six_gene_random_networks/, cycle_chain_autoreg_networks/, cycle_networks/, parameters.csv
 NETWORK_SWEEP_GROUPS = ("grn_n6_e5_pos100_density", "grn_n6_e9_pos0_sign_ratio", "grn_n6_e9_pos100_center",
                         "grn_n6_e9_pos50_sign_ratio", "grn_n6_e13_pos100_density")
 
 
+# %% Functions
 def networks_of_set(name):
     """Input matrices of one set, sorted so that every array task builds the same job list."""
-    # files = sorted(glob.glob(str(PROJECT_ROOT / "input_data" / name / "*.txt")))   [2026-11-08 replaced: the matrices moved to final_figure_data/.../input_folder]
     files = sorted(glob.glob(str(INPUT_FOLDER / name / "grn_*.txt")))
     if name == "six_gene_random_networks":
         return [f for f in files if os.path.basename(f).rsplit("_rep", 1)[0] in NETWORK_SWEEP_GROUPS]
@@ -40,11 +42,13 @@ def networks_of_set(name):
 
 
 def output_exists(folder, label):
+    """True if the output folder already holds a table for ``label``."""
     return bool(glob.glob(os.path.join(folder, f"df_{label}_*_{label}_*.csv")))
 
 
 def main(sets=("six_gene_random_networks", "cycle_chain_autoreg_networks"), n_clones=6000, output_name="network_configurations_6k_clones", save_replicate_0_before_division=True,
          description=__doc__):
+    """Command line entry point of the script: simulate the synthetic benchmark networks with 6,000 clones (twin pairs) each: 10 simulation replicates per network configuration."""
     parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", required=True, choices=list(sets))
     parser.add_argument("--config_index", type=int, required=True, help="array task index")
@@ -52,7 +56,6 @@ def main(sets=("six_gene_random_networks", "cycle_chain_autoreg_networks"), n_cl
     parser.add_argument("--first_replicate", type=int, default=0)
     parser.add_argument("--n_replicates", type=int, default=10)
     parser.add_argument("--threads", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 4)))
-    # parser.add_argument("--output_root", default=str(PROJECT_ROOT / "simulation_data" / output_name))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--output_root", default=str(PROJECT_ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data" / output_name))
     parser.add_argument("--dry_run", action="store_true", help="list this task's simulations and exit")
     parser.add_argument("--limit", type=int, default=None, help="test: run only the first N simulations of this task")
@@ -87,7 +90,6 @@ def main(sets=("six_gene_random_networks", "cycle_chain_autoreg_networks"), n_cl
             "twin_simulation_time_after_division": args.twin_hours,
             "twin_measurement_resolution": 1,
             "path_to_connectivity_matrix": path,
-            # "param_csv": str(PROJECT_ROOT / "input_data" / "network_sweep" / "parameters.csv"),   [2026-11-08 replaced: copy in input_folder]
             "param_csv": str(INPUT_FOLDER / "parameters.csv"),
             "rows_to_use": [[0] * n_genes],
             "output_folder": folder,
@@ -103,5 +105,6 @@ def main(sets=("six_gene_random_networks", "cycle_chain_autoreg_networks"), n_cl
         print(f"{label}: done -> {process_param_set([0] * n_genes, label, config)}", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

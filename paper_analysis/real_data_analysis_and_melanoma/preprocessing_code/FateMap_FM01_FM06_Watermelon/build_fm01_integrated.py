@@ -4,6 +4,7 @@ batch_key='replicate' for HVG) -> PCA(50) -> scanorama + Harmony integration
 (compared) -> join GoyalEtAl_FM01.csv cluster annotation. Reads the QC'd matrix
 from build_fm01_qc_matrix.py's output.
 """
+# %% Imports
 import os
 import sys
 
@@ -24,6 +25,7 @@ from fatemap_integration_utils import (
     normalize_and_pca,
 )
 
+# %% Settings
 QC_DIR = f'{REBUILD}/FateMap/FM01_data/qc_filtered'
 OUT_H5AD = f'{REBUILD}/FateMap/FM01_data/FM01_integrated.h5ad'
 ANNOT_CSV = f'{FATEMAP_RAW}/GoyalEtAl_FM01.csv'
@@ -32,7 +34,9 @@ PLOT_DIR = f'{REBUILD}/FateMap/plots/fm01'
 DATA_DIR = f'{REBUILD}/FateMap/data/fm01'
 
 
+# %% Functions
 def main():
+    """Integrate the QC-filtered FM01 matrix (PCA, Scanorama, Harmony), save the integrated h5ad and the comparison plot."""
     os.makedirs(PLOT_DIR, exist_ok=True)
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -87,6 +91,7 @@ def main():
 
 
 def _plot_comparison(A, plot_dir, dataset_label):
+    """Three-panel UMAP comparison: no integration, Scanorama and Harmony."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -107,5 +112,6 @@ def _plot_comparison(A, plot_dir, dataset_label):
     plt.close(fig)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -14,6 +14,7 @@ Usage   : source env.sh
 Runtime : minutes per replicate for 3 to 5 genes on 52 cores
 Requires: twinfer, numba
 """
+# %% Imports
 import argparse
 import glob
 import os
@@ -24,22 +25,25 @@ from numba import set_num_threads
 from twinfer.simulation.gillespie_simulations import process_param_set, read_input_matrix
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 PROJECT_ROOT = get_data_root().parent
 INPUT_FOLDER = PROJECT_ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "input_folder"
 
 
+# %% Functions
 def output_exists(folder, label):
+    """True if the output folder already holds a table for ``label``."""
     return bool(glob.glob(os.path.join(folder, f"df_*_{label}_*.csv")))
 
 
 def main():
+    """Command line entry point of the script: simulate a directed cycle of n genes (n = 3, 4, 5, 6, ...) from its connectivity matrix: replicate simulations with twin pairs."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_matrix", required=True, help="connectivity matrix of the cycle, e.g. input_folder/cycle_networks/cycle_g3.txt")
     parser.add_argument("--n_replicates", type=int, default=10)
     parser.add_argument("--first_replicate", type=int, default=0)
     parser.add_argument("--replicate", type=int, default=None, help="run only this replicate")
     parser.add_argument("--threads", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 4)))
-    # parser.add_argument("--output_root", default=str(PROJECT_ROOT / "simulation_data" / "cyclic_networks"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--output_root", default=str(PROJECT_ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data"))   # cyclic_g<n>/ inside
     parser.add_argument("--dry_run", action="store_true", help="list the replicates and exit")
     parser.add_argument("--n_clones", type=int, default=6000, help="clones = twin pairs = cells before division; test only, the runs use 6000")
@@ -73,7 +77,6 @@ def main():
             "twin_simulation_time_after_division": args.twin_hours,
             "twin_measurement_resolution": 1,
             "path_to_connectivity_matrix": args.input_matrix,
-            # "param_csv": str(PROJECT_ROOT / "input_data" / "network_sweep" / "parameters.csv"),   [2026-11-08 replaced: copy in input_folder]
             "param_csv": str(INPUT_FOLDER / "parameters.csv"),
             "rows_to_use": [[0] * n_genes],
             "output_folder": folder,
@@ -87,5 +90,6 @@ def main():
         print(f"{label}: done -> {process_param_set([0] * n_genes, label, config)}", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -7,16 +7,18 @@ Filters : experiments of genome hg38 and antigen class "TFs and others", from ev
           TFs of the Lambert et al. 2018 catalogue;
           TF and target detected in >= 5 % of the 15 h cells that carry a clone label;
           edge kept if the highest binding score over the experiments is >= 100; no self edges; no MALAT1, NEAT1, XIST, FIRRE or mitochondrial targets.
-Source  : port of original_scripts/chip_candidates.py with CHIP_CELLS=any, detection at 15 h over every cell with a clone label.
+Source  : port of chip_candidates.py (archived) with CHIP_CELLS=any, detection at 15 h over every cell with a clone label.
 Inputs  : settings.json (chipatlas_*, tf_catalogue, h5ad); preprocessing/clone_labels.csv (call_clones.py), or --clone-column of the h5ad.
 Output  : final_figure_data/hpsc_data_analysis/preprocessing/chip_atlas_tf_gene_edges.tsv (TF, target)
 Usage   : python chip_atlas_edges.py [--clone-column clone_c5] [--out FILE]      Requires: anndata, h5py, numpy, pandas.      Runtime: about 5 minutes, < 3 GB."""
+# %% Imports
 import argparse
 from pathlib import Path
 import anndata as ad, h5py, numpy as np, pandas as pd
 from settings import OUT, SETTINGS, path
 
 
+# %% Functions
 def detected_genes(clone_column):
     """Genes detected in >= min_detection of the cells of the detection time point that carry a clone label."""
     chip = SETTINGS["chip"]
@@ -37,6 +39,7 @@ def detected_genes(clone_column):
 
 
 def experiments():
+    """Set of experiment ids of the ChIP-Atlas list with the genome and antigen class of the settings."""
     chip, keep = SETTINGS["chip"], set()
     with open(path("chipatlas_experiment_list"), encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -45,6 +48,7 @@ def experiments():
     return keep
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--clone-column", help="h5ad obs column to use as the clone label instead of clone_labels.csv")

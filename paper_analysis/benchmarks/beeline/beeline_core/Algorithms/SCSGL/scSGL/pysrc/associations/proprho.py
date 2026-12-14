@@ -22,6 +22,7 @@ from . import utils
 def calc(counts):
     # TODO: Docstring
 
+    """Proportionality coefficient rho_p between the rows (genes) of ``counts``; zeros are replaced by the smallest non-zero entry before the log-ratio."""
     # Input validation
     if np.isnan(counts).any():
         raise ValueError("Argument 'counts' cannot have NANs.")
@@ -49,9 +50,11 @@ def calc(counts):
 def permutations(counts, k, tau_neg, tau_pos):
     # TODO: Docstring
 
+    """Percentile thresholds of rho_p in column-shuffled surrogate data (see utils._permutations)."""
     return utils._permutations(counts, calc, k, tau_neg, tau_pos)
 
 def associations(counts, k):
     # TODO: Docstring
     
+    """rho_p values of ``k`` column-shuffled surrogate data sets (see utils._associations)."""
     return utils._associations(counts, calc, k)

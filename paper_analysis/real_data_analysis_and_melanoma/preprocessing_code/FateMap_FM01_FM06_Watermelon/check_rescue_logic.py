@@ -9,6 +9,7 @@ combination can mix two cells' lineage barcodes. Here the build script is rerun 
 Reported per dataset: rescued (sample, cellID) units under each, the differences, and how many FINAL cells (finalized obs) differ.
 usage: check_rescue_logic.py <DATASET> ...   (FM01 FM03 FM05 FM06 FM07 FM08 Watermelon LARRY)
 """
+# %% Imports
 import contextlib
 import importlib
 import io
@@ -19,6 +20,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, ".."), os.path.join(HERE, "..", "LARRY")]      # this folder, fig5_paths.py, build_final_matrix_umi3.py (LARRY)
 from fig5_paths import FINAL as FIN, REBUILD                                            # noqa: E402
@@ -30,7 +32,9 @@ MOD = {"FM01": "build_fm01_qc_matrix", "FM06": "build_fm06_qc_matrix", "FM08": "
        "Watermelon": "build_watermelon_qc_matrix", "LARRY": None}
 
 
+# %% Functions
 def final_keys(ds):
+    """Set of (sample, cell barcode) keys of the final dataset and its obs table."""
     if ds == "LARRY":
         o = pd.read_csv(f"{FIN}/LARRY_data/filtered/obs_metadata.csv", index_col=0)
         return {(lib, cid.split(":", 1)[1]) for lib, cid in zip(o["library"], o.index)}, o
@@ -40,10 +44,12 @@ def final_keys(ds):
 
 
 def run(ds):
+    """Rerun the cross-sample rescue of one dataset, capture the inputs of the rescue, and compare the labels with the final dataset."""
     out = f"{OUTR}/{ds}"; os.makedirs(out, exist_ok=True)
     cap = {}
 
     def capture(good_data):
+        """Wrapper of the rescue function that stores a copy of its input and calls the original."""
         cap["gd"] = good_data.copy()
         return ORIG(good_data)
 
@@ -90,6 +96,7 @@ def run(ds):
     print(json.dumps(r, default=str), flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     for d in sys.argv[1:]:
         run(d)

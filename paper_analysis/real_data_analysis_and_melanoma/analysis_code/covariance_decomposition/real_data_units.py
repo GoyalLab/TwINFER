@@ -25,6 +25,8 @@ Gene symbols: mouse symbols are upper-cased so that they match the human TF list
 with the most counts.
 Requires : numpy, pandas, scipy, h5py, anndata (twinfer-code environment).
 """
+# %% Imports
+import sys
 import json
 import os
 import re
@@ -37,13 +39,15 @@ import pandas as pd
 import scipy.io as sio
 import scipy.sparse as sp
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 FINAL = os.path.join(FIGURE, "final_data")
 INPUT = os.path.join(FIGURE, "input_folder")
 SEED = 0                                  # random subsamples (oversized clones, PeTrace sister groups) use this seed
 
 
+# %% Functions
 @dataclass
 class UnitData:
     """One unit ready for the decomposition."""
@@ -108,6 +112,7 @@ def finish(counts, genes, clone, cell_ids, upper, description, keep=None):
 
 # ----------------------------------------------------------------------------- loaders
 def load_fatemap_mtx(row):
+    """Load a FateMap-style unit: the raw count matrix (cells x genes), genes and clone labels of the row of the unit table, restricted by its sample filter."""
     folder = os.path.join(FINAL, row["path"])
     genes = open(f"{folder}/genes.txt").read().split()
     obs = pd.read_csv(f"{folder}/obs_metadata.csv", index_col=0)
@@ -118,6 +123,7 @@ def load_fatemap_mtx(row):
 
 
 def load_h5ad_counts(row):
+    """Load a unit stored as h5ad: counts from X, genes from var and clone labels from obs, restricted by the sample filter."""
     path = os.path.join(FINAL, row["path"], row["file"])
     obs, var = read_h5_group(path, "obs"), read_h5_group(path, "var")
     return finish(read_h5_csr(path), var.index, clone_strings(obs[row["clone_column"]]), obs.index, False, f"{row['path']}/{row['file']} X",
@@ -125,6 +131,7 @@ def load_h5ad_counts(row):
 
 
 def load_larry(row):
+    """Load a LARRY unit: raw counts and clone labels; all libraries of a day form one sample."""
     folder = os.path.join(FINAL, row["path"])
     obs = pd.read_csv(f"{folder}/obs_metadata.csv", index_col=0)
     obs["day"] = obs["library"].astype(str).str.extract(r"_d(\d+)_")[0]          # all libraries of a day are one sample
@@ -135,6 +142,7 @@ def load_larry(row):
 
 
 def load_celltag3(row):
+    """Load a CellTag3 unit: X (log1p CP10k) is converted back to CP10k with expm1 (ranks and detection are unchanged)."""
     path = os.path.join(FINAL, row["path"], row["file"])
     obs, var = read_h5_group(path, "obs"), read_h5_group(path, "var")
     cp10k = read_h5_csr(path).expm1()                              # X is log1p(CP10k); ranks and detection are unchanged by this
@@ -157,6 +165,7 @@ def load_michaels(row):
 
 
 def load_novo(row):
+    """Load a Novo Nordisk unit from the qc_filtered folder of the sample named in the sample filter (counts.npz, genes, clone labels)."""
     folder = os.path.join(FINAL, row["path"], "qc_filtered", row["sample_filter"].split("=", 1)[1])
     obs = pd.read_csv(f"{folder}/obs_metadata.csv", index_col=0)
     genes = open(f"{folder}/genes.txt").read().split()
@@ -176,6 +185,7 @@ def cap_clone_sizes(clone, max_size, seed=SEED):
 
 
 def load_spacebar(row):
+    """Load a SpaceBar section: the genes common to the five sections (the targeted panel) and the spatial barcode (bc_cluster) as the clone label."""
     section = row["sample_filter"].split("=", 1)[1]
     table_path = os.path.join(FINAL, row["path"], f"{section}_cell_by_gene_clustered.csv")
     header = pd.read_csv(table_path, nrows=0).columns.tolist()
@@ -257,6 +267,7 @@ def load_petrace(row):
                   f"PeTrace {stage} R1-R3: {len(groups)} sister groups (random sample, seed {SEED}), clone = sister group, not the h5td clone column")
 
 
+# %% Run
 LOADERS = {"fatemap_mtx": load_fatemap_mtx, "h5ad_counts": load_h5ad_counts, "larry": load_larry, "celltag3": load_celltag3,
            "michaels": load_michaels, "novo": load_novo, "spacebar": load_spacebar, "dtt": load_dtt, "petrace": load_petrace}
 

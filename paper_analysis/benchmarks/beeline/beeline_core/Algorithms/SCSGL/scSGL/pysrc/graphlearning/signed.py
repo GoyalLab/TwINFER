@@ -22,6 +22,7 @@ from scipy.sparse import csr_matrix
 
 @njit
 def _rowsum_mat_entries(n):
+    """Row and column indices of the ones of the row-sum matrix of an ``n`` node graph."""
     M = int(n*(n-1)) # number of non-diagonel entries in the matrix
     rows = np.zeros((M, ), dtype=np.int64)
     cols = np.zeros((M, ), dtype=np.int64)
@@ -47,12 +48,14 @@ def _rowsum_mat_entries(n):
 
 
 def _rowsum_mat(n):   
+    """Sparse row-sum matrix of an ``n`` node graph."""
     rows, cols = _rowsum_mat_entries(n)
     M = len(rows)
     return csr_matrix((np.ones((M, )), (rows, cols)), shape=(n, int(M/2))) 
 
 @njit
 def _vw_step(yv, yw):
+    """ADMM update of the positive and negative parts (v, w) from ``yv`` and ``yw``."""
     M = len(yv)
     v = np.zeros((M, 1))
     w = np.zeros((M, 1))
@@ -70,6 +73,7 @@ def _vw_step(yv, yw):
     return v, w
 
 def _l_step(y, P, alpha, rho, n, m):
+    """ADMM update of the Laplacian vector ``y``."""
     beta2 = 4*alpha + rho
     rho1 = 2*alpha
     a = 1/beta2
@@ -85,6 +89,7 @@ def learn(k, d, alpha1, alpha2, rho=10, max_iter=10000, lpos_init=None, lneg_ini
     # TODO: Docstring and clean
     # TODO: What is optimal rho
 
+    """Learn the positive and negative parts of a signed graph from the kernel ``k`` and degree ``d`` by ADMM (penalties ``alpha1``, ``alpha2``)."""
     rng = np.random.default_rng()
 
     # Convert k and d to column vector if they are not already

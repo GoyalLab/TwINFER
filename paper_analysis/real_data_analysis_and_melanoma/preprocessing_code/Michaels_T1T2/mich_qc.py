@@ -16,12 +16,14 @@ This stage does the mitochondrial and gene-count filters and records every count
 
 T1 = day 5 (48 h after transduction), T2 = day 10 (after the day-7 passage): the two timepoints of
 one barcoded population, which is the twin structure rho_dagger and rho_hat_Delta need."""
+# %% Imports
 import os, sys, json
 import numpy as np, pandas as pd, scipy.io as sio, scipy.sparse as ss, anndata as ad
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))        # qc.py (copy of yscher's helpers/qc.py) next to this script
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from qc import apply_qc, MITO_PCT_MAX, MIN_GENES      # noqa: E402
 from fig5_paths import MICHAELS_GEO,REBUILD      # noqa: E402
+# %% Settings
 RAW=MICHAELS_GEO                                                        # GEO matrices of T1 and T2 (raw_data link)
 OUT=os.path.join(REBUILD,"Michaels_T1T2","processed"); os.makedirs(OUT,exist_ok=True)      # rebuilt QC h5ads; yscher's own are in final_data/Michaels_T1T2_counts_yscher
 rec={}

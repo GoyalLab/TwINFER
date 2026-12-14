@@ -21,6 +21,7 @@ Usage    : python score_tf_target_pairs.py --dataset FM06 --plan
            python score_tf_target_pairs.py --dataset FM06 --combine --n-parts 2
 Requires : the twinfer package (pip install -e package/; REMINDER: pip install twinfer once released), numpy, pandas, scipy.
 """
+# %% Imports
 import argparse
 import glob
 import os
@@ -32,25 +33,28 @@ import numpy as np
 import pandas as pd
 import scipy.io as sio
 
+# %% Settings
 REPO = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "package"))
 from twinfer.inference.covariance_decomposition_z_scores import (CloneStructure, N_EFF_MIN, clone_twin_stats_matrix,  # noqa: E402
                                                                   drop_singletons, weighted_ranks)
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 DATA = {"FM01": ("FM01_data/qc_filtered", "fm01_qc_counts.mtx"), "FM06": ("FM06_data/qc_filtered", "fm06_qc_counts.mtx")}
 TF_FILE = os.path.join(FIGURE_DATA, "input_folder", "TF_names_v_1.01.txt")
 DETECTION_MIN = 0.05                                     # fraction of barcoded cells with >= 1 count, for TFs and targets
 NOT_TARGETS = {"MALAT1", "NEAT1"}                        # plus every gene starting with MT-
-KEYS = ["rho", "S", "rho_s", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta",
+KEYS = ["rho", "rho_s", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta",
         "n_eff", "p_rho_Delta", "B_rho_Delta"]
 SEED_BASE = 7500
 COST_PAIR, COST_SHUFFLE = 0.0025, 1.1                    # seconds per pair and per pair that needs shuffles (for balancing the parts)
 T0 = time.time()
 
 
+# %% Functions
 def log(*message):
+    """Print the message with the elapsed time in seconds."""
     print(f"[{time.time() - T0:.0f}s]", *message, flush=True)
 
 
@@ -81,6 +85,7 @@ def candidates(X, genes):
 
 
 def main():
+    """Command line: ``--plan`` lists the pairs and parts, ``--part I`` scores one part, ``--combine`` joins the parts, ``--tfs`` scores the given TFs as a test."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", required=True, choices=sorted(DATA))
     ap.add_argument("--out-dir", default=os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_enrichment_gsea"))
@@ -105,18 +110,8 @@ def main():
         return np.asarray(X[:, [index[g] for g in names]].todense(), dtype=np.float32) * factor[:, None]
 
     if a.combine:
-        # [2026-11-29: the all-in-memory combine (below, commented) was killed at the 3 GB login limit for FM01 and FM06 ->
-        #  matrix freed first, output written in alphabetical blocks of TFs (same rows, same order, same values)]
-        # files = sorted(glob.glob(os.path.join(out, "parts", "part_*.csv.gz")))
-        # assert len(files) == a.n_parts, f"{len(files)} of {a.n_parts} parts present"
-        # table = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-        # order = {tf: k for k, tf in enumerate(tfs)}
-        # table = table.assign(_k=table.TF.map(order)).sort_values("_k", kind="stable").drop(columns="_k").reset_index(drop=True)
-        # expected = sum(len(targets) - (tf in set(targets)) for tf in tfs)
-        # assert len(table) == expected and not table.duplicated(["TF", "gene"]).any(), "parts do not cover every candidate pair once"
-        # table.to_csv(os.path.join(out, "tf_target_pair_z_scores.csv.gz"), index=False)
-        # log(f"wrote {len(table):,} pairs")
-        # return
+        # the all-in-memory combine (below, commented) was killed at the 3 GB login limit for FM01 and FM06 ->
+        # matrix freed first, output written in alphabetical blocks of TFs (same rows, same order, same values)
         del X
         files = sorted(glob.glob(os.path.join(out, "parts", "part_*.csv.gz")))
         assert len(files) == a.n_parts, f"{len(files)} of {a.n_parts} parts present"
@@ -195,5 +190,6 @@ def main():
     log(f"wrote {tag}: {len(table):,} pairs")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

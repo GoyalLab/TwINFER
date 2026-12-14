@@ -70,6 +70,7 @@ def measure(counts, p, cv, spec, rng):
 
 
 def measure_table(table, genes, p, cv, spec, seed):
+    """Return a copy of ``table`` whose ``genes`` columns are replaced by the measured (captured) counts; the seed is that of the raw condition when ``spec`` is given, so the underlying network counts are identical."""
     if spec is not None:
         seed = [seed[0], spec["seed_index"]] + list(seed[2:])            # the raw condition's seed: identical network counts
     out = table.copy()
@@ -80,6 +81,7 @@ def measure_table(table, genes, p, cv, spec, seed):
 
 
 def measure_sister_arrays(arrays, genes, p, cv, spec, seed):
+    """As ``measure_table`` for sister arrays ({gene: array}): the arrays are flattened, measured and reshaped."""
     if spec is not None:
         seed = [seed[0], spec["seed_index"]] + list(seed[2:])
     stacked = np.stack([arrays[g].reshape(-1) for g in genes], axis=1)

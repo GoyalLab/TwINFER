@@ -15,6 +15,7 @@ Outputs:
       script's umi_table.csv output by build_final_matrix_umi3.py)
   <REBUILD>/LARRY/processed/run_summary.json
 """
+# %% Imports
 import json
 import os
 import pickle
@@ -30,6 +31,7 @@ import scipy.sparse as sp
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import LARRY_RAW, REBUILD                                          # noqa: E402
+# %% Settings
 DATASET_DIR = Path(LARRY_RAW)                                                         # the authors' 15 library zips + the barcode FASTQ
 OUT_DIR = Path(os.environ.get("LARRY_PROCESSED", os.path.join(REBUILD, "LARRY", "processed")))
 FASTQ_PATH = DATASET_DIR / "LARRY_sorted_and_filtered_barcodes.fastq.gz"
@@ -47,7 +49,9 @@ N_UMIS = 3
 N_HAMMING = 3
 
 
+# %% Functions
 def load_real_barcode_map(lib: str) -> dict:
+    """Map of the inDrops-internal cell hash (bcXXXX) to the real ACGT-ACGT gel barcode of a library, read from its abundant_barcodes.pickle."""
     # abundant_barcodes.pickle maps the REAL ACGT-ACGT gel barcode to the
     # inDrops-internal short "bcXXXX" hash used everywhere else (matrix row
     # names, fastq cell field). The hash is assigned independently per
@@ -60,6 +64,7 @@ def load_real_barcode_map(lib: str) -> dict:
 
 
 def load_library_sparse(lib: str):
+    """Read the counts of one library by streaming (unzip | zcat) into a sparse matrix; returns the matrix, genes and barcodes."""
     # Decompress via unzip|zcat (native tools) rather than Python's zipfile/gzip
     # modules, and build the sparse matrix by streaming one row at a time
     # instead of materializing a dense 11k-25k-cell pandas DataFrame: this
@@ -90,6 +95,7 @@ def load_library_sparse(lib: str):
 
 
 def build_combined_matrix():
+    """Combine the sparse matrices of all LSK libraries into one matrix with the library of each cell."""
     gene_header = None
     blocks = []
     cell_ids = []
@@ -114,6 +120,7 @@ def build_combined_matrix():
     return X, gene_header, obs, per_library_counts
 
 
+# %% Run
 # --- LARRY Step 2: barcode/clone extraction, exact port of clonal_annotation.ipynb ---
 # Cell counting (notebook cell 4+5) is done in awk in one streaming pass instead of a
 # Python dict-of-tuples loop: the fastq is ~1.8GB gzip'd and a native Python loop over
@@ -140,6 +147,7 @@ END {
 
 
 def run_count_pass():
+    """Count reads per (library, cell, UMI, clone barcode) in the barcode FASTQ with awk and return those combinations as a table."""
     print("[step2] streaming count pass over the LARRY fastq (awk)...", flush=True)
     cmd = f"zcat {FASTQ_PATH} | gawk -v NREADS={N_READS} '{COUNT_AWK}'"
     proc = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True)
@@ -150,22 +158,26 @@ def run_count_pass():
 
 
 def hamming(a: str, b: str) -> int:
+    """Hamming distance of two strings of equal length."""
     return sum(x != y for x, y in zip(a, b))
 
 
 def collapse_barcodes_transitive(all_bcs, abundance):
+    """Collapse clone barcodes: connected components of the graph of barcodes within the Hamming limit (union-find), each represented by its barcode with the highest total UMI count."""
     # Connected components of the full Hamming<=N_HAMMING graph (union-find),
     # each component collapsing to its highest-total-UMI-count member.
     n = len(all_bcs)
     parent = list(range(n))
 
     def find(x):
+        """Root of ``x`` in the union-find forest (with path compression)."""
         while parent[x] != x:
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
 
     def union(x, y):
+        """Merge the sets of ``x`` and ``y`` in the union-find forest."""
         rx, ry = find(x), find(y)
         if rx != ry:
             parent[rx] = ry
@@ -192,6 +204,7 @@ def collapse_barcodes_transitive(all_bcs, abundance):
 
 
 def extract_clones():
+    """Extract the clone barcode of every cell: keep (library, cell, UMI, barcode) combinations with enough reads, collapse similar barcodes, and write the clone table."""
     #Count the number of reads per (library,cell,umi,barcode) combo, keep those with >= N_READS
     counts_filtered = run_count_pass()
     print(f"[step2] {len(counts_filtered)} (library,cell,umi,barcode) combos pass N_READS>={N_READS}", flush=True)
@@ -245,8 +258,6 @@ def extract_clones():
 
     # One row per UMI, post-Hamming-collapse but *before* any UMI-count
     # thresholding of our own: this is the exact input shape singletCode's
-    # get_singlets() expects (repeated cellID/barcode/sample rows = UMI
-    # support), letting it apply its own UMI cutoff and singlet/multiplet call. 
     umi_table = (
         counts_filtered.drop_duplicates(["library", "cell", "umi", "clone_bc"])
         [["cell", "clone_bc", "library"]]
@@ -267,19 +278,6 @@ def extract_clones():
     # one. See singletcode_cross_sample_rescue.py for the pipeline's actual clone
     # assignment logic.
     #
-    # umi_support = (
-    #     counts_filtered.drop_duplicates(["library", "cell", "umi", "clone_bc"])
-    #     .groupby(["library", "cell", "clone_bc"])
-    #     .size()
-    #     .reset_index(name="n_umis")
-    # )
-    # called = umi_support[umi_support["n_umis"] >= N_UMIS]
-    # clone_calls = (
-    #     called.groupby(["library", "cell"])["clone_bc"]
-    #     .apply(lambda s: "".join(sorted(s)))
-    #     .reset_index()
-    #     .rename(columns={"clone_bc": "larry_clone_umi3_reference_only"})
-    # )
 
     return None, {
         "n_reads_threshold": N_READS,
@@ -287,8 +285,6 @@ def extract_clones():
         "n_lk_combos_dropped": n_lk_dropped,
         "lk_libraries_seen": lk_libraries_seen,
         "n_distinct_barcodes_before_collapse": len(all_gfp_bcs),
-        # [2026-09-30 commented out: bc_map_greedy is never defined in this file (the greedy collapse was removed) -> NameError at the end of extract_clones]
-        # "n_distinct_clones_greedy": len(set(bc_map_greedy.values())),
         "n_distinct_clones_greedy": None,
         "n_distinct_clones_transitive": len(set(bc_map_transitive.values())),
         "barcode_collapse_method": "transitive_highest_umi",  # feeds umi_table.csv, the
@@ -298,6 +294,7 @@ def extract_clones():
 
 
 def main():
+    """Run the LARRY build: combined matrix, barcode count pass and barcode collapse; write the matrix, the obs table, the UMI table and the summary."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     X, gene_header, obs, per_library_counts = build_combined_matrix()
@@ -328,5 +325,6 @@ def main():
     print(json.dumps(summary, indent=2))
 
 
+# %% Main
 if __name__ == "__main__":
     sys.exit(main())

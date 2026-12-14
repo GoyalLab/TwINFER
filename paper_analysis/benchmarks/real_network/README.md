@@ -51,7 +51,13 @@ The simulation is an exact Gillespie SSA: every reaction (promoter on/off, mRNA 
 | | `compute_metrics_signed.py` | the signed versions of the same scores |
 | | `score_gene_sister_correlation.py` | sister correlation h of every single gene over time (mRNA and protein) for the protein half-life test of the B cell network (10 h vs 45 h) |
 | | `build_beeline_inputs.py` | writes the BEELINE inputs of one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`) for the same-time and cross-time designs, into `simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/`; checked to reproduce the stored inputs byte for byte (mCAD, EMT) |
+| | `run_twinfer_cross_split.py` | directed TwINFER scores on the BEELINE cross-time split for any number of clones N (the first N clones of the seed-101010 permutation split N/4 \| N/4 \| N/2); `run_twinfer.py` does the same for N = 6000 only |
+| | `ssa_or_two_time_and_mean_radar.py` | two-time metrics and the mean-metric radars on the exact-SSA simulations (imports the functions of `compute_metrics_undirected_two_time.py` and `plot_radar_metric_means.py`) |
+| | `run_real_network_finals.sh` | final real-network figures and plot data from the exact-SSA simulations: `A` = metrics, radars, ground truth, inferred networks; `B` = two-time pair statistics, non-edge, states and scenarios |
+| | `run_ssa_or_figures.sh` | the radars per network, the mean-metric radars and the directed inferred network of B cell activation, remade on the exact-SSA simulations |
 | `plot_code/` | `plot_radar_real_networks.py` | radar plots (same-time, directed, cross-time, signed) |
+| | `plot_parallel_real_networks.py` | parallel-coordinates plots of TwINFER and the BEELINE methods: AUPRC x base rate and top-k F1 |
+| | `plot_ground_truth_real.py`, `plot_ground_truth_real_combined.py`, `plot_ground_truth_50pt.py` | the ground-truth networks: one PDF per network, all networks in one PDF with gene names, and one square PDF per network |
 | | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | the network inferred by TwINFER and by the best BEELINE method next to the ground truth |
 
 ## Run

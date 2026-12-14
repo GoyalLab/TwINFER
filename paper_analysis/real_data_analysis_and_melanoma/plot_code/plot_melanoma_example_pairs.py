@@ -17,6 +17,8 @@ Style    : Illustrator-editable (Arial + Computer Modern math, fonttype 42, no c
 Usage    : python plot_melanoma_example_pairs.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas.
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -28,6 +30,7 @@ import pandas as pd
 from matplotlib import font_manager as fm
 
 matplotlib.use("Agg")
+# %% Settings
 FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
 for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
     fm.fontManager.addfont(font_file)
@@ -35,7 +38,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "mathtext.fontset": "cm", "font.size": 8, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
                      "xtick.major.size": 2, "ytick.major.size": 2})
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 COL = {"unshared": "#ffffbf", "shared": "#fdae61"}
 EDGE = "#666666"
 GROUP = {"unshared": "unshared pairs", "shared": "shared pairs"}
@@ -44,10 +47,10 @@ RATIO = {"unshared": r"unshared pairs:  $\dfrac{|\rho_{\Delta}|\sqrt{(1-h_x)(1-h
          "shared": r"shared pairs:  $\dfrac{|\rho_{s}|}{|\rho_{\Delta}|\sqrt{(1-h_x)(1-h_y)}}$"}   # what each bar is (as a fraction)
 LIM = 0.2                                                  # axis maximum of the scatter (both axes)
 # hand-placed label offsets (points) and alignment, so that every label sits next to its own point without leader lines
-POS = {"AR–IGFBP7": (4, 0, "left"), "TEAD4–RHNO1": (4, 0, "left"), "VDR–SOX4": (4, 0, "left"), "REST–LAMP1": (4, 3, "left"),
-       "REST–APEX1": (4, -1, "left"), "AR–CDH19": (4, 1.5, "left"), "TEAD1–RAB7A": (4, -3, "left"),
+POS = {"AR–IGFBP7": (4, 0, "left"), "TEAD4–RHNO1": (4, 0, "left"), "VDR–SOX4": (0, -6, "center"), "REST–LAMP1": (4, 3, "left"),
+       "REST–APEX1": (4, 4, "left"), "AR–CDH19": (4, -2, "left"), "TEAD1–RAB7A": (4, -3, "left"),
        "FOS–HEBP1": (-4, 0, "right"), "VDR–PPT1": (0, 5, "center"), "REST–SPCS3": (0, 5, "center"), "TEAD4–SHB": (4, 0, "left"),
-       "AR–DNAAF10": (4, 0, "left"), "REST–PML": (-2, 5, "center"), "VDR–WRAP53": (4, 0, "left"), "AR–FBXO33": (-2, -8, "right"),
+       "AR–DNAAF10": (10, 3, "left"), "REST–PML": (-2, 5, "center"), "VDR–WRAP53": (0, -8, "center"), "AR–FBXO33": (-2, -8, "right"),
        "TEAD1–RAB6A": (2, -8, "left")}
 # untreated (FM06): all values are below 0.06, so the scatter has its own (smaller) range; label positions are in data units (x, y, alignment,
 # leader line), thin leader lines only where points crowd near the origin
@@ -62,7 +65,9 @@ POS_UNTREATED = {"TEAD4–RHNO1": (-0.0012, 0.0052, "right", True), "VDR–PPT1"
                  "AR–IGFBP7": (0.0075, -0.0090, "left", True), "AR–CDH19": (0.0025, -0.0090, "right", True)}
 
 
+# %% Functions
 def save(fig, out_dir, name):
+    """Save ``fig`` as a transparent PDF without clip paths (Illustrator-editable) and as a PNG next to it, and print the path."""
     for art in fig.findobj():
         if hasattr(art, "set_clip_on"):
             art.set_clip_on(False)
@@ -73,6 +78,7 @@ def save(fig, out_dir, name):
 
 
 def ratio_bars(T, out_dir):
+    """Bar plot (log axis) of the ratio of the larger to the smaller part of each example pair: |U / rho_s| for the unshared pairs and |rho_s / U| for the shared pairs, each group with its fraction above it."""
     D = pd.concat([T[T.panel == "unshared"], T[T.panel == "shared"]]).reset_index(drop=True)
     fig, ax = plt.subplots(figsize=(2.6, 3.7))
     y = np.arange(len(D)) + 1.6 + np.where(D.panel == "shared", 2.2, 0)   # room above each group for its fraction
@@ -95,6 +101,7 @@ def ratio_bars(T, out_dir):
 
 def scatter(T, out_dir, lim=LIM, low=-0.012, ticks=(0, 0.05, 0.1, 0.15, 0.2), name="melanoma_example_pairs_scatter", pos=None,
             legend_at=(0.0, 0.25), x_low=None):
+    """Scatter of |unshared| against |shared| correlation of the example pairs with the diagonal; the two groups differ in marker and colour."""
     A = T.assign(x=T.U.abs(), y=T.rho_s.abs())
     fig, ax = plt.subplots(figsize=(3.4, 3.4))
     ax.plot([0, lim], [0, lim], color="#888888", lw=0.5, ls=(0, (3, 3)), zorder=0)
@@ -122,6 +129,7 @@ def scatter(T, out_dir, lim=LIM, low=-0.012, ticks=(0, 0.05, 0.1, 0.15, 0.2), na
     save(fig, out_dir, name)
 
 
+# %% Main
 if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()

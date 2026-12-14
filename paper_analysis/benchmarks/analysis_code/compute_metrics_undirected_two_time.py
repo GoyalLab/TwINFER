@@ -13,6 +13,7 @@ Inputs  : synthetic  <analysis_data>/twinfer_scores/directed/<set>/<network>_rep
 Outputs : <plot_data>/replicates_undirected_two_time.csv and replicates_signed_undirected_two_time.csv   (design = undirected_two_time; one row per run and method; columns as replicates.csv)
 Usage   : source env.sh; python compute_metrics_undirected_two_time.py [--set synthetic|real|both]
 """
+# %% Imports
 import argparse
 import importlib.util
 import re
@@ -23,12 +24,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import auc, precision_recall_curve
 
-# from paper_analysis.benchmarks.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
-# BENCH = Path(__file__).resolve().parent      [2026-12-06 replaced: moved into analysis_code / plot_code]
 BENCH = Path(__file__).resolve().parent.parent
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 SYN_SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
@@ -40,6 +40,7 @@ _cm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_cm)                                            # score(ranked, genes, true_pairs): unsigned undirected AUPRC / top-k, collapses the two directions
 
 
+# %% Functions
 def twinfer_tables(z):
     """unsigned ranked table and signed items from a directed score file (rho_cross_12 / rho_cross_21)."""
     a, b = z.rho_cross_12.to_numpy(float), z.rho_cross_21.to_numpy(float)
@@ -97,9 +98,9 @@ def score_positions(scored, genes, true_positions, nonneg):
 
 
 def score_run(twinfer_z, beeline_dir, genes, true_pairs, true_positions, meta, rows_u, rows_s):
+    """Score one network run: TwINFER and every BEELINE method with the undirected metrics and the signed positions; rows are appended to ``rows_u`` and ``rows_s``."""
     ranked, items = twinfer_tables(twinfer_z)
     rows_u.append(dict(meta, method="TwINFER", **_cm.score(ranked, genes, true_pairs)))
-    # rows_s.append(dict(meta, method="TwINFER", **score_signed(items, genes, true_positions, False, False)))      [2026-11-12 replaced: one sign per pair (the stronger direction) cannot earn a pair that is + one way and - the other]
     rows_s.append(dict(meta, method="TwINFER", **score_positions(positions_twinfer(twinfer_z), genes, true_positions, False)))
     sp = beeline_dir / "SPEARMAN" / "rankedEdges.csv"
     signs = spearman_signs(pd.read_csv(sp, sep="\t"), False) if sp.exists() else None
@@ -109,17 +110,14 @@ def score_run(twinfer_z, beeline_dir, genes, true_pairs, true_positions, meta, r
             continue
         e = pd.read_csv(g, sep="\t")
         rows_u.append(dict(meta, method=m, **_cm.score(e, genes, true_pairs)))
-        # rows_s.append(dict(meta, method=m, **score_signed(beeline_items(e, False, signs=(signs if m in SIGNLESS else None)), genes, true_positions, False, True)))      [2026-11-12 replaced, see TwINFER above]
         rows_s.append(dict(meta, method=m, **score_positions(positions_beeline(e, signs if m in SIGNLESS else None), genes, true_positions, True)))
 
 
-# def synthetic(rows_u, rows_s):      [2026-12-03 replaced: analysis_data / plot_data as arguments (12k-clone set: synthetic_network/analysis_code/run_analysis_12k_clones.py); defaults unchanged]
-#     fig = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
+    """Score all synthetic runs (every set, network and replicate) and append their rows."""
     fig = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
     analysis_data = Path(analysis_data) if analysis_data else fig / "analysis_data"
     for name in SYN_SETS:
-        # for f in sorted((fig / "analysis_data" / "twinfer_scores" / "directed" / name).glob("*.csv")):      [2026-12-03 replaced: analysis_data argument]
         for f in sorted((analysis_data / "twinfer_scores" / "directed" / name).glob("*.csv")):
             network, rep = re.match(r"(.+)_rep(\d+)$", f.stem).groups()
             matrix = pd.read_csv(fig / "input_folder" / name / f"{network}.txt", header=None).to_numpy()
@@ -127,15 +125,13 @@ def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
             true_pairs = {frozenset((genes[i], genes[j])) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
             true_positions = {(frozenset((genes[i], genes[j])), 1 if matrix[i, j] > 0 else -1) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
             meta = dict(design=DESIGN, set=name, network_type=re.sub(r"_rep\d+$", "", network), network=network, sim_rep=int(rep))
-            # score_run(pd.read_csv(f), fig / "analysis_data" / "beeline_output" / "t1_t20" / name / network / f"simrep{rep}", genes, true_pairs, true_positions, meta, rows_u, rows_s)      [2026-12-03 replaced: analysis_data argument]
             score_run(pd.read_csv(f), analysis_data / "beeline_output" / "t1_t20" / name / network / f"simrep{rep}", genes, true_pairs, true_positions, meta, rows_u, rows_s)
-    # return fig / "plot_data"      [2026-12-03 replaced: plot_data argument]
     return Path(plot_data) if plot_data else fig / "plot_data"
 
 
 def real(rows_u, rows_s):
+    """Score all real-network runs (cross-time TwINFER scores) and append their rows."""
     fig = ROOT / "final_figure_data" / "benchmarks" / "real_network"
-    # sim = ROOT / "simulation_data" / "real_networks_rule_model_12k"   # [2026-11-17 replaced: final simulation folder, no links]
     sim = ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"
     for net in REAL_NETWORKS:
         n_genes = len(pd.read_csv(sim / net / "gene_order.txt", sep="\t"))
@@ -152,9 +148,9 @@ def real(rows_u, rows_s):
 
 
 def main():
+    """Command line entry point of the script: uNDIRECTED pairs scored on the TWO-TIME-POINT runs (1 h and 20 h; the 12,000-clone split of run_twinfer.py): unsigned and signed AUPRC / AUPRC x base rate and top-k F1, synthetic and real networks."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", default="both", choices=["synthetic", "real", "both"])
-    # [2026-12-03 added] other synthetic folders (12k-clone set); default = the final 6k folders
     parser.add_argument("--synthetic_analysis_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/analysis_data")
     parser.add_argument("--synthetic_plot_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/plot_data")
     args = parser.parse_args()
@@ -162,7 +158,6 @@ def main():
         if args.set not in (name, "both"):
             continue
         rows_u, rows_s = [], []
-        # out = fn(rows_u, rows_s)      [2026-12-03 replaced: synthetic folders as arguments]
         out = synthetic(rows_u, rows_s, args.synthetic_analysis_data, args.synthetic_plot_data) if name == "synthetic" else real(rows_u, rows_s)
         pd.DataFrame(rows_u).to_csv(out / "replicates_undirected_two_time.csv", index=False)
         pd.DataFrame(rows_s).to_csv(out / "replicates_signed_undirected_two_time.csv", index=False)
@@ -171,5 +166,6 @@ def main():
             print(name, label, len(d), "rows"); print(d.groupby("method")[["auprc", "topk_f1"]].mean().round(3).to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

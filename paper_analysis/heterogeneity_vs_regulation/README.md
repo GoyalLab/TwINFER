@@ -1,47 +1,73 @@
 # heterogeneity_vs_regulation
 
-Two genes, A and B, simulated with and without regulation (A,B: no link; A → B: A activates B) in six scenarios:
+Two genes, A and B, simulated without regulation (A,B) and with regulation (A → B: A activates B), in a single state and in two states
+(two states: 3,000 twin pairs from a low-k_on simulation pooled with 3,000 from a high-k_on simulation of the same replicate). Each simulated system has 12,000 clones, the budget of the two-time-point design: 3,000 twin clones at t1, 3,000 at t2 and 6,000 cross clones (1 : 1 : 2).
+For each scenario, 100 replicates are scored with `z_rho`, `z_rho_s` and `z_rho_Delta` (`twinfer.inference.covariance_decomposition_z_scores`) using only 3,000 twin pairs at t2 (20 h after division): a random subset of the first 6,000 clones of the system (for two states, of the pooled 3,000 low + 3,000 high).
 
-| scenario | cells |
-|---|---|
-| A,B / A → B, single state | one population |
-| A,B / A → B, 2 states | 3,000 twin pairs from a low-k_on population + 3,000 from a high-k_on population |
-| (A,B / A → B, drift) | moved to the extended figure `paper_analysis/extended_figures/drift_simulation/` (not in the Figure 2 plots) |
+Outputs (in `final_plots/heterogeneity_vs_regulation/`): `z_rho_3000_twins_no_drift.pdf`, `z_rho_s_3000_twins_no_drift.pdf`, `z_rho_delta_3000_twins_no_drift.pdf`
+(3,000 twin pairs at t2; the plot script's default `--n-twins 3000`).
+Part of this analysis lives with the extended figures (see "Extended figures built on this simulation" at the end).
 
-For each scenario, 100 replicates with 6,000 twin pairs are scored 20 hours after division with `z_rho`, `z_rho_s` and `z_rho_Delta` (`twinfer.inference.covariance_decomposition_z_scores`). With 6,000 twin pairs, `z_rho` is significant in every replicate of every scenario except A,B single state (4 %); `z_rho_s` only in the scenarios with a shared state (2 states: 100 %; single state: 0-3 %); and `z_rho_Delta` detects regulation whether or not the cells have several states (A → B: 86-96 % of replicates; A,B: 4-9 %). A second set of plots shows how the z-scores change with the number of twin pairs (250 to 6,000).
+## Requirements
 
-## Code
+- Python environment with `twinfer` installed.
+- Environment file: `cp env.sh.example env.sh` in the repository root (`code/TwINFER`) and set the two lines of its section A: `TWINFER_PROJECT_ROOT` (your project folder) and `TWINFER_PYTHON` (full path of the python with `twinfer`). Then run every command below from the repository root after `source env.sh`; it also sets `PYTHONPATH`. (Exporting the two variables before `source env.sh` works as well.)
+- Step 1 needs a SLURM cluster: 60 array tasks, 20 cores, 12 GB and a 4 h limit each (about 2.5 h expected), about 1,250 CPU-hours and 34 GB of disk in total. The finished archives are about 7 GB. Steps 2 and 3 need no SLURM: step 2 runs 8 worker processes by default (`--jobs 8`; lower it on a shared or login node, e.g. `--jobs 4`) and reads the six archives (about 1.2 GB each, compressed); step 3 is a single short process.
 
-| Folder | Script | Does |
-|---|---|---|
-| `simulation_code/` | `simulation_configs.py` | settings of the six base configurations (single state, low k_on, high k_on; for A,B and A → B) |
-| | `simulate_12k_systems.py`, `run_simulate_12k_systems.sbatch`, `simulation_settings.json` | 100 systems of 12,000 clones per configuration, stored as `<configuration>.tar.gz`; paths, sizes and cores are set in the json file |
-| | (`simulate_drift_12k_systems.py`, `run_simulate_drift_12k_systems.sbatch`, `drift_settings.json`) | the drift scenarios: moved to `paper_analysis/extended_figures/drift_simulation/simulation_code/` |
-| | `README.md` | all simulation settings |
-| `analysis_code/` | `twin_covariance_decomposition_z_scores.py` | z-scores of the four plotted scenarios per system × number of twin pairs → `analysis_data/twin_covariance_decomposition_z_scores.csv` |
-| | (`twin_covariance_decomposition_z_scores_drift.py`) | archived; the drift scenarios are scored in `paper_analysis/extended_figures/drift_simulation/analysis_code/` |
-| `plot_code/` | `plot_z_scores_6000_twins.py` | `z_rho_6000_twins.pdf`, `z_rho_s_6000_twins.pdf`, `z_rho_delta_6000_twins.pdf` |
-| | (`plot_n_twins_effect.py`) | moved to `paper_analysis/extended_figures/size_effect/plot_code/` (reads this figure's table) |
-
-## Run
-
-Data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/` (`input_folder/`, `simulation_data/`, `analysis_data/`); plots go to `$TWINFER_PROJECT_ROOT/final_plots/heterogeneity_vs_regulation/`. Every script accepts other paths as arguments (see its header).
+## Quick start: re-make the plots from the stored simulations
 
 ```bash
-export TWINFER_PROJECT_ROOT=/path/to/project
-export TWINFER_PYTHON=$(which python)          # the environment with twinfer installed
-source env.sh                                  # from the repository root; used by the SLURM launchers
+source env.sh
+python paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py
+python paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
+```
 
-# 1. simulations (SLURM arrays); first edit simulation_code/simulation_settings.json and extended_figures/drift_simulation/simulation_code/drift_settings.json
+This reads `final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/` (the stored simulations) and overwrites the stored z-score table.
+
+## From scratch
+
+```bash
+source env.sh                                # after editing section A of env.sh, see Requirements
+
+# 1. simulations: edit simulation_code/simulation_settings.json first
+#    (input_dir, output_dir -- the last folder must be named merged_12k --, n_cells, n_systems, workers/cores)
+#    and the account/partition in the #SBATCH header of the launcher
 sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
-sbatch paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch
 
-# 2. z-scores (--simulation-dir = the folder that holds the simulations' merged_12k/ output folder)
+# 2. z-scores; --simulation-dir is the folder that CONTAINS merged_12k/ (the parent of output_dir)
 python paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py --simulation-dir <folder>
 
 # 3. plots
-python paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_6000_twins.py
-python paper_analysis/extended_figures/size_effect/plot_code/plot_n_twins_effect.py   # number-of-twin-pairs effect (extended figure)
+python paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
 ```
 
-The analysis reads the 12,000-clone systems in `<simulation-dir>/merged_12k/` (systems 0-99 by default, `--reps`): N up to 6,000 twin pairs comes from clones 0-5999 of a system, N = 12,000 from the whole system. Without `--simulation-dir` it reads the stored systems of the figure (`final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/`, each made of two 6,000-clone simulations); `--source replicates` reads those 6,000-clone files directly and gives the same table.
+| Step | Script | Output |
+|---|---|---|
+| 1 | `simulation_code/simulate_12k_systems.py` (launched by `run_simulate_12k_systems.sbatch`; model in `simulation_configs.py`) | `<configuration>.tar.gz` for A_B, A_B_low_k_on, A_B_high_k_on, A_to_B, A_to_B_low_k_on, A_to_B_high_k_on: 100 systems of 12,000 clones each |
+| 2 | `analysis_code/twin_covariance_decomposition_z_scores.py` | `final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv` (one row per scenario × replicate × number of twin pairs; the plot uses N = 3000) |
+| 3 | `plot_code/plot_z_scores_twins.py` | the three PDFs above, and the plotted values in `final_figure_data/heterogeneity_vs_regulation/plot_data/3000_twins/` |
+
+Folders: data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/`
+(`input_folder/`, `simulation_data/`, `analysis_data/`, `plot_data/`); plots go to `$TWINFER_PROJECT_ROOT/final_plots/heterogeneity_vs_regulation/`.
+The analysis and plot scripts take other paths as arguments (see their headers); the simulation reads its paths from `simulation_settings.json`.
+
+Notes:
+- If you change `n_systems` or `systems_per_task`, change `--array` in the launcher to match (6 configurations × ceil(n_systems / systems_per_task) tasks, minus 1). A resubmitted task skips the systems it already finished.
+- Step 2 uses systems 0-99 by default (`--reps` to change).
+- The plot script plots N = 3000 twin pairs (`--n-twins`, default 3000).
+
+Check: step 2 writes the csv, step 3 writes the three PDFs.
+
+`simulation_code/README.md` lists the simulation settings in detail.
+
+## Extended figures built on this simulation
+
+Each has its own README with the run commands (all under `paper_analysis/extended_figures/`).
+
+| Folder | What | Relation to this folder |
+|---|---|---|
+| `size_effect/` | effect of the number of twin pairs on the z-scores (`plot_code/plot_n_twins_effect.py`) | reads the csv made in step 2 here, so run step 2 first (the folder's other scripts belong to Figure 3) |
+| `null_distribution_plots/` | shuffle (scrambled) nulls of z_rho, z_rho_s and z_rho_Delta next to the analytical null SD | re-shuffles the cells of the four scenarios read from the stored `simulation_data/merged_12k/` with this folder's loader; the first N twin pairs are the cells of the N row of the step 2 csv |
+| `effect_time_twin_correlation/` | twin correlations at every time 0-48 h after division | same stored systems and the same cells as step 2; at 20 h it must reproduce the step 2 csv, otherwise it stops |
+| `dropout/` | z-scores after inducing dropout | scores the stored systems with this folder's scoring code; at no dropout (q = 0) it must reproduce the step 2 csv, otherwise it stops |
+| `capture_thinning/` | z-scores after capture thinning / cell-level capture variation | scores the stored systems with this folder's scoring code |

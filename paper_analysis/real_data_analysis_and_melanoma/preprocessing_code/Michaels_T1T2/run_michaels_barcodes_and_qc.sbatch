@@ -10,13 +10,13 @@
 # mich_qc.py reproduces her QC files exactly (checked 2026-10-23). The clone ids of michaels_barcodes.py depend on PYTHONHASHSEED (step 8), so a rerun gives about the same clones, not the same ids
 # (see michaels_step8_seeds.py); the labels of the figure are yscher's cell_to_clone.csv.   Usage: sbatch run_michaels_barcodes_and_qc.sbatch
 set -uo pipefail
-ROOT=${TWINFER_PROJECT_ROOT:-/gpfs/projects/b1255/hzhang/TwINFER_KA}
+ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma
 RAW=${FIG5_RAW_DATA:-$FIG/raw_data}                                  # links to the raw data (see raw_data/)
 FINAL=$FIG/final_data                                                # links to the final objects
 REBUILD=${FIG5_REBUILD_DIR:-$FIG/analysis_data/preprocessing_rebuild}  # rebuilt files go here, never into final_data
 CODE=$ROOT/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code
-PY=${TWINFER_PYTHON:-/home/gzu5140/.conda/envs/twinfer-code/bin/python3}   # conda activate does not work in batch jobs: call the environment python directly
+PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"   # conda activate does not work in batch jobs: call the environment python directly
 export TWINFER_PROJECT_ROOT=$ROOT
 mkdir -p "$REBUILD/Michaels_T1T2"
 cd "$CODE/Michaels_T1T2"

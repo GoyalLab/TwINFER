@@ -26,7 +26,7 @@ Each gene pair is then assigned an inference scenario:
 | 3 regulation + heterogeneity | significant | significant | significant | a shared part and a twin-difference part |
 | 4 heterogeneity | significant | significant | not significant | correlation only through a shared state |
 
-The z-scores are tested in this order: `z_rho`, then `z_rho_s`, then `z_rho_Delta`. Significant means \|z\| > 1.96 for `z_rho` and `z_rho_Delta`, > 2.326 for `z_rho_s` (the thresholds can be changed). When many gene pairs are scored at once, as in real data, `z_rho` and `z_rho_Delta` are instead tested with a Benjamini-Hochberg correction: `z_rho` over all pairs, `z_rho_Delta` over the pairs whose `z_rho` is significant (q ≤ 0.05 for both).
+The z-scores are tested in this order: `z_rho`, then `z_rho_s`, then `z_rho_Delta`. Significant means \|z\| > 1.96 for `z_rho`, `z_rho_s` and `z_rho_Delta` (the thresholds can be changed). When many gene pairs are scored at once, as in real data, `z_rho` and `z_rho_Delta` are instead tested with a Benjamini-Hochberg correction: `z_rho` over all pairs, `z_rho_Delta` over the pairs whose `z_rho` is significant (q ≤ 0.05 for both).
 
 When twins are measured at two time points, the cross-time correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
 

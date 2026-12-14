@@ -14,10 +14,12 @@ Inputs  : final_figure_data/hpsc_data_analysis/input_folder (made by link_inputs
 Outputs : plot_data/direction_vs_standins_plot_data.csv, analysis_data/direction_vs_standins_per_draw.csv
 Usage   : python direction_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas.      Runtime: a few minutes, about 4 GB."""
+# %% Imports
 import os
 from pathlib import Path
 import numpy as np, pandas as pd
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
 IN = DATA / "input_folder"
@@ -25,6 +27,7 @@ FDR = 0.1
 METHODS = ("GRNBoost2", "GENIE3", "SCODE")
 
 
+# %% Functions
 def bh_counts(p_forward, p_reverse, fdr):
     """Number of forward and reverse calls under one Benjamini-Hochberg over both directions."""
     p = np.sort(np.r_[p_forward, p_reverse])
@@ -48,6 +51,7 @@ class OtherMethods:
     """All-gene fits of the other methods as matrices score[regulator, target], and the ChIP-Atlas TF -> non-TF edges with heritability > 0."""
 
     def __init__(self):
+        """Load the gene list of the GRNBoost2 file, the ChIP-Atlas TF-gene edges (non-TF targets with h > 0 in both genes) and the heritability."""
         self.genes = list(np.load(IN / "grnboost2_all_genes_importance.npz", allow_pickle=True)["genes"])
         self.index = pd.Series(np.arange(len(self.genes)), index=self.genes)
         lambert = {l.strip().upper() for l in open(IN / "Lambert2018_TF_names.txt") if l.strip()}
@@ -57,6 +61,7 @@ class OtherMethods:
         self.edges = e[(h.reindex(e.x).values > 0) & (h.reindex(e.y).values > 0)].reset_index(drop=True)
 
     def load(self, method):
+        """Importance matrix (regulator x target, each column divided by its total) of a method: GRNBoost2 or GENIE3 from their npz files, otherwise SCODE from its stored mean A matrix."""
         if method in ("GRNBoost2", "GENIE3"):
             z = np.load(IN / f"{method.lower()}_all_genes_importance.npz", allow_pickle=True)
             assert list(z["genes"]) == self.genes
@@ -83,6 +88,7 @@ def forward_of_top(s, f, n):
     return f[above].sum() + (n - above.sum()) / tied.sum() * f[tied].sum()
 
 
+# %% Main
 if __name__ == "__main__":
     tf, standin = twinfer_pairs()
     draws = pd.read_csv(IN / "standin_draws.csv.gz")

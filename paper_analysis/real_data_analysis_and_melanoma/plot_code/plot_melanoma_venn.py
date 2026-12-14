@@ -13,6 +13,8 @@ Style    : Illustrator-editable (Arial + Computer Modern math, fonttype 42, no c
 Usage    : python plot_melanoma_venn.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas, scipy.
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -26,13 +28,14 @@ from scipy.ndimage import distance_transform_edt
 from scipy.optimize import minimize
 
 matplotlib.use("Agg")
+# %% Settings
 FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
 for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
     fm.fontManager.addfont(font_file)
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
                      "mathtext.fontset": "cm", "axes.labelsize": 9, "axes.titlesize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8, "font.size": 8})
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 N = 1000                                                  # pairs per list
 PANELS = (("FM01", "vemurafenib-treated"), ("FM06", "untreated"))
 COL = ["#2b83ba", "#fdae61", "#ffffbf"]                   # circle fill: co-expression, shared, unshared (order of the region code)
@@ -42,6 +45,7 @@ WPT, GAP, KEY_SIZE = 160.0, 0.25, 8.6                     # figure width (pt), g
 CODES = ["100", "010", "001", "110", "101", "011", "111"]
 
 
+# %% Functions
 def prop_layout(sizes, cnt, u=0.0962):
     """Area-proportional 3-set layout: circle i has area sizes[i] * u; the centres are fitted so that the 7 region areas approach cnt * u
     (least squares on a grid). Returns centres, radii, region label points and the achieved region sizes (in pairs)."""
@@ -49,6 +53,7 @@ def prop_layout(sizes, cnt, u=0.0962):
     tgt = np.array([cnt.get(c, 0) for c in CODES], float)
 
     def lens(r1, r2, d):
+        """Area of the overlap of two circles of radii r1 and r2 whose centres are d apart."""
         if d >= r1 + r2:
             return 0.0
         if d <= abs(r1 - r2):
@@ -58,6 +63,7 @@ def prop_layout(sizes, cnt, u=0.0962):
         return r1 * r1 * (a1 - np.sin(2 * a1) / 2) + r2 * r2 * (a2 - np.sin(2 * a2) / 2)
 
     def d_for(i, j, inter):                               # centre distance whose lens area holds `inter` pairs
+        """Centre distance of circles i and j whose overlap holds ``inter`` pairs (bisection)."""
         if inter <= 0:
             return r[i] + r[j] + 0.25
         lo, hi = abs(r[i] - r[j]), r[i] + r[j]
@@ -73,6 +79,7 @@ def prop_layout(sizes, cnt, u=0.0962):
     d0 = [d_for(0, 1, c["110"] + c["111"]), d_for(0, 2, c["101"] + c["111"]), d_for(1, 2, c["011"] + c["111"])]
 
     def centres(d):
+        """Centres of the three circles from the three centre distances."""
         d12, d13, d23 = d
         x3 = (d13 ** 2 - d23 ** 2 + d12 ** 2) / (2 * d12)
         return np.array([[0.0, 0.0], [d12, 0.0], [x3, -np.sqrt(max(d13 ** 2 - x3 ** 2, 0.0))]])
@@ -82,11 +89,13 @@ def prop_layout(sizes, cnt, u=0.0962):
     cell = 0.03 ** 2
 
     def masks(C):
+        """Boolean masks of the seven Venn regions on the pixel grid for circle centres C."""
         m = [((X - C[i, 0]) ** 2 + (Y - C[i, 1]) ** 2) <= r[i] ** 2 for i in range(3)]
         return {"100": m[0] & ~m[1] & ~m[2], "010": m[1] & ~m[0] & ~m[2], "001": m[2] & ~m[0] & ~m[1], "110": m[0] & m[1] & ~m[2],
                 "101": m[0] & m[2] & ~m[1], "011": m[1] & m[2] & ~m[0], "111": m[0] & m[1] & m[2]}
 
     def err(d):
+        """Squared error between the pixel areas of the seven regions and their pair counts for the three centre distances d."""
         d = np.maximum(d, 0.05)
         if d[0] + 1e-6 < abs(d[1] - d[2]) or d[0] > d[1] + d[2]:
             return 1e6
@@ -99,6 +108,7 @@ def prop_layout(sizes, cnt, u=0.0962):
     ach = {k: float(M[k].sum() * cell / u) for k in CODES}
 
     def inner(mask, xs, ys):                              # innermost point of a region
+        """Innermost point of a region (largest distance to its border), used to place its label."""
         d = distance_transform_edt(np.pad(mask, 1))[1:-1, 1:-1]
         j = np.unravel_index(np.argmax(d), d.shape)
         return (float(xs[j]), float(ys[j]))
@@ -139,6 +149,7 @@ def prop_layout(sizes, cnt, u=0.0962):
     return C, r, anch, ach
 
 
+# %% Main
 if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()

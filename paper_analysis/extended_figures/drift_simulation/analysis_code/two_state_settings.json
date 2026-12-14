@@ -1,0 +1,13 @@
+{
+  "_comment": [
+    "Settings of two_state_zL_analysis.py (extended figure drift_simulation: the two-state systems scored like the drift systems).",
+    "simulation_dir : the Figure 2 merged_12k archives <network>_low_k_on.tar.gz / <network>_high_k_on.tar.gz (12,000 clones per system and state).",
+    "networks       : A_B = X, Y unconnected; A_to_B = X -> Y.",
+    "clones_per_state : random clones taken from each state archive (6,000 + 6,000 = the 12,000-clone design of the drift systems; Figure 2 two states = half low-k_on, half high-k_on clones).",
+    "pick_seed      : picks of the clones = RandomState(pick_seed + system); everything else (times, 1:1:2 split, shuffles, heritability) is drift_settings.json."
+  ],
+  "simulation_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k",
+  "networks": ["A_B", "A_to_B"],
+  "clones_per_state": 6000,
+  "pick_seed": 20261209
+}

@@ -11,6 +11,7 @@ Run as: build_watermelon_stage_integrated.py naive|lag|late|global  (one SLURM a
 Writes per stage  finalized_data/Watermelon_{stage}_data/Watermelon_{stage}_integrated.h5ad  (.raw = log1pCP10k, obs has
 replicate A/B + fatemap_clone_singletcode), so pick_gene_sets_fatemap.py Watermelon_{stage} works unchanged.
 """
+# %% Imports
 import os
 import sys
 
@@ -30,6 +31,7 @@ from sklearn.neighbors import NearestNeighbors
 
 from fatemap_integration_utils import integrate_harmony, integrate_scanorama, normalize_and_pca
 
+# %% Settings
 QC_DIR = f'{REBUILD}/FateMap/Watermelon_data/qc_filtered'
 DATA_DIR = f'{REBUILD}/FateMap/data/watermelon'
 PLOT_DIR = f'{REBUILD}/FateMap/plots/watermelon'
@@ -38,6 +40,7 @@ K = 30
 SEED = 0
 
 
+# %% Functions
 def knn_mixing(emb, labels, k=K):
     """Mean fraction of each cell's k nearest neighbours (in emb) that share its label, vs the value expected under
     perfect mixing (a cell's own label frequency). ratio ~1 = well mixed, >1 = separated by label."""
@@ -51,6 +54,7 @@ def knn_mixing(emb, labels, k=K):
 
 
 def separation(emb, labels, name):
+    """Separation of the stages in an embedding: silhouette score and k-nearest-neighbour mixing (observed against expected same-label fraction)."""
     sil = float(silhouette_score(emb, labels, sample_size=min(5000, len(labels)), random_state=SEED))
     same, exp = knn_mixing(emb, labels)
     return dict(embedding=name, silhouette=round(sil, 4), knn_same=round(same, 4), knn_expected=round(exp, 4),
@@ -58,12 +62,14 @@ def separation(emb, labels, name):
 
 
 def umap_on(A, rep_key, name):
+    """UMAP of ``A`` computed on the representation ``rep_key``; stored as ``X_umap_<name>``."""
     sc.pp.neighbors(A, use_rep=rep_key, key_added=name, random_state=SEED)
     sc.tl.umap(A, neighbors_key=name, random_state=SEED)
     A.obsm[f"X_umap_{name}"] = A.obsm["X_umap"].copy()
 
 
 def scatter(ax, emb, labels, order, colors, title, marker_by=None):
+    """Scatter of an embedding coloured by label, with counts in the legend."""
     labels = np.asarray(labels)
     for lab in order:
         m = labels == lab
@@ -76,6 +82,7 @@ def scatter(ax, emb, labels, order, colors, title, marker_by=None):
 
 
 def load_all():
+    """Load the QC matrix, genes, cells and obs of the Watermelon dataset (replicates relabelled A and B)."""
     print("[Watermelon] loading QC'd matrix (176M nnz, slow)", flush=True)
     X = sio.mmread(f"{QC_DIR}/watermelon_qc_counts.mtx").tocsr()
     genes = pd.Index(open(f"{QC_DIR}/genes.txt").read().split())
@@ -89,10 +96,12 @@ def load_all():
     return X, genes, cells, obs
 
 
+# %% Run
 REP_COLORS = {"A": "#2a78b6", "B": "#e08a1e"}
 
 
 def process_stage(stage, X, genes, cells, obs):
+    """Integrate one stage (naive, lag or late): PCA and batch correction across samples, UMAPs and separation metrics; returns the metrics."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -132,6 +141,7 @@ def process_stage(stage, X, genes, cells, obs):
 
 
 def process_global(X, genes, cells, obs):
+    """All-stage embedding: how well the three stages separate with the sample as batch."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -158,6 +168,7 @@ def process_global(X, genes, cells, obs):
 
 
 def main():
+    """Command line: ``naive``, ``lag``, ``late`` or ``global``."""
     which = sys.argv[1] if len(sys.argv) > 1 else "global"
     assert which in STAGES + ["global"], f"usage: {sys.argv[0]} naive|lag|late|global"
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -170,5 +181,6 @@ def main():
     print("ALL DONE", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

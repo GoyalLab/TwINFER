@@ -26,7 +26,7 @@ import pandas as pd                                                     # noqa: 
 from matplotlib import font_manager                                     # noqa: E402
 
 import sys                                                             # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis_code"))   # [2026-12-06] score_capture_thinning lives in ../analysis_code
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis_code"))  # score_capture_thinning lives in ../analysis_code
 import score_capture_thinning as sct                                    # noqa: E402
 
 FONTS = os.path.join(sct.PROJECT, "code/TwINFER/package/twinfer/plotting/assets/fonts")
@@ -45,6 +45,7 @@ COUNT_CONDS = SERIES["uniform"] + SERIES["cell"][1:]
 
 
 def observed(counts, cname, seed):
+    """Counts of one condition as measured: apply the capture probability, variation and normalisation of ``cname`` to ``counts`` with a seeded generator."""
     _, p, cv, norm = CONDS[INDEX[cname]]
     return sct.measure(counts, p, cv, norm, np.random.default_rng(seed))
 
@@ -84,6 +85,7 @@ def load(figure, n):
 
 
 def distributions(figure, data):
+    """Distribution of the measured counts of every gene and condition: fraction of cells with each count (the last point pools the tail) as a long table."""
     rows = []
     for conf, (genes, systems) in data.items():
         obs = {c: np.concatenate([observed(x, c, [figure, INDEX[c], ci, k]) for ci, k, x in systems]) for c in COUNT_CONDS}
@@ -103,6 +105,7 @@ def distributions(figure, data):
 
 
 def plot(figure, d, out_dir):
+    """One panel per configuration and gene (rows x columns): bars of the count distribution, one per condition; saves the PDF to ``out_dir``."""
     confs, genes = list(dict.fromkeys(d.configuration)), list(dict.fromkeys(d.gene))
     cols = [(g, s) for g in genes for s in SERIES]
     H = 1.15 * len(confs)                                               # figure height (inches): legend rows are 0.16 in apart
@@ -115,24 +118,13 @@ def plot(figure, d, out_dir):
             width = 0.84 / len(conds)                                   # grouped histogram: one bar per condition at each count
             for ci, cond in enumerate(conds):
                 q = d[(d.configuration == conf) & (d.gene == g) & (d.condition == cond)]
-                # ax.plot(q["count"], q.fraction.clip(lower=1e-5), marker="o", markersize=1.6, linewidth=0.6, color=shades[ci],
-                #         label=LABEL[cond])                             # first version: lines on log y (user asked for a histogram)
-                # ax.bar(q["count"] - 0.42 + width * (ci + 0.5), q.fraction, width=width, color=shades[ci], edgecolor="black",
-                #        linewidth=0.2, label=LABEL[cond])              # second version: grouped histogram (user asked for a CDF)
-                # ax.step(q["count"], q.cumulative_fraction, where="post", linewidth=0.7, color=shades[ci], label=LABEL[cond])
                 #                                                      # third version: CDF (user asked for the PDF instead)
                 ax.plot(q["count"], q.fraction, marker="o", markersize=1.8, linewidth=0.7, color=shades[ci], label=LABEL[cond])
             xmax = int(q["count"].max())
-            # ax.set_yscale("log")
-            # ax.set_ylim(1e-5, 1.2)
-            # ax.set_ylim(0, None)
-            # ax.set_xlim(-0.6, xmax + 0.6)
-            # ax.set_ylim(0, 1.02)
             ax.set_ylim(0, None)
             ax.set_xlim(-0.3, xmax + 0.3)
             ax.set_xticks(range(0, xmax + 1, max(1, (xmax + 1) // 5)))
             ax.tick_params(labelsize=5.5, length=2, width=0.5)
-            # ax.legend(fontsize=4, frameon=False, loc="upper right", handlelength=1.2)   # per-panel legends covered the curves
             if r == 0 and c < len(SERIES):                              # one legend per series, above the figure (means: plot_data csv)
                 h, lab = ax.get_legend_handles_labels()
                 fig.legend(h, [f"{s}: {x}" for x in lab], ncol=len(lab), fontsize=5.5, frameon=False, loc="lower left",

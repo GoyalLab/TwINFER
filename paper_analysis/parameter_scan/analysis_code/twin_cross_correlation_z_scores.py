@@ -1,7 +1,7 @@
 """Cross-time correlation z-scores (z_dag) of the single-state parameter-scan systems, for direction inference.
 
 Figure   : parameter_scan (direction ROC: X -> Y and X -| Y, twin pairs against random pairs).
-Used for : analysis_code/roc_of_direction_z_scores.py -> plot_code/plot_roc_direction.py.
+Used for : analysis_code/roc_of_direction_z_scores.py -> plot_code/plot_roc_panels.py (roc_direction.pdf).
 
 Input    : final_figure_data/parameter_scan/simulation_data/parameter_scan_complete/<topology>/df_row_*.csv.gz, one single-state simulation
            per parameter set (6,000 twin pairs: clone_id, replicate 1 and 2 = the two sisters, time_step 1 and 20, gene_1_mRNA, gene_2_mRNA).
@@ -30,6 +30,8 @@ Usage    : python twin_cross_correlation_z_scores.py [--topologies A_to_B A_rep_
            --limit n only processes the first n files of each topology (for testing).
 Requires : numpy, pandas (the twinfer-code environment).
 """
+# %% Imports
+import sys
 import argparse
 import multiprocessing as mp
 import os
@@ -40,6 +42,7 @@ import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 
+# %% Settings
 TOPOLOGIES = ["A_to_B", "A_rep_B"]
 TIME_POINTS = [1, 20]
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
@@ -50,6 +53,7 @@ SPLIT = (1, 1, 2)
 N_PERMUTATIONS = 1000
 
 
+# %% Functions
 def derangement(n, seed):
     """Random permutation of range(n) without fixed points."""
     rng = np.random.RandomState(seed)
@@ -71,6 +75,7 @@ def cross_time_row(table):
 
 
 def read_system(path):
+    """Read the columns of one simulated system that the analysis uses (clone_id, replicate, time_step and the genes)."""
     return pd.read_csv(path, usecols=["clone_id", "replicate", "time_step"] + GENES)
 
 
@@ -101,8 +106,9 @@ def safe(job):
         return {"topology": payload[0], "file": str(payload[1:]), "error": str(error)}
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     ap = argparse.ArgumentParser()
     ap.add_argument("--topologies", nargs="+", default=None, help="default A_to_B A_rep_B (single-state); A_B A_to_B A_rep_B with --two-state")

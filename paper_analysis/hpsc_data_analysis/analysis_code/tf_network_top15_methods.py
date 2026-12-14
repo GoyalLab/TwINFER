@@ -11,14 +11,17 @@ Inputs   : plot_data/tf_network_top15_plot_data.csv (tf_network_top15.py), input
 Output   : plot_data/tf_network_top15_methods_plot_data.csv
 Usage    : python tf_network_top15_methods.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas.      Runtime: under a minute, about 1 GB."""
+# %% Imports
 import os
 from pathlib import Path
 import numpy as np, pandas as pd
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
 IN = DATA / "input_folder"
 
+# %% Main
 if __name__ == "__main__":
     t = pd.read_csv(DATA / "plot_data/tf_network_top15_plot_data.csv")
     n_edges = int(t.twinfer_edge.sum())

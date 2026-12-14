@@ -8,7 +8,7 @@ and what they produce.
 |---|---|---|---|
 | FM01, FM06 | WM989 melanoma cells, FateMap barcodes (FM01: treated with vemurafenib; FM06: untreated) | GEO GSE233766 + FateMap lineage-barcode tables | `FateMap_FM01_FM06_Watermelon/` |
 | Watermelon naive / lag / late | T47D breast cancer cells, Watermelon barcodes | Cell Ranger output + barcode table [accession to add] | `FateMap_FM01_FM06_Watermelon/` |
-| hPSC T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `hPSC_endo_yscher/` |
+| hPSC endoderm T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `../../hpsc_data_analysis/preprocessing_code/` (the two earlier builds are archived: `_archive/hpsc_older_dataset_20261207`) |
 | LARRY day 2 / 4 / 6 | mouse LSK cells in vitro (Weinreb et al. 2020) | GEO GSE140802 (library zips + barcode FASTQ) | `LARRY/` |
 | CellTag3 day 2.5 / 5.0 | mouse cells, CellTag-multi | GEO GSM6681127-GSM6681135 + the authors' clone tables | `CellTag3/` |
 | Michaels T1 / T2 | human T-cell progenitors (Michaels et al. 2024) | GEO GSE248549 + TLB amplicon FASTQs (SRA SRR26941209-12, -15, -16, -19, -20) | `Michaels_T1T2/` |

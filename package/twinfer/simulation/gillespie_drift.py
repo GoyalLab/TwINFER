@@ -1,7 +1,7 @@
 #Updates
 # # Optimized Gillespie-SSA Simulation Pipeline
 # %% Input utilities
-import ast  # [2026-09-30 added: name was used without being imported (found by _tools_check_bugs.py)]
+import ast
 import os
 import uuid
 import json
@@ -275,10 +275,8 @@ def generate_k_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
             k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
             sign = connectivity_matrix[r,i]
             reg_eff += target_hill * k_add * sign
-            # print(f"  {edge} — sign: {sign}, k_add: {k_add}")
         
         k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        # print(gene, k_on, reg_eff)
         burst_prob = k_on_eff/(k_on_eff+k_off)
         m = k_prod_mRNA * burst_prob / k_deg_mRNA
         protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
@@ -344,10 +342,8 @@ def generate_k_from_max_expression(param_dict, connectivity_matrix, gene_list,
             k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
             sign = connectivity_matrix[r,i]
             reg_eff += target_hill * k_add * sign
-            # print(f"  {edge} — sign: {sign}, k_add: {k_add}")
         
         k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        # print(gene, k_on, reg_eff)
         burst_prob = k_on_eff/(k_on_eff+k_off)
         m = k_prod_mRNA * burst_prob / k_deg_mRNA
         protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
@@ -390,7 +386,6 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                 edge = f"{gene_list[i]}_to_{gene_list[j]}"
                 param_dict[f"{{n_{edge}}}"]     = float(n_matrix[i,j])
                 param_dict[f"{{k_add_{edge}}}"] = float(k_add_matrix[i,j])
-    # print(f"param_dict before steady state calc: {param_dict}")
     return generate_k_from_steady_state_calc(param_dict, connectivity_matrix, gene_list, scale_k=scale_k)
 
 def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
@@ -584,6 +579,20 @@ def gillespie_meanfield_K_all_cells(base_update, update_matrix, pop0_mat, time_p
 
 @numba.njit(parallel=True, fastmath=True)
 def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat, time_points, verbose_flags):
+    """Gillespie simulation of every cell (numba, parallel over cells): at each of ``time_points`` the molecule counts of the cell are stored.
+
+    Parameters
+    ----------
+    update_propensities : numba function ``(prop, pop, t)`` that fills the reaction propensities.
+    update_matrix : (n_reactions, n_species) change of each species per reaction.
+    pop0_mat : (n_species, n_cells) starting counts.
+    time_points : sorted times at which the state is recorded.
+    verbose_flags : (n_cells,) array set to 1 for a cell whose propensities stayed zero (stuck cell).
+
+    Returns
+    -------
+    (n_cells, n_time_points, n_species) integer counts.
+    """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0] #Number of time points to sample
     n_rxns = update_matrix.shape[0]
@@ -609,7 +618,6 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
                     samples[cell, i_time:, :] = pop
                     break
                 samples[cell, i_time, :] = pop
-                # i_time += 1
                 continue
 
             stuck_counter = 0
@@ -632,10 +640,6 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
 
 # %%
 # Check for steady state
-# def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
-#                     slope_tol=0.05, window_frac=0.1, verbose=False):
-#     """
-#     Check if the simulation has reached steady state.
 
 #     Args:
 #         samples (np.ndarray): Array of shape (n_cells, n_time, n_species)
@@ -649,48 +653,10 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
 #     Returns:
 #         bool: True if steady state is reached
 #     """
-#     n_cells, n_time, n_species = samples.shape
-#     window = int(n_time * window_frac)
-#     if window < 2:
-#         raise ValueError("Window too small for steady state check.")
-
-#     data = samples[:, -window:, :]  # shape: (n_cells, window, n_species)
-#     mean_traj = data.mean(axis=0)   # shape: (window, n_species)
-#     std_traj  = data.std(axis=0)    # shape: (window, n_species)
 
 #     # Mean & std relative change over last window
-#     rel_mean_change = np.abs(mean_traj[-1] - mean_traj[0]) / (mean_traj[0] + 1e-6)
-#     rel_std_change  = np.abs(std_traj[-1] - std_traj[0]) / (std_traj[0] + 1e-6)
-
-#     max_mean_change = rel_mean_change.max()
-#     max_std_change  = rel_std_change.max()
-
-#     steady_mean_std = max_mean_change < mean_tol and max_std_change < std_tol
 
 #     # Slope check
-#     times = time_points[-window:]
-#     slopes = np.zeros(n_species)
-#     for g in range(n_species):
-#         y = mean_traj[:, g]
-#         x = times
-#         A = np.vstack([x, np.ones_like(x)]).T
-#         m, _ = np.linalg.lstsq(A, y, rcond=None)[0]
-#         slopes[g] = m
-
-#     max_abs_slope = np.abs(slopes).max()
-#     steady_slope = max_abs_slope < slope_tol
-
-#     is_steady = steady_mean_std or steady_slope
-
-#     print(f"🧪 Steady-state check:")
-#     print(f"  ➤ Max relative mean change: {max_mean_change:.4e}")
-#     print(f"  ➤ Max relative std  change: {max_std_change:.4e}")
-#     print(f"  ➤ Max abs slope:             {max_abs_slope:.4e}")
-#     print(f"  ➤ Steady by mean/std:        {steady_mean_std}")
-#     print(f"  ➤ Steady by slope:           {steady_slope}")
-#     print(f"  ➤ Final decision:            {is_steady}")
-
-#     return is_steady
 
 import numpy as np
 
@@ -712,6 +678,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
         verbose: whether to print diagnostics
     """
     def hill_fn(x, n, k):
+        """Hill activation x^n / (x^n + k^n)."""
         x = np.asarray(x)
         return x ** n / (x ** n + k ** n)
 
@@ -860,6 +827,7 @@ def make_time_scaled_update(update_func, k_on_genes, final_value=2.0, t_start=95
     """
     @numba.njit(fastmath=True)
     def wrapped(prop, pop, t):
+        """Propensities of ``update_func`` with k_on of the drifting genes multiplied by a linear ramp from ``start_value`` to ``final_value`` between t_start and t_start + tau (global time t + t_offset)."""
         update_func(prop, pop, t)
         t_global = t + t_offset
 
@@ -893,6 +861,7 @@ def make_lowmid_mid_update(base_update, k_on_genes, reg_idx, g1_prot_idx, g2_I_i
 
     @numba.njit(fastmath=True)
     def wrapped(prop, pop, t):
+        """Propensities of ``base_update`` with k_on of the drifting genes multiplied by 1 + (kon_factor_final - 1) x fraction of the ramp completed at global time t + t_offset."""
         base_update(prop, pop, t)
         tg = t + t_offset
         if tg < t_start:
@@ -927,8 +896,6 @@ def process_param_set(rows, label, base_config):
     # Unpack base_config
     path_to_connectivity_matrix = base_config['path_to_connectivity_matrix']
     param_csv      = base_config['param_csv']
-    # k_add_matrix   = base_config['k_add_matrix']
-    # n_matrix       = base_config['n_matrix']
     time_points    = np.arange(0, base_config['simulation_time_before_division'], 1)
     sample_twins_time_points    = np.arange(0, base_config['twin_simulation_time_after_division'] + base_config['twin_measurement_resolution'], base_config['twin_measurement_resolution']) 
     n_cells        = base_config['n_cells']
@@ -937,7 +904,6 @@ def process_param_set(rows, label, base_config):
     n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
     assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
     reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix)
-    # display(reactions_df)
     init_states = generate_initial_state_from_genes(gene_list)
     param_dict = assign_parameters_to_genes(param_csv, gene_list, rows)
     n_matrix = np.zeros((n_genes, n_genes))
@@ -963,10 +929,6 @@ def process_param_set(rows, label, base_config):
     # gene_1's k_on reaction was drifted and gene_2 never split into states.
     # Both genes' hidden state must drift so gene_2 also forms up/down
     # subpopulations.
-    # k_on_reaction_indices = np.where(
-    #     reactions_df['propensity'].str.contains("k_on") &
-    #     reactions_df['species1'].str.contains("gene_1", "gene_2")
-    # )[0]
     k_on_reaction_indices = np.where(
         reactions_df['propensity'].str.contains("k_on") &
         reactions_df['species1'].str.contains("gene_1|gene_2", regex=True)
@@ -983,18 +945,6 @@ def process_param_set(rows, label, base_config):
     t_parent_end = base_config['simulation_time_before_division']
 
     # --- Create two drifted variants: one up (scale>1), one down (scale<1) ---
-    # update_prop_up = make_time_scaled_update(
-    # update_prop, k_on_reaction_indices, final_value=1.66, t_start=1500, tau=15, t_offset=0
-    # )
-    # update_prop_down = make_time_scaled_update(
-    #     update_prop, k_on_reaction_indices, final_value=0.12, t_start=1500, tau=15, t_offset=0
-    # )
-    # update_prop_up_twins = make_time_scaled_update(
-    #     update_prop, k_on_reaction_indices, final_value=1.66, t_start=1500, tau=15, t_offset=t_parent_end
-    # )
-    # update_prop_down_twins = make_time_scaled_update(
-    #     update_prop, k_on_reaction_indices, final_value=0.12, t_start=1500, tau=15, t_offset=t_parent_end
-    # )
     update_prop_up = make_time_scaled_update(
         update_prop, k_on_reaction_indices, final_value=d_up_final, t_start=d_t_start,
         tau=d_tau, t_offset=0, start_value=d_up_start
@@ -1026,6 +976,7 @@ def process_param_set(rows, label, base_config):
     print("Scaling factors (up / down) at key times:")
     for t in test_times:
         def _f(s, e):
+            """Scaling factor at the current test time: ``s`` before the drift starts, a linear ramp to ``e`` over d_tau, ``e`` afterwards."""
             if t < d_t_start:
                 return s
             if t < d_t_start + d_tau:
@@ -1162,7 +1113,6 @@ def process_param_set(rows, label, base_config):
     id = uuid.uuid4().hex[:8]
     prefix = f"{label}_{timestamp}_ncells_{n_cells}_{base_config['type']}_{id}"
     df_rep.to_csv(f"{base_config['output_folder']}/df_{prefix}.csv", index=False)
-    # np.savetxt(f"{base_config['output_folder']}/samples_{prefix}.csv", rep_samples.reshape(2*n_cells, -1), delimiter=",")
     if flag:
         df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
     record = {
@@ -1476,8 +1426,6 @@ def check_if_file_exists(rows, output_folder, type_name):
 #%%
 # --- Main execution with parallel parameter sets ---
 if __name__ == "__main__":
-    # [2026-10-01 commented out: only referenced by the commented-out example config below; old Keerthana path]
-    # root = "/projects/b1042/GoyalLab/Keerthana/"
     # Base configuration - the commented out lines can be used instead of providing arguments to the file (e.g. if using it as ipynb notebook)
     base_config = {
         'time_points':    np.arange(0, 2500, 1), #Time to reach steady state
@@ -1490,22 +1438,6 @@ if __name__ == "__main__":
         # "type":      "A_to_B",
         
     }
-
-    # base_config = {
-    #     'n_cells': 1000, #Number of cells before division (number of twin pairs)
-    #     'simulation_time_before_division': 1000, #The time used to run the initial cells before division. User must set this time to ensure the population reaches steady state [hours]
-    #     'twin_simulation_time_after_division': 48, #The time twin cells are simulated after division and measurements are stored in the output[hours]
-    #     'twin_measurement_resolution': 1, #The time between each measurement of twin cells [hours]. For example, if twin_simulation_time_after_division is 12 and twin_measurement_resolution is 1, the final dataframe will contain hourly measurements for 12 hours (0 is birth).
-    #     "path_to_connectivity_matrix": f"{root}/simulation_data/median_parameter_simulations/simulation_details/interaction_matrix_A_to_B_A_to_C.txt", #path to the connectivity matrix specifying the GRN to simulate
-    #     "param_csv": f"{root}/simulation_data/median_parameter_simulations/simulation_details/median_param_3_gene.csv", #Path to the parameters for all genes and interaction terms
-    #     "rows_to_use": [[0, 1, 2]], #Rows in the parameter's csv file for each gene - the length should be equal to number of genes in the system
-    #     "output_folder": f"{root}/simulation_data/median_parameter_simulations/new_simulation", #Path to folder to store simulation 
-    #     "log_file": f"{root}/simulation_data/median_parameter_simulations/simulation_details/median_parameter_simulations.jsonl", #Path to the log file
-    #     "type": "Fan_out",  # Name of the network used -- will be in the filename
-    #     "number_of_parallel_parameters": 1, #Number of parameters to be run in parallel
-    #     "number_of_cores_per_parameter": 8 #Number of cores to be used per parameter (number_of_parallel_parameters * number_of_cores_per_parameter = number of cores in your computer)
-    # }
-
 
     # Parse command-line arguments
     parser = argparse.ArgumentParser(description="Run Gillespie simulation with specified inputs.")
@@ -1599,8 +1531,6 @@ if __name__ == "__main__":
             if not check_if_file_exists(rows_to_use, base_config["output_folder"], base_config["type"]):
                 row_list.append(rows_to_use)
                 labels.append(f"row_{'_'.join(map(str, rows_to_use))}")
-            # row_list.append(rows[:n_genes])
-            # labels.append(f"row_{'_'.join(map(str, rows))}")
         else:
             print(rows)
             print("Error")

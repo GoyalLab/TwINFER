@@ -35,6 +35,7 @@
 #       T0 T10 T15
 #==================================================================================================
 
+# %% Imports
 import os
 import sys
 import csv
@@ -46,8 +47,10 @@ import pandas as pd
 
 csv.field_size_limit(100000000)
 
+# %% Settings
 THREADS = 8
 
+# %% CLI
 # ---- CLI -----------------------------------------------------------------------------------------
 if len(sys.argv) < 5:
     sys.exit("Usage: python stepThree_pooled.py <stepTwo_base> <output_base> "
@@ -78,6 +81,7 @@ col_order = ["cellID", "UMI", "BC",
              "BC40StarcodeD8", "BC30StarcodeD8", "BC30StarcodeD6"]
 
 
+# %% Functions
 def run_starcode(infile, outfile, dist, threads=THREADS):
     """Run starcode once; --seq-id emits, per cluster, the 1-based input line indices."""
     cmd = [starcodeBin, "-d", str(dist), "-t", str(threads),
@@ -97,6 +101,7 @@ def apply_clusters(outfile, arr):
             arr[idx] = centroid
 
 
+# %% Run
 # ---- 1. Load every sample and POOL into one table (fixed row order) ------------------------------
 frames = []
 for s in samples:
@@ -141,6 +146,7 @@ for L, items in by_len.items():
         result_cols[col] = arr
         print("  -> %s done" % col)
 
+# %% 3. Attach corrected columns to the pooled table
 # ---- 3. Attach corrected columns to the pooled table ---------------------------------------------
 for col, _, _ in configs:
     pooled[col] = result_cols[col]
@@ -182,6 +188,7 @@ print("\n=== STARCODE COLLAPSE SUMMARY ===")
 print(summary_df.to_string(index=False))
 print("Wrote summary: " + summary_out)
 
+# %% 4. Write the pooled table (all samples together)
 # ---- 4. Write the pooled table (all samples together) --------------------------------------------
 pooled_out = os.path.join(pooledDir, "stepThreeStarcodeShavedReads_POOLED.txt")
 pooled[["sample"] + col_order].to_csv(pooled_out, sep="\t", index=False)

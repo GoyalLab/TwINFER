@@ -7,11 +7,13 @@ Twin scores  : for the passing pairs, z_rho_s (shared part) and z_rho_Delta (uns
 Inputs       : preprocessing/ (clone_labels.csv, chip_atlas_tf_gene_edges.tsv), h5ad.
 Outputs      : analysis_data/inference/{gene_heritability.csv, tf_stage1_pairs.csv.gz}
 Usage        : python tf_pairs.py [--edges FILE] [--out FOLDER]      Runtime: about 5 minutes, < 4 GB."""
+# %% Imports
 import argparse
 from pathlib import Path
 import numpy as np, pandas as pd
 from common import ALL_CELLS, OUT, PRE, Z_STAGE1, Data, clone_twin_stats_matrix
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--edges", type=Path, default=PRE / "chip_atlas_tf_gene_edges.tsv")

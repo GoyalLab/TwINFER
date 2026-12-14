@@ -9,7 +9,7 @@ Each system has 12,000 clones. The clones are split at random 1 : 1 : 2 into:
 - 6,000 cross pairs, one sister measured at t1 and the other at t2.
 
 The cross pairs give the cross-time correlations ρ†(A(t1), B(t2)) and ρ†(B(t1), A(t2)). The direction test compares |ρ†| with the twin-shared
-correlation |ρ_s| at t2 (z_dir). The twin pairs give the covariance decomposition z-scores of each time point (z_ρ, z_ρs, z_ρΔ).
+correlation |ρ_s| at t2 (z_rho_dag_minus_rho_s). The twin pairs give the covariance decomposition z-scores of each time point (z_ρ, z_ρs, z_ρΔ).
 There are 100 systems per scenario.
 
 ## Folders
@@ -62,7 +62,7 @@ sbatch $PA/simulation_code/run_simulate_12k_systems.sbatch
 python $PA/analysis_code/merged_replicates_12k.py --jobs 8
 python $PA/analysis_code/cross_time_correlation_matrix_12k.py --jobs 8
 
-# 3. plots (since 2026-12-06 the script defaults are these 12,000-clone tables and folders, so the --data / --out-dir / --plot-data-dir arguments below can be left out; give them to plot another table)
+# 3. plots (the script defaults are these tables and folders, so --data / --out-dir / --plot-data-dir can be left out; give them to plot another table)
 python $PA/plot_code/plot_z_scores_cross_correlation.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
 python $PA/plot_code/plot_cross_correlation_scores.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
 python $PA/plot_code/plot_directed_score_z.py --data $D/directed_score_z_scores_12k.csv --out-dir $O --plot-data-dir $P

@@ -14,15 +14,17 @@ Outputs:
   datasets/twinfer_diff_endo/endo_counts_mito20_min200genes.h5ad
   datasets/twinfer_diff_endo/endo_kbnac_spliced_unspliced.h5ad
 """
+# %% Imports
 import os,sys,warnings
 import numpy as np,pandas as pd,scanpy as sc,anndata as ad,scipy.sparse as ss,scipy.io as sio
 warnings.filterwarnings("ignore")
-ROOT="/gpfs/projects/b1255/yscher/Transcriptomic Distance"; os.chdir(ROOT)
+# %% Settings
+PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hpsc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
 sys.path.insert(0,"pylibs")
 from singletCode.get_singlets import get_singlets
-CR=os.environ.get("ENDO_CR","/projects/b1042/GoyalLab/Hanxiao/twinfer_diff/cellranger_out")
+CR=os.environ.get("ENDO_CR",os.path.join(PROJECT,"final_figure_data","real_data_analysis_and_melanoma","raw_data","hPSC_endo_cellranger_and_fastq_Hanxiao","cellranger_out"))
 S3=os.environ.get("ENDO_S3","datasets/twinfer_diff_endo/sidereaction_d8/stepThree")   # starcode D8 read table per sample
-KB=os.environ.get("ENDO_KB","/gpfs/projects/b1255/yscher/TranscriptomicDistance/datasets/twinfer_diff_endo/kb_nac")
+KB=os.environ.get("ENDO_KB",os.path.join(ROOT,"datasets","twinfer_diff_endo","kb_nac"))
 OUTD=os.environ.get("ENDO_OUT","datasets/twinfer_diff_endo"); PREFIX=os.environ.get("ENDO_PREFIX","endo")
 SAMPLES=dict(kv.split(":") for kv in os.environ.get("ENDO_SAMPLES","endo_T0:T0,endo_T15:T15").split(","))   # stepThree sample name -> timepoint label
 CRDIR=dict(kv.split(":") for kv in os.environ.get("ENDO_CRDIR","endo_T0:endo_T0,endo_T15:endo_T1").split(","))   # cellranger folder names on disk (the T15 sample is filed as endo_T1)
@@ -30,6 +32,7 @@ CRDIR=dict(kv.split(":") for kv in os.environ.get("ENDO_CRDIR","endo_T0:endo_T0,
 UNION=os.environ.get("ENDO_UNION","")=="1"
 FMDIR=os.environ.get("ENDO_FMDIR","/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/FateMap_FM01_FM06_Watermelon")
 
+# %% Functions
 def union_singlets(**kw):
     """singletCode once on the pooled sheet of all samples, then the across-sample criterion (see the docstring).
     Returns {sample: singlet cellIDs} and {sample: cellIDs kept by the across-sample criterion}."""
@@ -48,6 +51,7 @@ def union_singlets(**kw):
     return {s:set(sing.loc[sing["sample"]==s,"cellID"]) for s in SAMPLES},{s:{c for ss,c in resc if ss==s} for s in SAMPLES}
 
 def clones(sample,cells=None,**kw):
+    """Clone barcode of every cell: the most frequent barcode among its UMIs (ties by barcode), for the singlet cells found by singletCode (or for ``cells`` when given)."""
     raw=pd.read_csv(f"{S3}/{sample}/stepThreeStarcodeShavedReads.txt",sep="\t",usecols=["cellID","UMI","BC50StarcodeD8"])
     raw.columns=["cellID","UMI","barcode"]
     if cells is None:                                         # the original call: one sample at a time
@@ -57,6 +61,7 @@ def clones(sample,cells=None,**kw):
     u=raw[raw.cellID.isin(cells)].drop_duplicates(["cellID","UMI","barcode"]).groupby(["cellID","barcode"]).size().rename("n").reset_index()
     return u.sort_values(["cellID","n","barcode"],ascending=[True,False,True]).groupby("cellID").barcode.first()
 
+# %% Run
 if UNION:
     U5,R5=union_singlets(min_umi_cutoff=5,umi_cutoff_ratio=0.0,umi_dominant_threshold=30,umi_diff_threshold=0); UD,RD=union_singlets()
     print("union of the samples; cells kept by the across-sample criterion (clone_c5 thresholds, singletCode defaults):",{s:(len(R5[s]),len(RD[s])) for s in SAMPLES},flush=True)
@@ -84,6 +89,9 @@ for c in ("clone_c5","clone_id","timepoint"): C.obs[c]=C.obs[c].astype("category
 C.write_h5ad(f"{OUTD}/{PREFIX}_counts_mito20_min200genes.h5ad")
 print("counts written:",C.shape,flush=True)
 
+# %% spliced layer, cell set = the QC cells
+# %% spliced layer, cell set = the QC cells
+# %% spliced layer, cell set = the QC cells
 # spliced layer, cell set = the QC cells
 genes=None; lay={k:[] for k in ("cell","nascent","mature","ambiguous")}; keep_rows=[]
 for s,tp in SAMPLES.items():

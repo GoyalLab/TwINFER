@@ -14,15 +14,18 @@ Outputs  : analysis_data/inference/direction/chunk<NN>.csv.gz;  --combine -> dir
 Usage    : python direction_test.py --chunk I   (I = 0 .. direction_chunks - 1)    |    python direction_test.py --combine
            python direction_test.py --pair-file FILE --out FILE   (any list with columns x, y)
 Requires : about 8 GB and 30 minutes per chunk."""
+# %% Imports
 import argparse, time
 from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import norm
 from common import CFG, OUT, TWINS, Data, weighted_ranks
 
+# %% Settings
 DIR = OUT / "direction"
 
 
+# %% Functions
 def tested_pairs(inference=OUT):
     """Unique (x, y) of the TF pairs and the stand-in pairs, h0 > 0 in both genes, sorted by x then y."""
     tf = pd.read_csv(inference / "tf_stage1_pairs.csv.gz", usecols=["x", "y", "h0_x", "h0_y"])
@@ -33,6 +36,7 @@ def tested_pairs(inference=OUT):
 
 
 def direction_test(d, pairs):
+    """Direction test of the pairs in ``pairs`` (columns x, y): rho_dag and L in both directions with re-pairing shuffle p-values and the normal p of L (see the module header for the rule); returns one row per pair."""
     t0 = time.time()
     genes = sorted(set(pairs.x) | set(pairs.y)); u = pd.Series(np.arange(len(genes)), index=genes)
     X = {t: d.X[t][:, d.u[genes].values] for t in ("T0", "T15")}
@@ -51,6 +55,7 @@ def direction_test(d, pairs):
     xa, ya = np.unique(xi), np.unique(yi); px, py = np.searchsorted(xa, xi), np.searchsorted(ya, yi)
 
     def twin_stats(keep):
+        """rho_s and the heritabilities of x and y at 0 h for the twin cells in ``keep`` (used by the jackknife)."""
         r = TWINS(X["T0"][keep][:, xa].astype(float), X["T0"][keep][:, ya].astype(float), d.clone["T0"][keep], keys=["rho_s", "h_x", "h_y"])
         return r["rho_s"][px, py], r["h_x"][px, py], r["h_y"][px, py]
 
@@ -64,6 +69,7 @@ def direction_test(d, pairs):
         if j % 50 == 0: print(f"  jackknife clone {j}/{len(sisters)} ({time.time() - t0:.0f} s)", flush=True)
 
     def jackknife_sd(A):
+        """Delete-one jackknife standard deviation of each column of ``A`` (NaN entries ignored)."""
         A = np.where(np.isfinite(A), A, np.nan); n = np.isfinite(A).sum(0)
         return np.sqrt((n - 1) / n * np.nansum((A - np.nanmean(A, 0)) ** 2, 0))
 
@@ -116,6 +122,7 @@ def direction_test(d, pairs):
     return out
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--chunk", type=int); ap.add_argument("--combine", action="store_true")

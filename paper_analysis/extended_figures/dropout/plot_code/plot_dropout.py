@@ -4,10 +4,13 @@ Figure   : extended_figures / dropout.
 Produces : final_plots/extended_figures/dropout/
              z_rho_dropout.pdf, z_rho_s_dropout.pdf, z_rho_delta_dropout.pdf
                  the four Figure 2 scenarios (1-4: X,Y | X->Y | X->Y 2 states | X,Y 2 states), N = 3000 twin pairs at 20 h, 100 systems
+             z_rho_cross_dropout.pdf (as binomial_division/z_rho_cross_perfect_binomial.pdf)
+                 X,Y and X->Y only; per network six boxes: q = 0, 50, 70 % x the two directions x(t1)->y(t2) / y(t1)->x(t2)
+                 (solid / dashed / dotted for q; the y->x boxes with a dash-dot variant); legend_cross_dropout.pdf
              z_rho_cross_xy_dropout.pdf, z_rho_cross_yx_dropout.pdf
                  the six Figure 3 scenarios (1-6: X,Y | X->Y | X-|Y | X-|Y & Y-|X | X-|Y & Y->X | X->Y & Y->X), cross-time correlation
                  x(t1) -> y(t2) and y(t1) -> x(t2), 6000 cross clones, t1 = 1 h, t2 = 20 h, 100 systems
-           per network three boxes: no dropout (q = 0, solid), q = 50 (dashed), q = 70 (dotted); [2026-11-29] network names on the x axis and
+           per network three boxes: no dropout (q = 0, solid), q = 50 (dashed), q = 70 (dotted); network names on the x axis and
            the Figure 3 colour rule (blue median z > 1.96, red < -1.96, grey otherwise; Figure 3 network order);
            dashed grey lines at +-1.96.
 Dropout  : per gene and per dataset of MEASURED cells (Figure 2: the 2N cells of the scored twin pairs; Figure 3: the 12,000 cells measured at
@@ -27,6 +30,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib import font_manager as fm
 from matplotlib.lines import Line2D
+from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
@@ -48,12 +52,19 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "dropout")
 N_TWINS = 3000
 FIG2_SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]
 FIG2_COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]                                 # Figure 2 colours
-# FIG3_SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # [2026-11-29 replaced: Figure 3 paper order]
 FIG3_SCENARIOS = ["A_B", "A_to_B", "A_and_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A"]   # Figure 3 order (plot_z_scores_cross_correlation.py)
 FIG3_COLOURS = ["#bc2462", "#754c29", "#ee8d39", "#006838", "#2a6fb0", "#7b4fa3"]           # Figure 3 colours
 Q_SERIES = [(0, "-", "no dropout"), (50, (0, (3, 2)), "dropout $q$ = 50 %"), (70, (0, (1, 1.2)), "dropout $q$ = 70 %")]
+# combined cross-time plot (as binomial_division): (statistic, q, line style, legend label); networks X,Y and X->Y only
+XY = r"$\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$"
+YX = r"$\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}$"
+CROSS_SCENARIOS = ["A_B", "A_to_B"]
+CROSS_YLABEL = "z-score of twin\ncross-correlation $z_{\\hat{\\rho}^{\\dagger}}$"
+CROSS_SERIES = [("z_rho_cross_xy", 0, "-", f"$q$ = 0: {XY}"), ("z_rho_cross_yx", 0, (0, (6, 2)), f"$q$ = 0: {YX}"),
+                ("z_rho_cross_xy", 50, (0, (3, 2)), f"$q$ = 50 %: {XY}"), ("z_rho_cross_yx", 50, (0, (5, 1.5, 1, 1.5)), f"$q$ = 50 %: {YX}"),
+                ("z_rho_cross_xy", 70, (0, (1, 1.2)), f"$q$ = 70 %: {XY}"), ("z_rho_cross_yx", 70, (0, (4, 1.5, 1, 1.5, 1, 1.5)), f"$q$ = 70 %: {YX}")]
 THRESHOLD = 1.96
-# [2026-11-29] network names on the x axis and the colour rule of the Figure 3 plots (user):
+# network names on the x axis and the colour rule of the Figure 3 plots (user):
 # cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
 # twin z-score boxes (z_rho, z_rho_s, z_rho_Delta): the Figure 2 network colour (user 2026-11-29)
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"   # causal_direction_inference/plot_code/plot_z_scores_cross_correlation.py
@@ -63,7 +74,7 @@ NETWORK_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": f"X{ARR
                   "A_B (two states)": "X, Y\n2 states", "A_B": "X, Y", "A_to_B": f"X{ARROW}Y", "A_and_B": f"X{ARROW}Y\nY{ARROW}X",
                   "A_rep_B": f"X{REPRESS}Y", "A_and_B_both_repress": f"X{REPRESS}Y\nY{REPRESS}X", "A_rep_B_B_to_A": f"X{REPRESS}Y\nY{ARROW}X"}
 PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
-    # [2026-11-30] axis labels as Figure 2 (plain "z-score", gene co-expression for rho, only rho without hat; user)
+    # axis labels as Figure 2 (plain "z-score", gene co-expression for rho, only rho without hat; user)
     ("z_rho", "z_rho", 2, "z-score of gene\nco-expression $z_\\rho$", "z_rho_dropout.pdf"),
     ("z_rho_s", "z_rho_s", 2, "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_dropout.pdf"),
     ("z_rho_Delta", "z_rho_Delta", 2, "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_dropout.pdf"),
@@ -72,16 +83,15 @@ PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
 ]
 # layout (points)
 PT = 1 / 72
-# LEFT, RIGHT, BOTTOM, AX_H, TOP = 44.0, 6.0, 30.0, 110.0, 38.0   # TOP 38 pt: the legend sits above the axes
-# AX_W = {2: 160.0, 3: 180.0}   # [2026-11-29] 2: 130 -> 160, the two "2 states" labels overlapped
-# [2026-11-30] the style of the size-effect plots (user): every plot 234 x 189 pt (one Figure 2 null panel), no key in the plot (separate legend plot)
-PANEL_W, PANEL_H, LEGEND_H = 234.0, 189.0, 16.0
+# the style of the size-effect plots (user): every plot 234 x 189 pt (one Figure 2 null panel), no key in the plot (separate legend plot)
+PANEL_W, PANEL_H, LEGEND_H = 234.0, 125.0, 16.0   # height 125 pt (user 2026-12-09)
 LEFT, RIGHT, BOTTOM, TOP = 40.0, 4.0, 28.0, 6.0
 AX_H = PANEL_H - BOTTOM - TOP
 AX_W = {2: PANEL_W - LEFT - RIGHT, 3: PANEL_W - LEFT - RIGHT}
 
 
 def long_data():
+    """All plotted values as one long table (statistic, q, scenario, system, value) from the Figure 2 (N = 3000) and Figure 3 tables."""
     fig2 = pd.read_csv(FIG2_TABLE)
     fig2 = fig2[fig2.N == N_TWINS]
     fig3 = pd.read_csv(FIG3_TABLE)
@@ -93,6 +103,7 @@ def long_data():
 
 
 def box_plot(data, statistic, figure, ylabel, path):
+    """One box plot (a statistic): per scenario three boxes for q = 0, 50 and 70 (solid, dashed, dotted), grey lines at +-1.96; saved with exact size."""
     scenarios, colours = (FIG2_SCENARIOS, FIG2_COLOURS) if figure == 2 else (FIG3_SCENARIOS, FIG3_COLOURS)
     ax_w = AX_W[figure]
     W, H = LEFT + ax_w + RIGHT, BOTTOM + AX_H + TOP
@@ -109,20 +120,15 @@ def box_plot(data, statistic, figure, ylabel, path):
             pos = i + 1 + (j - (len(Q_SERIES) - 1) / 2) * width
             box = ax.boxplot(values, positions=[pos], widths=width * 0.8, patch_artist=True, showfliers=True, manage_ticks=False,
                              flierprops=dict(marker="o", markersize=1.5, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=0.5))
-            # colour = sign_colour(float(pd.Series(values).median()))      # [2026-11-29] Figure 3 rule (replaces the scenario colour)   # [2026-11-29 replaced (user): only the cross-correlation]
             box_colour = sign_colour(float(pd.Series(values).median())) if figure == 3 else colour   # cross-correlation: Figure 3 red / blue / grey; twin z: Figure 2 colour
             box["fliers"][0].set_markeredgecolor(box_colour)
             box["boxes"][0].set(facecolor="none", edgecolor=box_colour, linewidth=0.5, linestyle=style)
             for line in box["whiskers"] + box["caps"] + box["medians"]:
                 line.set(color=box_colour, linewidth=0.5, linestyle=style)
-    # ax.set_xticks(range(1, len(scenarios) + 1))   # [2026-11-29 replaced: network names (user)]
-    # ax.set_xlabel("scenarios", labelpad=1.5)
     ax.set_xticks(range(1, len(scenarios) + 1), [NETWORK_LABELS[s] for s in scenarios])
     ax.tick_params(axis="x", length=0, pad=2)
     ax.set_xlim(0.4, len(scenarios) + 0.6)
     ax.set_ylabel(ylabel, labelpad=1.5)
-    # ax.legend(handles=[Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, s, label in Q_SERIES],   # [2026-11-30 replaced: separate legend plot]
-    #           loc="lower left", bbox_to_anchor=(0.0, 1.01), frameon=False, handlelength=2.4, borderaxespad=0.0, labelspacing=0.25)   # above the axes
     for side in ("top", "right", "bottom", "left"):
         ax.spines[side].set_linewidth(0.5)
     for artist in fig.findobj():                                   # no clips/masks (Illustrator)
@@ -133,24 +139,55 @@ def box_plot(data, statistic, figure, ylabel, path):
     print(path)
 
 
-def legend_plot(handles, path, ncol):
-    """[2026-11-30] the key as a separate plot (user): 2 x the panel width (468 pt), one row, as the size-effect legends."""
-    fig = plt.figure(figsize=(2 * PANEL_W * PT, LEGEND_H * PT))
+def cross_box_plot(data, path):
+    """Both cross-time directions in one plot (as binomial_division): networks X,Y and X->Y, six boxes each (q x direction), coloured by the Figure 3 sign rule."""
+    ax_w = AX_W[3]
+    W, H = LEFT + ax_w + RIGHT, BOTTOM + AX_H + TOP
+    fig = plt.figure(figsize=(W * PT, H * PT))
     fig.patch.set_alpha(0)
-    fig.legend(handles=handles, loc="center", ncol=ncol, frameon=False, columnspacing=1.5, handlelength=2.4, handletextpad=0.4,
-               borderaxespad=0.0, borderpad=0.1)
+    ax = fig.add_axes([LEFT / W, BOTTOM / H, ax_w / W, AX_H / H])
+    ax.set_facecolor("none")
+    for y in (THRESHOLD, -THRESHOLD):
+        ax.axhline(y, color="#808080", linewidth=0.5, linestyle=(0, (6, 2)))
+    width = 0.8 / len(CROSS_SERIES)
+    for i, scenario in enumerate(CROSS_SCENARIOS):
+        for j, (statistic, q, style, _) in enumerate(CROSS_SERIES):
+            values = data.loc[(data.statistic == statistic) & (data.q == q) & (data.scenario == scenario), "value"].dropna().to_numpy()
+            pos = i + 1 + (j - (len(CROSS_SERIES) - 1) / 2) * width
+            colour = sign_colour(float(pd.Series(values).median()))
+            box = ax.boxplot(values, positions=[pos], widths=width * 0.8, patch_artist=True, showfliers=True, manage_ticks=False,
+                             flierprops=dict(marker="o", markersize=1.5, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=0.5))
+            box["boxes"][0].set(facecolor="none", edgecolor=colour, linewidth=0.5, linestyle=style)
+            for line in box["whiskers"] + box["caps"] + box["medians"]:
+                line.set(color=colour, linewidth=0.5, linestyle=style)
+    ax.set_xticks(range(1, len(CROSS_SCENARIOS) + 1), [NETWORK_LABELS[s] for s in CROSS_SCENARIOS])
+    ax.tick_params(axis="x", length=0, pad=2)
+    ax.set_xlim(0.4, len(CROSS_SCENARIOS) + 0.6)
+    ax.set_ylabel(CROSS_YLABEL, labelpad=1.5)
+    for artist in fig.findobj():                                   # no clips/masks (Illustrator)
+        if hasattr(artist, "set_clip_on"):
+            artist.set_clip_on(False)
     fig.savefig(path, format="pdf", facecolor="none", edgecolor="none", transparent=True)
     plt.close(fig)
     print(path)
 
 
+def legend_plot(handles, path, ncol):
+    """The key as a separate plot, 2 x the panel width, one row (paper_analysis.plot_helpers.figure_style.save_legend_row)."""
+    fs.save_legend_row(handles, path, 2 * PANEL_W * PT, LEGEND_H * PT, ncol)
+
+
 def main():
+    """Save the plot data, every box plot and the legend."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     data = long_data()
     data.to_csv(PLOT_DATA, index=False)                            # exactly what is plotted
     for statistic, _, figure, ylabel, pdf in PLOTS:
         box_plot(data, statistic, figure, ylabel, os.path.join(OUT_DIR, pdf))
+    cross_box_plot(data, os.path.join(OUT_DIR, "z_rho_cross_dropout.pdf"))
+    legend_plot([Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, _, s, label in CROSS_SERIES],
+                os.path.join(OUT_DIR, "legend_cross_dropout.pdf"), ncol=len(CROSS_SERIES))
     legend_plot([Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, s, label in Q_SERIES],
                 os.path.join(OUT_DIR, "legend_dropout.pdf"), ncol=len(Q_SERIES))
 

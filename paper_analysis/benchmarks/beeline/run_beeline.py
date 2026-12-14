@@ -1,6 +1,6 @@
 """Run the BEELINE methods (PIDC, PPCOR, SCODE, SCSGL, PEARSON, GRNBoost2, GENIE3) on the benchmark inputs, with the copy of BEELINE in beeline_core/.
 
-[2026-12-01] New script. Why: the BEELINE inputs used to live in the BEELINE checkout (code/Beeline/inputs) and the runs were driven by configs and
+New script. Why: the BEELINE inputs used to live in the BEELINE checkout (code/Beeline/inputs) and the runs were driven by configs and
 launchers there; the inputs now sit next to the simulations (final_figure_data/benchmarks/*/simulation_data/beeline_input) and this script runs
 the methods from the repository: beeline_core/ = BLRunner.py, the seven runners and the method scripts of the original BEELINE checkout
 (unchanged, except that the paths of the installed software come from the settings file: beeline_core/BLRun/settings.py).
@@ -17,6 +17,7 @@ Usage : python run_beeline.py [settings.json] list            (tasks and their n
         sbatch --array=0-<n_tasks - 1> run_beeline.sbatch     (settings file named in run_beeline.sbatch)
 Requires: the python of the BEELINE env (pyyaml), BEELINE's software as named in the "environment" block of the settings.
 """
+# %% Imports
 import json
 import os
 import subprocess
@@ -26,11 +27,14 @@ from pathlib import Path
 
 import yaml
 
+# %% Settings
 HERE = Path(__file__).resolve().parent
 CORE = HERE / "beeline_core"
 
 
+# %% Functions
 def read_settings(path):
+    """Read the settings json and stop with a message if a required key (environment, algorithms, groups, runs, only, config_dir) is missing."""
     with open(path) as handle:
         settings = json.load(handle)
     missing = [k for k in ("environment", "algorithms", "groups", "runs", "only", "config_dir") if k not in settings]
@@ -60,6 +64,7 @@ def pieces(settings, run):
 
 
 def algorithms(settings, group):
+    """Algorithm list of the settings with ``should_run`` set to True only for the methods of the group."""
     methods = settings["groups"][group]["methods"]
     out = []
     for a in settings["algorithms"]:
@@ -87,6 +92,7 @@ def write_piece_configs(settings, run, group):
 
 
 def run_piece(config, python, env):
+    """Run BLRunner.py for one config file in the BEELINE core folder, logging to ``logs/<config>.out/.err``; returns (config name, exit code)."""
     log = config.parent / "logs" / config.stem
     with open(f"{log}.out", "w") as out, open(f"{log}.err", "w") as err:
         code = subprocess.run([python, "BLRunner.py", "--config", str(config), "--yes", "--skip-populated"], cwd=CORE, env=env, stdout=out, stderr=err).returncode
@@ -94,6 +100,7 @@ def run_piece(config, python, env):
 
 
 def main():
+    """Command line entry point of the script: run the BEELINE methods (PIDC, PPCOR, SCODE, SCSGL, PEARSON, GRNBoost2, GENIE3) on the benchmark inputs, with the copy of BEELINE in beeline_core/."""
     args = sys.argv[1:]
     settings_file = next((a for a in args if a.endswith(".json")), str(HERE / "beeline_settings.json"))
     settings_file = str(Path(settings_file).resolve())
@@ -126,5 +133,6 @@ def main():
         sys.exit(1)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -23,6 +23,7 @@ from ..utils import progress_bar
 
 @numba.jit(nopython=True)
 def _shuffle_columns(ct):
+    """Shuffle every column of ``ct`` in place."""
     # Shuffle columns of a matrix in place
     n_cols = ct.shape[1]
     for c in range(n_cols):
@@ -30,6 +31,7 @@ def _shuffle_columns(ct):
 
 @numba.jit(nopython=True)
 def _shuffle_rows(ct):
+    """Shuffle every row of ``ct`` in place."""
     # Shuffle rows of a matrix in place
     n_rows = ct.shape[1]
     for c in range(n_rows):
@@ -38,6 +40,7 @@ def _shuffle_rows(ct):
 def _permutations(counts, assoc_fun, k, tau_neg, tau_pos):
     # Returns tau_neg and tau_pos percentile of the assocition values in surrogate data
 
+    """Lower and upper percentiles (``tau_neg``, ``tau_pos``) of the association values of ``k`` column-shuffled surrogate data sets."""
     thresholds = np.zeros((len(tau_neg), k, 2))
     for p in range(k):
         ct = counts.copy()
@@ -57,6 +60,7 @@ def _permutations(counts, assoc_fun, k, tau_neg, tau_pos):
 def _associations(counts, assoc_fun, k):
     # Returns tau_neg and tau_pos percentile of the assocition values in surrogate data
 
+    """Association values (upper triangle) of ``k`` column-shuffled surrogate data sets, one row per shuffle."""
     n_genes, _ = counts.shape
     associations = np.zeros((k, n_genes*(n_genes-1)//2))
     for p in range(k):

@@ -1,3 +1,4 @@
+# %% Imports
 import os
 from pathlib import Path
 
@@ -5,8 +6,9 @@ import pandas as pd
 import numpy as np
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # SCODE runs natively via R (module load R/4.2.3) + Ruby (module load
 # ruby/3.1.0-gcc-4.8.5) rather than through Docker, which isn't available on
 # this HPC cluster. The MASS CRAN package is installed into the shared
@@ -17,10 +19,10 @@ from BLRun import settings  # [2026-12-01]
 # directory as cwd (mirroring the Dockerfile's WORKDIR /SCODE/).
 _REPO_ROOT    = Path(__file__).resolve().parent.parent
 _SCODE_SRC    = _REPO_ROOT / "Algorithms" / "SCODE" / "SCODE_src"
-# _R_LIBS_USER  = _REPO_ROOT / "r_lib"
-_R_LIBS_USER  = settings.R_LIBS_USER  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_R_LIBS_USER  = settings.R_LIBS_USER  # path from beeline_settings.json (BLRun/settings.py)
 
 
+# %% Functions
 class SCODERunner(Runner):
     """Concrete runner for the SCODE GRN inference algorithm."""
 
@@ -85,7 +87,6 @@ class SCODERunner(Runner):
                               f"{self.working_dir}/ExpressionData{idx}.csv",
                               f"{self.working_dir}/PseudoTime{idx}.csv",
                               f"{self.working_dir}/{idx}",
-                              # nGenes, z, nCells, nIter, nRep])   # [2026-12-02 replaced: + the seed (run_R.rb: repeat i uses seed + i)]
                               nGenes, z, nCells, nIter, nRep] + ([] if settings.SEED is None else [str(int(settings.SEED))]))
             # bash -lc ensures Lmod's `module` function is available and that
             # module-provided R takes priority over any R bundled in a conda

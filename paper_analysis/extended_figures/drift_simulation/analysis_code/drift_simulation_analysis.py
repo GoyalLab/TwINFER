@@ -13,7 +13,7 @@ Per network (one SLURM array task each, settings in drift_settings.json):
      package (infer_with_twinfer, variance "exact", twins only):
        z_rho, z_rho_Delta  at t_b (the twin pairs at 20 h) and at t_a (the twin pairs at 1 h)
        z_dag_xy, z_dag_yx  cross-time correlation X(t_a) -> Y(t_b) and Y(t_a) -> X(t_b) over the cross pairs (exact SD 1 / sqrt(m - 1))
-     hPSC direction score L (direction_pipeline_endo2.py, lines 252-258, "the z_L used in hPSC"):
+     hPSC direction score L (direction_pipeline_endo2.py, now in _archive/hpsc_sandwich_direction_scripts_20261209/, lines 252-258, "the z_L used in hPSC"):
        k(x -> y) = rho_s(t_a) / h_y(t_a) if Y is heritable at t_a (one-sided p of h_y with s = 1 / sqrt(N_a), BH over the two genes,
                    q <= heritable_fdr), else 0
        L(x -> y) = rho_dag(x -> y) - k(x -> y) rho_dag(y -> y)       (rho_dag(y -> y) = Y(t_a) vs Y(t_b) over the cross pairs)
@@ -40,7 +40,7 @@ import pandas as pd
 from scipy.stats import norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 sys.path.insert(0, os.path.join(PROJECT, "code", "TwINFER", "package"))
 from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, infer_with_twinfer
 from twinfer.inference.covariance_decomposition_z_scores import benjamini_hochberg
@@ -70,6 +70,7 @@ def trajectories(network, table):
 
 
 def score(network, system, table):
+    """Score one system of a network: the package z-scores at the two times plus the cross-time statistics recomputed from the package's own split; returns one row."""
     t_a, t_b = S["time_points"]
     table = table[table["time_step"].isin([t_a, t_b])]
     pkg = infer_with_twinfer(table, S["genes"], time_points=[t_a, t_b], split=tuple(S["split"]), seed=101010 + system,
@@ -133,6 +134,7 @@ def score(network, system, table):
 
 
 def main(index):
+    """Score the systems of network number ``index`` from its archive (one pass), save the z-scores and the mean trajectory of the trajectory system."""
     network = S["networks"][index]
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(S["simulation_dir"], f"{network}.tar.gz")

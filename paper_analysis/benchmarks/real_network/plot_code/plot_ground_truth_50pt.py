@@ -9,6 +9,7 @@ Outputs : the PDFs above
 Usage   : source env.sh; python plot_ground_truth_50pt.py [--size_pt 60] [--only NETWORK ...] [--png_check DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import importlib.util
 from pathlib import Path
@@ -21,13 +22,16 @@ import pandas as pd
 
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 
+# %% Settings
 spec = importlib.util.spec_from_file_location("gt_real", Path(__file__).parent / "plot_ground_truth_real.py")
 gt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gt)                                            # also sets the Arial / fonttype 42 rcParams
 ROOT, FIGURE = gt.ROOT, gt.FIGURE
 
 
+# %% Functions
 def draw_small(matrix, node_styles, out_file, size_pt, edge_linewidth, node_edge_width, head_figsize, png=None, spacing=None):
+    """Draw the ground-truth network as a small panel of ``size_pt`` points (circle layout, open miRNA nodes) and save it to ``out_file``."""
     n = len(matrix)
     edges = [(i, j) for i in range(n) for j in range(n) if i != j and matrix[i, j] != 0]
     if node_styles:
@@ -51,8 +55,8 @@ def draw_small(matrix, node_styles, out_file, size_pt, edge_linewidth, node_edge
 
 
 def main():
+    """Command line entry point of the script: every ground-truth network of the real-network benchmark as its own square PDF (default 60 pt x 60 pt, line width 0.25 pt), without gene names (small versions of plot_ground_truth_real.py, same circular gene order and layout)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--edge_sources", default=str(FIGURE / "input_folder" / "edge_sources"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
@@ -95,5 +99,6 @@ def main():
         print(net, len(matrix), "nodes", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

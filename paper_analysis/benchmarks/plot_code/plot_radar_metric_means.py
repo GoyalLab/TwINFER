@@ -16,6 +16,7 @@ Outputs : <figure>/<set>/plot_data/<prefix>_radar_metric_means_<metric>.csv (plo
           <final_plots>/benchmarks/<set>/radar/mean_metrics/<prefix>_radar_metric_means_<metric>.pdf and <prefix>_radar_metric_means_legend.pdf
 Usage   : source env.sh; python plot_radar_metric_means.py [--set synthetic_network|real_network|both] [--variant one_and_two_time|two_time]   (two_time: all four axes from the two time points, files *_two_time*)
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from matplotlib.lines import Line2D
 import twinfer
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
@@ -38,16 +40,13 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
 
-# METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# COLOR = {"TwINFER": "#2a78d6", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100", "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
-#      [2026-11-12 replaced: colour scheme of the reference radar (one orange highlight, one green runner-up, dark blue rest, grey dashed weakest)]
-# [2026-11-12 replaced: grey/dashed + hand-picked blues; now a graded hue dark blue -> green over the competitors, ordered by their mean over all 8 axes of both sets (weakest = dark blue, strongest = green); TwINFER orange]
 GRADE = ["GENIE3", "SCODE", "PIDC", "GRNBOOST2", "SCSGL", "SPEARMAN", "PPCOR"]      # placeholder order; main() re-sorts it by the data (weakest first)
 _stops = ["#1B2A6B", "#285C9A", "#2E8A93", "#4FA56B"]                              # dark blue -> blue -> teal -> green
 _cmap = matplotlib.colors.LinearSegmentedColormap.from_list("blue_green", _stops)
 
 
+# %% Functions
 def set_colors(order):
     """Smooth blue -> green gradient over the competitors in `order` (weakest first); TwINFER orange."""
     global GRADE
@@ -55,14 +54,13 @@ def set_colors(order):
     COLOR.update({m: matplotlib.colors.to_hex(_cmap(i / (len(order) - 1))) for i, m in enumerate(order)})
 
 
+# %% Run
 COLOR = {}
 set_colors(GRADE)
 COLOR["TwINFER"] = "#C97B2E"
 STYLE = {}                                                                         # all solid
-# LABEL = {"GRNBOOST2": "GRNBoost2"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 AXES = ["Undirected\nunsigned", "Undirected\nsigned", "Directed\nunsigned", "Directed\nsigned"]
-# METRICS = {"auprc_x": 1.0, "topk_f1": None}      [2026-11-12 replaced: raw AUPRC, no chance circle (the random-ranking level differs per network)]
 METRICS = {"auprc": None, "topk_f1": None}
 PAGE = 230.0 / 72.0
 FONT = 6
@@ -98,6 +96,7 @@ def means(plot_data, net_col, sources):
 
 
 def draw(table, metric, path):
+    """Draw one radar plot of the mean of a metric per method over the axes and save it as PDF."""
     angle = np.linspace(0, 2 * np.pi, len(AXES), endpoint=False)
     closed = np.r_[angle, angle[:1]]
     fig = plt.figure(figsize=(PAGE, PAGE))
@@ -135,8 +134,7 @@ SUB = ["Undirected\nunsigned", "Undirected\nsigned", "Directed\nunsigned", "Dire
 GROUPS = [("auprc", "AUPRC"), ("topk_f1", "Top-k F1")]
 
 
-# def draw_grouped(tables, path):      [2026-11-23: outer ring per set, see RMAX]
-RMAX = {"real_network": 0.8}      # [2026-11-23 added] outermost ring per set (real: all means <= 0.71); other sets keep 1.0
+RMAX = {"real_network": 0.8}
 
 
 def draw_grouped(tables, path, ymax=1.0):
@@ -145,47 +143,30 @@ def draw_grouped(tables, path, ymax=1.0):
     angle = (np.arange(n) + 0.5) * 2 * np.pi / n                               # AUPRC axes at 22.5 ... 157.5 deg (centre 90), F1 axes at 202.5 ... 337.5 (centre 270)
     closed = np.r_[angle, angle[:1]]
     wide = pd.concat([tables[m].set_axis(range(4 * i, 4 * i + 4), axis=1) for i, (m, _) in enumerate(GROUPS)], axis=1)
-    # [2026-11-15 added: the F1 half is drawn mirrored (clockwise from the bottom: directed signed ... undirected unsigned), so BOTH halves read undirected unsigned, undirected signed,
-    #  directed unsigned, directed signed from top to bottom; only the drawing order changes, `wide` (returned, saved as csv) keeps its column order]
     drawn = wide[[0, 1, 2, 3, 7, 6, 5, 4]]
-    # [2026-11-12 changed: 230 x 230 pt page with a 0.52 axes left a wide white margin; now 230 x 200 pt and a larger circle (radius 66 pt)]
-    # W, H, R = 230.0, 200.0, 66.0      [2026-11-12: the group arcs cut through the side labels; wider page, smaller circle, arcs further out]
-# W, H, R = 236.0, 206.0, 60.0      [2026-11-12: circular group arcs left a wide empty band above and below the labels; straight brackets on the left / right edge instead, shorter page]
-# W, H, R = 236.0, 182.0, 60.0      [2026-11-12: circle too small for the bracket frame (mostly empty)]
-# W, H, R = 236.0, 182.0, 69.0      [2026-11-12: side brackets widened the page; group names now sit in the empty top corners]
     W, H, R = 214.0, 190.0, 69.0
     fig = plt.figure(figsize=(W / 72.0, H / 72.0))
     ax = fig.add_axes([(W / 2 - R) / W, (H / 2 - R) / H, 2 * R / W, 2 * R / H], polar=True)
     ax.set_theta_offset(np.pi / 2)
     ax.set_theta_direction(-1)
     for m in METHODS:
-        # v = np.r_[wide.loc[m].to_numpy(), wide.loc[m].to_numpy()[:1]]      [2026-11-15: drawn order, see `drawn`]
         v = np.r_[drawn.loc[m].to_numpy(), drawn.loc[m].to_numpy()[:1]]
         t = m == "TwINFER"
         ax.plot(closed, v, color=COLOR[m], lw=1.6 if t else 0.9, ls=STYLE.get(m, "-"), zorder=5 if t else 3)
-        # if t:
-        #     ax.fill(closed, v, color=COLOR[m], alpha=0.12)      [2026-11-12 removed: no shading]
-    v = np.r_[drawn.loc["Random"].to_numpy(), drawn.loc["Random"].to_numpy()[:1]]      # random predictor: grey, dashed [2026-11-15: wide -> drawn]
+    v = np.r_[drawn.loc["Random"].to_numpy(), drawn.loc["Random"].to_numpy()[:1]]  # random predictor: grey, dashed wide -> drawn
     ax.plot(closed, v, color="#8C8C8C", lw=0.9, ls=(0, (4, 2)), zorder=4)
     ax.set_xticks(angle)
-    # ax.set_xticklabels(SUB * 2, fontsize=FONT)      [2026-11-15: F1 half mirrored]
     ax.set_xticklabels(SUB + SUB[::-1], fontsize=FONT)
     ax.tick_params(axis="x", pad=3)
     ax.grid(linewidth=0.5, color="#C8C8C8")                                   # concentric rings at 0.2 ... 1.0, light grey
     ax.xaxis.grid(True, linewidth=0.5, color="#8C8C8C")                       # spokes, darker grey
     ax.spines["polar"].set_linewidth(0.5)
     ax.spines["polar"].set_color("#C8C8C8")
-    # [2026-11-12 replaced: single outer ring at the next 0.1 above the largest value]
-    # ymax = 1.0      [2026-11-23: passed in, RMAX]
     ax.set_ylim(0, ymax)
-    # ax.set_rticks([0.2, 0.4, 0.6, 0.8, 1.0])      [2026-11-23: rings every 0.2 up to ymax]
     ax.set_rticks(list(np.round(np.arange(0.2, ymax + 1e-9, 0.2), 1)))
     ax.set_rlabel_position(0)
     ax.tick_params(axis="y", labelsize=FONT)
-    # [2026-11-12 replaced: circular arcs at 1.78 R]
-    # for centre, (_, name) in zip((np.pi / 2, 3 * np.pi / 2), GROUPS):
     #     (arc + text, see git history / the 2026-11-12 handoff)
-    # [2026-11-12 replaced: straight brackets on the left / right edge + rotated names]
     from matplotlib.lines import Line2D
     for side, (_, name) in zip((1, -1), GROUPS):                              # right half = AUPRC (top-right corner), left half = top-k F1 (top-left corner)
         cx = W / 2 + side * 76.0
@@ -201,6 +182,7 @@ def draw_grouped(tables, path, ymax=1.0):
 
 
 def legend(path):
+    """Save the method legend (including the random predictor) as its own PDF."""
     handles = [Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.9, ls=STYLE.get(m, "-"), label=LABEL.get(m, m)) for m in ["TwINFER"] + GRADE[::-1]]      # legend in gradient order: TwINFER, then green (strongest) to dark blue (weakest)
     handles.append(Line2D([], [], color="#8C8C8C", lw=0.9, ls=(0, (4, 2)), label="Random predictor"))
     fig = plt.figure(figsize=(1.6, 0.18 * len(METHODS) + 0.2))
@@ -210,11 +192,11 @@ def legend(path):
 
 
 def main():
+    """Command line entry point of the script: radar plots whose axes are SCORING SETTINGS (not networks): each axis is one metric averaged over all networks of a benchmark set."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", default="both", choices=["both"] + list(SETS))      # [--variant: see below]
     parser.add_argument("--variant", default="one_and_two_time", choices=["one_and_two_time", "two_time"],
                         help="one_and_two_time (default): undirected axes from one time point (20 h), directed axes from two; two_time: all four axes from the two time points (files *_two_time)")
-    # [2026-12-03 added] other synthetic folders (12k-clone set); defaults = the final 6k folders. The colour gradient still pools both sets (the real set from its final plot_data).
     parser.add_argument("--synthetic_plot_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/plot_data")
     parser.add_argument("--synthetic_output", default=None, help="default <final_plots>/benchmarks/synthetic_network (PDFs go to <output>/radar/mean_metrics)")
     args = parser.parse_args()
@@ -228,31 +210,27 @@ def main():
     suffix = "_two_time" if args.variant == "two_time" else ""
     pooled = 0
     for name in SETS_USED:                                                           # gradient order: mean over all 8 axes of both sets, weakest first (always both sets, so the colours agree)
-        # t, _ = means(ROOT / "final_figure_data" / "benchmarks" / name / "plot_data", SETS_USED[name][1], SETS_USED[name][2])      [2026-12-03 replaced: PLOT_DATA]
         t, _ = means(PLOT_DATA[name], SETS_USED[name][1], SETS_USED[name][2])
         pooled = pooled + pd.concat([t["auprc"], t["topk_f1"]], axis=1).mean(axis=1)
     set_colors(list(pooled.drop(["TwINFER", "Random"]).sort_values().index))
     print("gradient order (weakest -> strongest):", GRADE)
     for name in (SETS_USED if args.set == "both" else [args.set]):
         prefix, net_col, sources = SETS_USED[name]
-        # plot_data = ROOT / "final_figure_data" / "benchmarks" / name / "plot_data"      [2026-12-03 replaced: PLOT_DATA / OUTPUT]
-        # folder = ROOT / "final_plots" / "benchmarks" / name / "radar" / "mean_metrics"
         plot_data = PLOT_DATA[name]
         folder = OUTPUT[name] / "radar" / "mean_metrics"
         folder.mkdir(parents=True, exist_ok=True)
         tables, counts = means(plot_data, net_col, sources)
         pd.Series(counts, name="n_network_types").to_csv(plot_data / f"{prefix}_radar_metric_means{suffix}_n_networks.csv")
-        # [2026-11-12 replaced: one radar per metric -> one grouped radar per set (AUPRC and top-k F1 on the same circle)]
         for metric, table in tables.items():
             t = table.copy()
             t.columns = [c.replace("\n", " ") for c in t.columns]
             t.to_csv(plot_data / f"{prefix}_radar_metric_means{suffix}_{metric}.csv")
-        # wide = draw_grouped(tables, folder / f"{prefix}_radar_metric_means{suffix}.pdf")      [2026-11-23: RMAX]
         wide = draw_grouped(tables, folder / f"{prefix}_radar_metric_means{suffix}.pdf", ymax=RMAX.get(name, 1.0))
         wide.columns = [f"{g} - {SUB[i % 4]}".replace("\n", " ") for i, g in enumerate([GROUPS[0][1]] * 4 + [GROUPS[1][1]] * 4)]
         wide.to_csv(plot_data / f"{prefix}_radar_metric_means{suffix}.csv")
         legend(folder / f"{prefix}_radar_metric_means{suffix}_legend.pdf")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

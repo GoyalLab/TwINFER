@@ -7,6 +7,7 @@ Worked examples of TwINFER, rendered from the notebooks in [`tutorials/`](https:
 Simulate a population of twin cells with a known gene regulatory network, using {mod}`twinfer.simulation`.
 
 - [Simulating twin data](simulation_twin_data.ipynb): the connectivity matrix, the parameter file, the configuration dictionary, running the Gillespie simulation, the output, and confirming steady state.
+- [Real-world networks with AND / OR rules](simulating_real_networks.ipynb): networks given as Boolean rules, the rule file, the model, running the exact Gillespie simulation, the output and the ground truth, confirming steady state; the mCAD network is run, the EMT network with miRNAs is described.
 
 ## Inference on simulated twins
 
@@ -27,6 +28,7 @@ Score lineage-tracing data with clones of any size.
 :caption: Simulation
 
 simulation_twin_data
+simulating_real_networks
 ```
 
 ```{toctree}

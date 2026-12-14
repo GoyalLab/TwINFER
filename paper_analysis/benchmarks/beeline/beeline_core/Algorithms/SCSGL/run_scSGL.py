@@ -1,5 +1,6 @@
 # Please refer to https://github.com/SPLab-aviyente/scSGL/blob/main/notebooks/demo.ipynb
 
+# %% Imports
 import os
 import argparse
 import pandas as pd #to load read GSD dataset
@@ -11,7 +12,9 @@ from pysrc.graphlearning import learn_signed_graph
 from pysrc.evaluation import auc #to evaluate inference with auprc/auroc
 
 
+# %% Functions
 def get_parser() -> argparse.ArgumentParser:
+    """Return the argument parser of the scSGL run script."""
     parser = argparse.ArgumentParser(
         description='Run scSGL algorithm.') 
     parser.add_argument('--expression_file', 
@@ -30,6 +33,7 @@ def get_parser() -> argparse.ArgumentParser:
     return parser
 
 def parse_arguments():
+    """Parse the command line and return the options."""
     parser = get_parser()
     opts = parser.parse_args()
 
@@ -38,6 +42,7 @@ def parse_arguments():
 def main(args):
     #python run_scSGL.py --expression_file scSGL/data/inputs/GSD/ExpressionData.csv --ground_truth_net_file scSGL/data/inputs/GSD/GroundTruthNetwork.csv --out_file outFile.txt
 
+    """Learn the signed gene graph with scSGL from the expression table and write the edge list."""
     opts = parse_arguments()
     expression_df = pd.read_csv(opts.expression_file, index_col=0)  #to read gene expression file
     ref_net_df = pd.read_csv(opts.ground_truth_net_file) #to read reference network file
@@ -50,5 +55,6 @@ def main(args):
     
     G.to_csv(opts.out_file, index = False, sep = '\t')  #to write the output file
 
+# %% Main
 if __name__ == "__main__":
     main(sys.argv)

@@ -16,6 +16,7 @@ Output   : <root>/final_figure_data/hpsc_data_analysis/plot_data/endo2_pca_dista
 Usage    : python pca_distance_twins_vs_random.py [OUT_DIR] [PCA_NPZ]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, scipy (twinfer-code environment).      Runtime: about a minute.
 """
+# %% Imports
 import os
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 sys.path.insert(0, str(ROOT / "code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/analysis_code/transcriptomic_distance_analysis"))
 import pair_distance as fig5                                  # final Figure 5 code: clonal_pairs (clone-balanced), random_pairs, CAP, rng

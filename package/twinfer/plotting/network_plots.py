@@ -8,7 +8,6 @@ from matplotlib.patches import FancyArrowPatch
 import matplotlib.patheffects as pe
 from adjustText import adjust_text
 
-# [2026-10-24 added: the direction rule shared with the ranked lists]
 from twinfer.inference.ranked_edges import pair_directions
 
 __version__ = "2026-07-16-one-reciprocal-edge-curved-v6"
@@ -541,7 +540,6 @@ def _build_edge_shift_fractions(
         # Reverse edges have opposite perpendicular vectors.
         # Therefore physical separation is proportional to:
         #
-        #     abs(forward_shift + reverse_shift)
         current_separation = abs(
             forward_shift + reverse_shift
         )
@@ -896,26 +894,17 @@ def plot_grn(
     edge_styles=None,
     undirected_edges=None,
     colorbar_label="Edge Weight",
-    # [2026-10-24 added: edge_colors]
     edge_colors=None,
-    # [2026-10-24 added: edge_signs]
     edge_signs=None,
-    # [2026-11-09 added: self-loops (autoregulation) of the diagonal]
     show_self_loops=True,
-    # [2026-11-09 added: label placement and style]
     label_distance=2.0,
     label_fontweight="bold",
     label_halo=False,
     label_anchored=False,
-    # [2026-11-09 added: node_radius override, in data units; default None = automatic]
     node_radius=None,
-    # [2026-11-09 added: loop_outward = self-loops point straight away from the centre of the graph, the label of such a node sits to the side of the loop]
     loop_outward=False,
-    # [2026-11-09 added: node_styles = {node: dict(facecolor=..., edgecolor=..., linewidth=...)} to draw some nodes differently (e.g. miRNAs)]
     node_styles=None,
-    # [2026-11-10 added: edge_linewidth = line width of the edges in points (default None: 2.0 x the figure scale); arrowhead sizes keep following the figure scale]
     edge_linewidth=None,
-    # [2026-11-10 added: node_edge_width = width in points of the white outline of the nodes (default 2.0)]
     node_edge_width=2.0,
 ):
     """
@@ -1057,7 +1046,7 @@ def plot_grn(
             side_length,
         )
 
-    node_radius_override = node_radius                # [2026-11-09 added: user override kept before the automatic value]
+    node_radius_override = node_radius
     node_radius = max(
         0.012,
         min(
@@ -1336,19 +1325,13 @@ def plot_grn(
             data["weight"]
         )
 
-        # [2026-10-23 replaced: undirected edges get no repression bar]
-        # repression = (
         #     weight < 0
-        # )
         undirected = (
             edge in undirected_edges
         )
 
-        # [2026-10-24 replaced: edge_signs sets arrow / bar apart from the colour]
-        # repression = (
         #     weight < 0
         #     and not undirected
-        # )
         repression = (
             edge_signs.get(edge, weight) < 0
             and not undirected
@@ -1359,10 +1342,6 @@ def plot_grn(
             "solid",
         )
 
-        # [2026-10-24 replaced: edge_colors overrides the colour of the weight]
-        # color = colormap(
-        #     color_norm(weight)
-        # )
         color = edge_colors.get(
             edge,
             colormap(
@@ -1645,8 +1624,6 @@ def plot_grn(
             )
 
             if edge_halo:
-                # [2026-11-09 changed: the white halo is drawn for the line only (arrowstyle "-"); with the old large white arrowhead it was bigger than the (smaller, filled) head
-                #  and cut a triangular notch out of neighbouring lines and bars]
                 ax.annotate(
                     "",
                     xy=arrow_end,
@@ -1664,25 +1641,8 @@ def plot_grn(
                     zorder=1.3,
                 )
 
-            # [2026-11-09 replaced: a dashed / dotted line_style also broke the outline of the arrowhead (rough, "smudgy" heads);
-            #  now the shaft carries the line style and the arrowhead is drawn as a separate solid arrow]
-            # ax.annotate(
             #     "",
-            #     xy=arrow_end,
-            #     xytext=arrow_start,
-            #     arrowprops=dict(
-            #         arrowstyle=arrow_style,
-            #         color=color,
-            #         lw=line_width,
-            #         linestyle=line_style,
-            #         connectionstyle=(
             #             connection_style
-            #         ),
-            #         shrinkA=0,
-            #         shrinkB=0,
-            #     ),
-            #     zorder=2.0,
-            # )
             if undirected:
                 ax.annotate(
                     "",
@@ -1702,26 +1662,8 @@ def plot_grn(
                     zorder=2.0,
                 )
             else:
-                # [2026-11-09 changed: every activation edge is a plain line (any line style) ending in a solid filled triangle, the style of the
-                #  cycle diagrams (networks_cycles.pdf); the head is never dashed and has no outline]
-                # [2026-11-10 replaced: the shaft ran to the tip of the head, so its (thicker) end stuck out past the point of the triangle; it now stops at the base of the head (drawn below, after the geometry)]
-                # ax.annotate(
                 #     "",
-                #     xy=arrow_end,
-                #     xytext=arrow_start,
-                #     arrowprops=dict(
-                #         arrowstyle="-",
-                #         color=color,
-                #         lw=line_width,
-                #         linestyle=line_style,
-                #         connectionstyle=(
                 #             connection_style
-                #         ),
-                #         shrinkA=0,
-                #         shrinkB=0,
-                #     ),
-                #     zorder=2.0,
-                # )
                 tip = np.asarray(arrow_end, float)
                 tail = np.asarray(arrow_start, float)
                 control = (tail + tip) / 2 + curve_radius * np.array([tip[1] - tail[1], -(tip[0] - tail[0])])        # arc3 control point
@@ -1762,14 +1704,10 @@ def plot_grn(
             candidates = outward_angle + np.deg2rad(np.arange(-180, 180, 10.0))
             angular = lambda a, b: np.abs((a - b + np.pi) % (2 * np.pi) - np.pi)
             def clearance(angle, others):
+                """Smallest angular distance between ``angle`` and the angles in ``others`` (at most pi)."""
                 return min([angular(angle, o) for o in others] + [np.pi])
-            # [2026-11-09 changed: the label no longer moves for a node with a self-loop (so that the labels are the same in every panel of a figure, loops or not);
-            #  the loop keeps clear of the label, which sits straight outward, and of the other edges]
-            # loop_angle = max(candidates, key=lambda a: (min(clearance(a, incident), np.deg2rad(70.0)) - 0.15 * angular(a, outward_angle)))
-            # label_angle = max(candidates, key=lambda a: (min(clearance(a, incident + [loop_angle]), np.deg2rad(80.0)) - 0.15 * angular(a, outward_angle)))
-            # loop_label_angles[node] = label_angle
             loop_angle = max(candidates, key=lambda a: (min(clearance(a, incident + [outward_angle]), np.deg2rad(70.0)) - 0.05 * angular(a, outward_angle)))
-            if loop_outward:                                                         # [2026-11-09 added] loop straight outward; label turned 65 degrees to the side with more free room
+            if loop_outward:
                 loop_angle = outward_angle
                 side = max([1.0, -1.0], key=lambda sgn: clearance(outward_angle + sgn * np.deg2rad(55.0), incident))
                 loop_label_angles[node] = outward_angle + side * np.deg2rad(55.0)
@@ -1787,7 +1725,7 @@ def plot_grn(
             t = np.linspace(0.0, 1.0, 160)[:, None]
             curve = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
             head_len = node_radius * 0.85
-            plain_loop = edge in undirected_edges                                    # [2026-11-10 added] an undirected self-loop: a plain loop, no arrowhead and no bar
+            plain_loop = edge in undirected_edges
             if not repression_loop and not plain_loop:                               # the curve stops at the base of the filled arrowhead
                 curve = curve[np.linalg.norm(curve - p3, axis=1) > node_radius * 0.60 * head_scale * 0.9]
             ax.plot(curve[:, 0], curve[:, 1], color=color, lw=line_width, linestyle=line_style, solid_capstyle="round", zorder=4.2)
@@ -1808,8 +1746,6 @@ def plot_grn(
     # Draw nodes
     # --------------------------------------------------------
     for node in graph.nodes():
-        # [2026-11-09 changed: one object per node (fill + white outline as its own edge); before: a white circle of 1.06 x the radius under a second circle]
-        # ax.add_patch(plt.Circle(positions[node], node_radius * 1.06, facecolor="white", edgecolor="none", zorder=3.5))
         ax.add_patch(
             plt.Circle(
                 positions[node],
@@ -1943,8 +1879,6 @@ def plot_grn(
             orientation="vertical",
             fraction=0.03,
             pad=0.02,
-            # [2026-10-23 replaced: label is now an argument]
-            # label="Edge Weight",
             label=colorbar_label,
         )
 
@@ -1958,17 +1892,11 @@ def network_from_scenarios(
     result,
     genes=None,
     time="tb",
-    # [2026-10-24 replaced: edge colour by z_rho_Delta (twin-difference correlation, regulation)]
-    # weight="z_rho",
-    # [2026-10-24 replaced: default None = z_dag of the drawn direction with two time points, else z_rho_Delta]
-    # weight="z_rho_Delta",
     weight=None,
     solid_scenarios=(2, 3),
     dashed_scenarios=(4,),
     direction_alpha=0.05,
-    # [2026-10-24 added: scenario_colors]
     scenario_colors=None,
-    # [2026-10-24 added: z_dag_threshold, two_way_scenarios (pair_directions)]
     z_dag_threshold=1.96,
     two_way_scenarios=(2,),
 ):
@@ -2039,10 +1967,7 @@ def network_from_scenarios(
     )
 
     scenario_column = f"inference_scenario{suffix}"
-    # [2026-10-24 replaced: weight "z_dag" (default with two time points); z_rho_Delta is its fallback column]
-    # weight_column = f"{weight}{suffix}"
     #
-    # for column in (scenario_column, weight_column):
     has_cross = {"z_dag_xy", "z_dag_yx", "delta", "p_delta"} <= set(result.columns)
     if weight is None:
         weight = "z_dag" if has_cross else "z_rho_Delta"
@@ -2075,15 +2000,11 @@ def network_from_scenarios(
         for position, gene in enumerate(genes)
     }
 
-    # [2026-10-24 replaced: has_cross above]
-    # has_direction = {"delta", "p_delta"} <= set(result.columns)
-
     matrix = np.zeros(
         (len(genes), len(genes))
     )
     edge_styles = {}
     edge_colors = {}
-    # [2026-10-24 added: edge_signs, rho_dag of the drawn direction]
     edge_signs = {}
     undirected_edges = set()
     edges = []
@@ -2107,20 +2028,11 @@ def network_from_scenarios(
         if row["gene_x"] not in index or row["gene_y"] not in index:
             continue
 
-        # [2026-10-24 replaced: directions from pair_directions (both directions in scenario 2), colour z_dag of each direction]
-        # source = index[row["gene_x"]]
-        # target = index[row["gene_y"]]
         #
-        # directed = (
-        #     line_style == "solid"
         #     and has_direction
         #     and row["p_delta"] < direction_alpha
-        # )
         #
-        # if directed and row["delta"] < 0:
-        #     source, target = target, source
         #
-        # matrix[source, target] = row[weight_column]
         # ...
         if has_cross:
             directions = pair_directions(row["z_dag_xy"], row["z_dag_yx"], row["delta"], row["p_delta"], scenario,
@@ -2195,6 +2107,7 @@ def network_from_scenarios(
 
 
 def shrink_arrow_endpoints(x1, y1, x2, y2, shrink_source=0.2, shrink_target=0.2, lateral_offset=0.0, scaled_shrink_val = 0.25):
+    """Shorten an arrow so it starts and ends away from the node centres (source 25 % of the length, target 20 %), optionally shifted sideways by ``lateral_offset``. Returns (start, end) as two (x, y) points."""
     dx, dy = x2 - x1, y2 - y1
     dist = np.hypot(dx, dy)
 
@@ -2261,6 +2174,7 @@ def low_crossing_circle(n_nodes, edges, radius=0.36, centre=(0.5, 0.5), n_restar
     rng = np.random.default_rng(seed)
 
     def cost(order):
+        """Layout cost of a node order on the circle: number of crossing chords plus 0.01 x total chord length."""
         place = np.empty(n_nodes, dtype=int)
         place[order] = np.arange(n_nodes)
         crossings = 0
@@ -2292,6 +2206,7 @@ def low_crossing_circle(n_nodes, edges, radius=0.36, centre=(0.5, 0.5), n_restar
 
 
 def polygon_layout(gene_list, radius=1.0):
+    """Place the genes of ``gene_list`` evenly on a circle of ``radius``; returns {gene: (x, y)}."""
     n = len(gene_list)
     angles = np.linspace(0, 2 * np.pi, n, endpoint=False)
     return {
@@ -2300,6 +2215,7 @@ def polygon_layout(gene_list, radius=1.0):
     }
 
 def plot_network(correlation_matrix, gene_list, edges, title=None):
+    """Draw the correlation network of ``gene_list``: a directed edge for every pair in ``edges`` that has a value in ``correlation_matrix``, genes on a circle (older plot; ``plot_grn`` is the current one)."""
     DG = nx.DiGraph()
     for gene in gene_list:
         DG.add_node(gene)

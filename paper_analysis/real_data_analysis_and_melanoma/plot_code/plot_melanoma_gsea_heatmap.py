@@ -13,6 +13,8 @@ Style    : Illustrator-editable (Arial, fonttype 42, no clips/masks, transparent
 Usage    : python plot_melanoma_gsea_heatmap.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas, scipy.
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -26,6 +28,7 @@ from matplotlib.lines import Line2D
 from scipy.cluster.hierarchy import dendrogram, leaves_list, linkage
 
 matplotlib.use("Agg")
+# %% Settings
 FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
 for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
     fm.fontManager.addfont(font_file)
@@ -34,7 +37,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "mathtext.fontset": "cm", "axes.labelsize": 9, "axes.titlesize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8,
                      "font.size": FS, "axes.linewidth": 0.5})
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 LIBRARIES = ("hallmark", "melanoma_specific")
 VMAX = 4                                                  # colour cap of NES
 CW, RH, DEND, KEY = 9.0, 9.0, 14.0, 22.0                  # cell width, row height, dendrogram height, key band (pt)
@@ -43,7 +46,9 @@ GROUP = {"FM01": "vemurafenib-\ntreated", "FM06": "untreated"}
 CMAP = matplotlib.colors.LinearSegmentedColormap.from_list("purple_brown", ["#4b3f8f", "#9d93c9", "#f7f7f7", "#d6a07a", "#8c3f12"])
 
 
+# %% Functions
 def stars(q):
+    """Star label of a q-value: none above 0.05, then *, ** and ***."""
     return "" if not q <= 0.05 else "***" if q <= 0.001 else "**" if q <= 0.01 else "*"
 
 
@@ -58,6 +63,7 @@ def text_width(texts):
 
 
 def heatmap(long, out_pdf):
+    """Heat map of the NES of every term for each condition and ranking (rows clustered by average linkage, stars for q), saved to ``out_pdf``."""
     panels = [f"{ds}_{r}" for ds in GROUP for r in RANKING_NAME]   # rows: per condition co-expression, unshared, shared
     nes = long.pivot(index="row", columns="panel", values="NES").sort_index()[panels]
     q = long.pivot(index="row", columns="panel", values="q").sort_index()[panels]
@@ -116,6 +122,7 @@ def heatmap(long, out_pdf):
     print("wrote", out_pdf, round(WPT, 1), "x", round(HPT, 1), "pt")
 
 
+# %% Main
 if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()

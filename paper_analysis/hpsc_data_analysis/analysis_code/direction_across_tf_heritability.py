@@ -12,17 +12,21 @@ Inputs  : final_figure_data/hpsc_data_analysis/input_folder (made by link_inputs
 Output  : plot_data/direction_across_tf_heritability_plot_data.csv
 Usage   : python direction_across_tf_heritability.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas.      Runtime: about 2 minutes, about 4 GB."""
+# %% Imports
 import os
 from pathlib import Path
 import numpy as np, pandas as pd
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
 IN = DATA / "input_folder"
 TOP, FDR = 0.01, 0.05
 
 
+# %% Functions
 def bh(p):
+    """Benjamini-Hochberg adjusted p-values (q-values) of ``p``."""
     p = np.asarray(p, float); n = len(p); o = np.argsort(p)
     r = p[o] * n / np.arange(1, n + 1); r = np.minimum.accumulate(r[::-1])[::-1]
     q = np.empty(n); q[o] = np.minimum(r, 1)
@@ -43,6 +47,7 @@ def pairs():
 
 
 def fit_scores(t, fn):
+    """Importance of x -> y and of y -> x for every pair of table ``t`` (columns x, y) from an importance file: each entry is divided by the total importance received by its target."""
     z = np.load(fn, allow_pickle=True)
     g = pd.Series(np.arange(len(z["genes"])), index=list(z["genes"]))
     m = z["importance"].astype(float)
@@ -51,22 +56,17 @@ def fit_scores(t, fn):
     return m[i, j] / total[j], m[j, i] / total[i]
 
 
+# %% Main
 if __name__ == "__main__":
     t, edges = pairs()
     key, forward = {}, {}                                              # rank position (smaller = better) and called direction per method
     o = np.lexsort((np.minimum(t.p_L_normal_fw, t.p_L_normal_rv).values, np.minimum(t.p_dir_fw, t.p_dir_rv).values))
     key["TwINFER"] = np.argsort(o); forward["TwINFER"] = t.p_dir_fw.values < t.p_dir_rv.values
-    # [2026-12-04 replaced: all-gene SCODE fit -> refit on the upper-half genes]
-    # names = (IN / "scode_all_genes_names.txt").read_text().split()
     names = (IN / "scode_top_half_heritable_names.txt").read_text().split()
     pos = pd.Series(np.arange(len(names)), index=names)
-    # a = np.load(IN / "scode_all_genes_meanA.npy", mmap_mode="r")
     a = np.loadtxt(IN / "scode_top_half_heritable_meanA.txt")
     assert a.shape == (len(names), len(names)) and set(names) == set(t.x) | set(t.y)
     i, j = pos[t.x].values, pos[t.y].values
-    # [2026-12-04 replaced: "GRNBoost2 refit" renamed (every method is a refit now); GENIE3 all-gene fit -> refit]
-    # other = {"GRNBoost2 refit": fit_scores(t, IN / "grnboost2_top_half_heritable_importance.npz"),
-    #          "GENIE3": fit_scores(t, IN / "genie3_all_genes_importance.npz"),
     other = {"GRNBoost2": fit_scores(t, IN / "grnboost2_top_half_heritable_importance.npz"),
              "GENIE3": fit_scores(t, IN / "genie3_top_half_heritable_importance.npz"),
              "SCODE": (np.abs(a[j, i]).astype(float), np.abs(a[i, j]).astype(float))}

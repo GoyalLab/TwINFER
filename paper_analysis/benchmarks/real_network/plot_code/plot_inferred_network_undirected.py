@@ -16,6 +16,7 @@ Outputs : <plot_data>/real_inferred_network_<network>_undirected.csv (every gene
 Usage   : source env.sh; python plot_inferred_network_undirected.py [--network HSC]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -30,10 +31,11 @@ from matplotlib import font_manager
 import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 
-# [2026-11-11 added: wider angular spread of crowded terminals and wider separation of mutual pairs (the overlap of heads / bars at a node and of the two edges of a mutual pair); terminal_depth_step stays 0 as in the header]
+# %% Settings
 SPACING = dict(terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 
 from twinfer.utils.paths import get_data_root
+from paper_analysis.benchmarks.plot_code.benchmark_plots import top_k
 
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
@@ -43,17 +45,15 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
 
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# LABEL = {"GRNBOOST2": "GRNBoost2"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
-# CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "Spearman"}      # [2026-11-19 added: panel name of a method chosen with --beeline_method]      [2026-11-25 replaced]
-CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+CHOSEN_LABEL = {"GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 OK, WRONG, MISSED = "#111111", "#d62728", "#999999"
 MISSED_STYLE = (0, (4, 3))
 WRONG_STYLE = ":"
 
 
+# %% Functions
 def draw(ax, n, label, node_labels, edges, pos):
     """The package's plot_grn with every edge undirected. edges: [(i, j, colour, linestyle)] with i < j."""
     m = np.zeros((n, n))
@@ -65,23 +65,17 @@ def draw(ax, n, label, node_labels, edges, pos):
     ax.text(0.5, 1.03, label, transform=ax.transAxes, ha="center", va="bottom", fontsize=6, linespacing=1.0)
 
 
-def top_k(scores, k):
-    """Pairs with a score >= the k-th highest (NaN never selected)."""
-    s = scores.dropna().sort_values(ascending=False)
-    return set(s.index[s >= s.iloc[k - 1]])
-
-
 def main():
+    """Command line entry point of the script: the network inferred by TwINFER (one time point, undirected) and by the best BEELINE method, drawn next to the ground truth, for one real-network simulation."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network", default="HSC")
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
-    parser.add_argument("--beeline_method", default=None, choices=BEELINE, help="draw this BEELINE method in the third panel instead of the best one; files get the suffix _<method> (lower case) [2026-11-19 added: Spearman panels]")
+    parser.add_argument("--beeline_method", default=None, choices=BEELINE, help="draw this BEELINE method in the third panel instead of the best one; files get the suffix _<method> (lower case) ")
     args = parser.parse_args()
-    suffix = f"_{args.beeline_method.lower()}" if args.beeline_method else ""      # [2026-11-19 added]
+    suffix = f"_{args.beeline_method.lower()}" if args.beeline_method else ""
     names = pd.read_csv(Path(args.simulation_folder) / args.network / "gene_order.txt", sep="\t").name.tolist()
     n = len(names)
     gt = pd.read_csv(Path(args.simulation_folder) / args.network / "GroundTruthNetwork.csv")
@@ -102,7 +96,7 @@ def main():
     table = pd.read_csv(Path(args.plot_data) / "replicates.csv")
     table = table[(table.design == "same_time") & (table.network == args.network) & table.method.isin(BEELINE)]
     best = table.groupby("method").auprc_x.mean().idxmax()
-    if args.beeline_method:                                                    # [2026-11-19 added: a chosen BEELINE method instead of the best one]
+    if args.beeline_method:
         best = args.beeline_method
     bl = []
     for r in reps:
@@ -113,7 +107,6 @@ def main():
         bl.append(pair.groupby(level=[0, 1]).max())                                  # a pair scores the larger of its two directions
     beeline_score = pd.concat(bl, axis=1).mean(axis=1)
     picks = {"TwINFER": top_k(twinfer_score, k), best: top_k(beeline_score, k)}
-    # labels = {"TwINFER": r"TwINFER $|z_{\rho_{\Delta}}|$", best: f"{LABEL.get(best, best)} \n(best BEELINE)"}      [2026-11-19: "(BEELINE)" for a chosen method]
     labels = {"TwINFER": r"TwINFER $|z_{\rho_{\Delta}}|$", best: f"{CHOSEN_LABEL.get(best, best)} \n(BEELINE)" if args.beeline_method else f"{LABEL.get(best, best)} \n(best BEELINE)"}
     node_labels = names
     fig, axes = plt.subplots(1, 3, figsize=(230 / 72, 100 / 72))               # exactly 230 pt wide, one row; all text in real points
@@ -138,5 +131,6 @@ def main():
     plt.close(fig)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

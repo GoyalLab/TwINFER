@@ -5,11 +5,17 @@ loop over 19.6M tuples, which was the bottleneck in the original build.
 intersection = M @ M.T on the binary cell x tag matrix; union = |A| + |B| - intersection. Both operate only on
 the stored non-zeros, i.e. only on cell pairs sharing at least one tag.
 """
+# %% Imports
 import os, numpy as np, pandas as pd, anndata as ad, scipy.sparse as sp
+# %% Settings
 HERE=os.path.dirname(os.path.abspath(__file__))
 F=os.path.join(HERE,"..","datasets", "celltag", "celltag_nosinglet_counts.h5ad")
-def log(m): print(m,flush=True)
+# %% Functions
+def log(m):
+    """Print the message and flush the output."""
+    print(m,flush=True)
 
+# %% Run
 A=ad.read_h5ad(F)
 n=pd.Index(A.obs_names); dup=n.duplicated(keep=False)
 log(f"dropping {int(dup.sum())} rows with ambiguous duplicated names ({100*dup.mean():.3f}%)")
@@ -18,6 +24,7 @@ A.var_names_make_unique()
 A.write_h5ad(F)
 log(f"clean dataset: {A.shape} | timepoints={dict(A.obs['timepoint'].value_counts())}")
 
+# %% sparse pair counting
 # ---- sparse pair counting ----
 tagsets=[s.split(',') for s in A.obs['lineage_barcodes']]
 nt=np.array([len(set(t)) for t in tagsets])

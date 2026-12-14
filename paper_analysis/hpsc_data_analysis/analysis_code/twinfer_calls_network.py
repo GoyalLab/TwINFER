@@ -10,24 +10,29 @@ Inputs  : final_figure_data/hpsc_data_analysis/input_folder (made by link_inputs
 Output  : plot_data/twinfer_calls_network_plot_data.csv
 Usage   : python twinfer_calls_network.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas, scipy.      Runtime: about 2 minutes."""
+# %% Imports
 import os
 from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import norm
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
 IN = DATA / "input_folder"
 FDR_CALLS, Q_SHARED = 0.1, 0.05
 
 
+# %% Functions
 def bh(p):
+    """Benjamini-Hochberg adjusted p-values (q-values) of ``p``."""
     p = np.asarray(p, float); n = len(p); o = np.argsort(p)
     r = p[o] * n / np.arange(1, n + 1); r = np.minimum.accumulate(r[::-1])[::-1]
     q = np.empty(n); q[o] = np.minimum(r, 1)
     return q
 
 
+# %% Main
 if __name__ == "__main__":
     a = pd.read_csv(IN / "tf_pairs.csv.gz", usecols=["x", "y", "p_dir_fw", "p_dir_rv", "rho_dag_fw", "rho_dag_rv", "s15_rho", "tw15_z_rho_s", "tw15_z_rho_Delta"])
     q = bh(np.r_[a.p_dir_fw.fillna(1).values, a.p_dir_rv.fillna(1).values])

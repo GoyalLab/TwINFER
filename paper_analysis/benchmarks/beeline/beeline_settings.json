@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "[2026-12-01] Settings of run_beeline.py (BEELINE methods on the benchmark inputs) and of the runners in beeline_core/BLRun (environment block).",
+    "Settings of run_beeline.py (BEELINE methods on the benchmark inputs) and of the runners in beeline_core/BLRun (environment block).",
     "environment : software installed outside the repository. beeline_python runs BLRunner.py (pandas, pyyaml, tqdm, scipy); arboreto_python = conda env",
     "              with arboreto (GENIE3, GRNBoost2); scsgl_env = conda env of scSGL; julia_depot = Julia packages of PIDC; r_lib = R library of PPCOR and SCODE;",
     "              modules = loaded by run_beeline.sbatch before the run.",
@@ -12,8 +12,8 @@
     "              (synthetic: synthetic_network/analysis_code/build_beeline_inputs.py; real: as copied from code/Beeline/inputs on 2026-12-01).",
     "tasks       : SLURM array task i = (run, group) pair i of: every run in the order below x every group in the order above (python run_beeline.py list).",
     "only        : restrict the pieces (empty = all): runs, networks, replicates. config_dir: where the per-piece BEELINE yaml files and logs are written.",
-    "seed        : [2026-12-02] random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
-    "[2026-12-02] environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib})."
+    "seed        : random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
+    "environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib})."
   ],
   "environment": {
     "beeline_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/BEELINE/bin/python",

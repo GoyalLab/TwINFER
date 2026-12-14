@@ -5,12 +5,14 @@ Figure   : final_plots/hpsc_data_analysis/direction_vs_standins.pdf and .png (Il
 Input    : plot data csv written by analysis_code/direction_vs_standins.py; no analysis happens here.
 Usage    : python plot_direction_vs_standins.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : pandas, matplotlib.      Runtime: seconds."""
+# %% Imports
 import glob, os, sys
 from pathlib import Path
 import pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
+# %% Settings
 HERE = Path(__file__).resolve()
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
 CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hpsc_data_analysis/plot_data/direction_vs_standins_plot_data.csv"

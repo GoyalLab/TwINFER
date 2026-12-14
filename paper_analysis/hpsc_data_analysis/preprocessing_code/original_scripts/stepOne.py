@@ -23,6 +23,7 @@
 #       --mode GFP
 #==================================================================================================
 
+# %% Imports
 import argparse
 import os
 import sys
@@ -30,10 +31,13 @@ import regex
 from Bio import SeqIO
 from gzip import open as gzopen
 
+# %% Settings
 VALID_BASES = set("ACGTN")
 
 
+# %% Functions
 def parse_args():
+    """Command line of the demultiplexing step: R1 and R2 FASTQ, stagger file, output folder and mode (GFP or Vpx)."""
     parser = argparse.ArgumentParser(
         description="Demultiplex and filter paired FASTQ reads by index + stagger + primer matching."
     )
@@ -138,6 +142,7 @@ class SampleState:
     """Per-sample output file handles, counters, and uniqueness sets."""
 
     def __init__(self, name, index_seq, stagger_seq, primer_seq, outdir, max_primer_errors=4):
+        """Set up one sample: its index, stagger and primer (compiled into a regex that matches the stagger exactly and the primer with up to ``max_primer_errors`` errors) and its output files."""
         self.name = name
         self.index_seq = index_seq
         self.stagger_seq = stagger_seq
@@ -181,11 +186,13 @@ class SampleState:
         self.unique_shaved = set()
 
     def close(self):
+        """Close the output files of the sample."""
         for f in (self.f_joined, self.f_bad_qscore, self.f_bad_barcode,
                   self.f_unique_screened, self.f_unique_shaved):
             f.close()
 
     def write_summary(self):
+        """Write ``summaryFile.txt`` of the sample: index, stagger, primer region and the read counts."""
         with open(os.path.join(self.sample_dir, "summaryFile.txt"), "w") as summary:
             summary.write(f"sample {self.name}\n")
             summary.write(f"index {self.index_seq}\n")
@@ -262,6 +269,7 @@ def match_index(read_indices, index_lookup, index_lengths, max_mismatches):
 
 
 def main():
+    """Demultiplex the paired reads of every sample by index, stagger and primer, write the joined, unique and shaved read files and the summary of each sample."""
     args = parse_args()
 
     # --- Load stagger definitions ---
@@ -444,5 +452,6 @@ def main():
     print("Done. Output written to: " + args.outdir)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -10,11 +10,13 @@ Variants : default folders are the 6k_clones ones; for 12,000 clones pass --data
            --plot-data-dir final_figure_data/identifying_motifs/plot_data/12k_clones.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), colours of the motifs as in plot_z_scores_motifs.py.
 
-[2026-11-17] The scenario is recomputed here with thresholds 1.96 / 1.96 / 1.96 (p < 0.05 two-sided everywhere; --thresholds), not read from
+The scenario is recomputed here with thresholds 1.96 / 1.96 / 1.96 (p < 0.05 two-sided everywhere; --thresholds), not read from
            inference_scenario_tb (1.96 / 2.326 / 1.96).
 
 Usage    : python plot_scenario_assignment_motifs.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--thresholds 1.96 1.96 1.96]
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -28,6 +30,7 @@ from matplotlib import font_manager as fm
 from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario
 
 matplotlib.use("Agg")
+# %% Settings
 FONT_DIR = str(pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"
 for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
     fm.fontManager.addfont(FONT_DIR + font_file)
@@ -46,20 +49,20 @@ TRUE_EDGE = {"fan_out": [r"$1 \rightarrow 2$", r"$1 \rightarrow 3$", "no edge"],
 INFERENCE = {1: "1 no regulation", 2: "2 regulation", 3: "3 regulation + heterogeneity", 4: "4 heterogeneity"}
 TINTS = [1.0, 0.7, 0.45, 0.22]                      # fill strength of inferred scenario 1..4 (opaque blend with white)
 
-project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 figure_data = os.path.join(project, "final_figure_data", "identifying_motifs")
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores_motifs.csv"))
 ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "identifying_motifs", "6k_clones"))
 ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))
-ap.add_argument("--thresholds", type=float, nargs=3, default=[1.96, 1.96, 1.96], help="z_rho, z_rho_s, z_rho_Delta (p < 0.05 two-sided); [2026-11-17]")
+ap.add_argument("--thresholds", type=float, nargs=3, default=[1.96, 1.96, 1.96], help="z_rho, z_rho_s, z_rho_Delta (p < 0.05 two-sided)")
 args = ap.parse_args()
 os.makedirs(args.out_dir, exist_ok=True)
 os.makedirs(args.plot_data_dir, exist_ok=True)
 
 data = pd.read_csv(args.data)
 data["gene_pair"] = data["gene_x"].str.extract(r"gene_(\d)")[0] + "," + data["gene_y"].str.extract(r"gene_(\d)")[0]
-# [2026-11-17] scenario recomputed with p < 0.05 two-sided for z_rho, z_rho_s and z_rho_Delta (--thresholds 1.96 1.96 1.96, as figures 2 and 3);
+# scenario recomputed with p < 0.05 two-sided for z_rho, z_rho_s and z_rho_Delta (--thresholds 1.96 1.96 1.96, as figures 2 and 3);
 # the stored column inference_scenario_tb (1.96 / 2.326 / 1.96) is overwritten here
 data["inference_scenario_tb"] = classify_inference_scenario(data.z_rho_tb.to_numpy(), data.z_rho_s_tb.to_numpy(), data.z_rho_Delta_tb.to_numpy(),
                                                             thresholds=tuple(args.thresholds), correction="none")

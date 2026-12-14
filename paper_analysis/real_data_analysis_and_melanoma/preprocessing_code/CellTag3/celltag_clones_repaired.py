@@ -40,6 +40,7 @@ fix_sparse_clones returns a bare None on either of its internal assertion failur
 OUTPUT  exports/legacy_reproductions/pairing/celltag_clones/clone_table_repaired.csv
         exports/qc/celltag_clones_repaired.json
 """
+# %% Imports
 import json
 import os
 import sys
@@ -48,6 +49,7 @@ import types
 import numpy as np
 import pandas as pd
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
@@ -78,10 +80,13 @@ N_LARGEST = 10          # ident_sparse_clones default
 DENSITY_TH = 0.2        # ident_sparse_clones default
 
 
+# %% Functions
 def log(m):
+    """Print the message and flush the output."""
     print(m, flush=True)
 
 
+# %% Run
 # ---- assemble the (cell, tag) table their code expects -------------------------------------
 c = pd.read_csv(CL, index_col=0)
 c.index = c.index.astype(str)
@@ -93,6 +98,7 @@ tab = pd.DataFrame({"CB": cells_tags.index.values, "tag": cells_tags.values})
 tab = tab[tab.tag.astype(bool)]
 log(f"(cell, tag) rows: {len(tab):,} | distinct tags: {tab.tag.nunique():,}")
 
+# %% THEIR functions from here
 # ---- THEIR functions from here -------------------------------------------------------------
 mtx, cells, celltags = sf.table_to_spmtx(tab["CB"].values, tab["tag"].values,
                                          np.ones(len(tab), dtype=int))
@@ -116,7 +122,6 @@ log(f"  pairs with Jaccard EXACTLY {JAC_TH}: {_eq:,}  "
     f"(> {JAC_TH}: {int((jac > JAC_TH).nnz)//2:,}, >= {JAC_TH}: {int((jac >= JAC_TH - 1e-12).nnz)//2:,})")
 
 # THEIR NOTEBOOK PASSES THE LOWER TRIANGLE. cloneCalling_scripts/celltag_analysis_single_assay.ipynb:
-#     g, clones = sf_utils.call_clones(scipy.sparse.tril(jac_mat), cells_met)
 # and call_clones' own parameter is named `jac_mat_low`. Feeding the FULL SYMMETRIC matrix -- which
 # helpers/run_morris_clonecalling.py:61 does -- enters every undirected edge twice, because call_clones
 # builds its edge list from jac_mat.nonzero(). igraph then reports 2x the true density, so edge.den
@@ -168,6 +173,7 @@ if bad:
     sys.exit(f"positive control failed ({bad}); the repair would be applied to the wrong graph. "
              f"Reporting nothing.")
 
+# %% their sparse-clone identification and repair
 # ---- their sparse-clone identification and repair -------------------------------------------
 ct["edge.den"] = pd.to_numeric(ct["edge.den"]).astype(float)
 _dmin, _dmax = float(ct["edge.den"].min()), float(ct["edge.den"].max())

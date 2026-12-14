@@ -9,6 +9,7 @@ Outputs : <plot_data>/sign_accuracy_by_run.csv (one row per run), <plot_data>/si
 Usage   : source env.sh; python compute_sign_accuracy.py
 Requires: numpy, pandas
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -18,12 +19,15 @@ import pandas as pd
 
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks")
 
 
+# %% Functions
 def main():
+    """Command line entry point of the script: how often does the sign of rho_cross give the right sign of a correctly found edge? (synthetic networks)"""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
@@ -38,9 +42,7 @@ def main():
             truth = {(i, j): int(np.sign(m[i, j])) for i in range(n) for j in range(n) if i != j and m[i, j] != 0}
             z = pd.read_csv(f)
             a, b = z.gene_1.str[5:].astype(int) - 1, z.gene_2.str[5:].astype(int) - 1
-            # score = pd.concat([pd.Series((z.rho_cross_12.abs() - z.C.abs()).to_numpy(), index=pd.MultiIndex.from_arrays([a, b])),   # [2026-11-18 renamed: C -> rho_s]
             score = pd.concat([pd.Series((z.rho_cross_12.abs() - z.rho_s.abs()).to_numpy(), index=pd.MultiIndex.from_arrays([a, b])),
-                               # pd.Series((z.rho_cross_21.abs() - z.C.abs()).to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]).dropna()   # [2026-11-18 renamed: C -> rho_s]
                                pd.Series((z.rho_cross_21.abs() - z.rho_s.abs()).to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]).dropna()
             rho = pd.concat([pd.Series(z.rho_cross_12.to_numpy(), index=pd.MultiIndex.from_arrays([a, b])), pd.Series(z.rho_cross_21.to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))])
             k = len(truth)
@@ -62,5 +64,6 @@ def main():
     print(by_type.assign(accuracy=by_type.accuracy.round(3), chance_majority_sign=by_type.chance_majority_sign.round(2))[["set", "network_type", "found", "accuracy", "chance_majority_sign"]].to_string(index=False))
 
 
+# %% Main
 if __name__ == "__main__":
     main()

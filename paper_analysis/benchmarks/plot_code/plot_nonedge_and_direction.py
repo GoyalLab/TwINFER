@@ -10,38 +10,28 @@ Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_
 Usage   : source env.sh; python plot_nonedge_and_direction.py
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
-# from paper_analysis.benchmarks.plot_nonedge_correlated_by_replicate import RNG, save      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_by_replicate import RNG, save
-# from paper_analysis.benchmarks.plot_nonedge_correlated_paths import SCRATCH, bracket      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_paths import SCRATCH, bracket
 
+# %% Settings
 GREY = "#8C8C8C"
-# ORDER_LEFT = ["SPEARMAN top-k", "TwINFER regulation", ...)      [2026-11-12 replaced: SPEARMAN is the reference (0 corrected), no bar]
 ORDER_LEFT = ["TwINFER regulation", "TwINFER top-k", "GENIE3 top-k", "GRNBoost2 top-k", "PIDC top-k", "PPCOR top-k", "SCODE top-k", "SCSGL top-k"]
 ORDER_RIGHT = ["TwINFER", "GENIE3", "GRNBoost2", "SCODE"]
-# RIGHT = (..., ("no edge inferred", "no_edge_inferred_rate"))      [2026-11-12 removed: the grey bar is not shown]
-# RIGHT = (("correct direction inferred", "correct_direction_inferred_rate"), ("both directions inferred", "both_directions_inferred_two_sided_rate"))
-# [2026-11-12 replaced: correct direction inferred / both directions inferred (two-sided pairs); now the two bars below, both on the one-sided edge pairs]
-# RIGHT = (("correct edge inferred", "#E8C29C"), ("correct edge inferred, no additional edge", "#C97B2E"))
-# [2026-11-12 replaced: two bars (correct edge inferred / + no additional edge); one bar is enough, extra counting is simply not counted as correct]
-# RIGHT = (("correct edge inferred, no additional edge", "#C97B2E"),)      [2026-11-12 replaced: both bars again, as asked]
-# RIGHT = (("correct direction inferred", "#E8C29C", "any"), ("correct direction inferred, no additional edge", "#C97B2E", "strict"))      [2026-11-12 replaced: + true both edges inferred]
-# RIGHT = (... three bars without the true negatives)      [2026-11-12 replaced: + true negatives]
-# RIGHT = (... + the light "correct direction inferred" bar)      [2026-11-12 replaced: three bars in this order]
-# RIGHT = (("true negatives", "#8C8C8C", ...), ("true both edges inferred", "#285C9A", ...), ("correct direction inferred, no additional edge", "#C97B2E", "strict"))      [2026-11-12 replaced: three shades of orange]
 RIGHT = (("true negatives", "#EBCBA5", "no_edge_inferred_rate"), ("true both edges inferred", "#D9964E", "both_directions_inferred_two_sided_rate"),
          ("correct direction inferred, no additional edge", "#A9611F", "strict"))
 
 
+# %% Functions
 def main():
+    """Command line entry point of the script: one figure per network set (synthetic, real) with two panels from the saved plot data of the nonedge_correlated figures: left   fraction of the correlated non-edge pairs (Spearman p < 0.01, no edge; all classes) of the SPEARMAN to"""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         plot_data = FIGURE / folder / "plot_data"
         counts = pd.read_csv(plot_data / f"{name}_nonedge_correlated_counts_by_replicate.csv")
@@ -50,15 +40,12 @@ def main():
         errors = pd.read_csv(plot_data / f"{name}_directed_errors_by_pair_type.csv")
         fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 2.8), gridspec_kw={"width_ratios": [1.7, 1], "wspace": 0.28})
         for i, g in enumerate(ORDER_LEFT):
-            # v = 1 - counts[counts.group == g].fraction.to_numpy()                          # [2026-11-12 replaced: excluded = 1 - the fraction of the correlated non-edge pairs the call contains]
-            # v = (counts[counts.group == g].set_index("rep").n / spearman_n).to_numpy()       [2026-11-12 replaced: the call / SPEARMAN fraction itself]
             v = 1 - (counts[counts.group == g].set_index("rep").n / spearman_n).to_numpy()   # corrected = 1 - (correlated non-edge pairs in the call / those in the SPEARMAN top-k of the same replicate set)
             a1.bar(i, v.mean(), width=0.7, color=GREY)
             a1.scatter(i + RNG.uniform(-0.15, 0.15, len(v)), v, s=2.5, color="black", linewidths=0, zorder=3)
         a1.set_xticks(range(len(ORDER_LEFT)))
         a1.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in ORDER_LEFT], rotation=0, ha="center", fontsize=5.5)
         bracket(a1, 0.6, len(ORDER_LEFT) - 1 + 0.4)
-        # a1.set_ylabel("fraction of SPEARMAN top-k correlated\nnon-edge pairs corrected", fontsize=7, color="black")      [2026-11-25 replaced]
         a1.set_ylabel("fraction of co-expression top-k correlated\nnon-edge pairs corrected", fontsize=7, color="black")
         w = 0.27
         errors["any"] = (errors["correct direction inferred"] + errors["both directions inferred"]) / errors["one-sided"]      # true direction called (the reverse may be called too)
@@ -82,5 +69,6 @@ def main():
         print(name, "ok")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

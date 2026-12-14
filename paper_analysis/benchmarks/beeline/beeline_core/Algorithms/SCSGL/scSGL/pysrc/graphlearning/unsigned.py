@@ -26,6 +26,7 @@ def _project_hyperplane(v, n):
     return v - (n + np.sum(v))/(len(v))
 
 def _qp_admm(b, inv_mat_part1, inv_mat_part2, rho=1, max_iter=1000):
+    """Solve the quadratic program of the unsigned graph by ADMM."""
     m = len(b) # number of node pairs
     n = (1 + np.sqrt(8*m + 1))//2 # number of nodes
 
@@ -58,6 +59,7 @@ def _qp_admm(b, inv_mat_part1, inv_mat_part2, rho=1, max_iter=1000):
 def learn(k, d, alpha):
     # TODO: Docstring
 
+    """Learn an unsigned graph from the kernel ``k`` and degree ``d`` for the penalty ``alpha``."""
     n = len(d) # number of nodes
     m = len(k) # number of node pairs
 

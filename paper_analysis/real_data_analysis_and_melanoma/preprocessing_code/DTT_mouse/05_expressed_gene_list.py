@@ -2,9 +2,11 @@
 Cells: both members of every same-type strict sister pair (twins) + the random pool cells (singletons) from inputs/wanted_cells.csv.
 Gene universe: authors' df_gene.rds order (matrix_column_to_ensembl.csv); flag in_GEO_df_gene kept.
 Outputs: <DTT_OUT>/expressed_genes_5pct.csv ; <DTT_OUT>/counts_samecell_analysis.npz (+ cells csv)"""
+# %% Imports
 import glob, os, sys, numpy as np, pandas as pd, scipy.sparse as sp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import DTT_GEO, DTT_REPO, FINAL, INPUT, REBUILD      # noqa: E402
+# %% Settings
 DTT_OUT = os.environ.get("DTT_OUT", os.path.join(REBUILD, "DTT_mouse", "F"))      # rebuilt files; final_data is never overwritten
 F = DTT_OUT + '/'
 st = pd.read_csv(F + 'sister_pairs_strict.csv'); st = st[st.same_type]

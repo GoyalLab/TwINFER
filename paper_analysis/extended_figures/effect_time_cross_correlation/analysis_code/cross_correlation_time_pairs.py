@@ -55,6 +55,7 @@ def spearman(u, v):
 
 
 def read_system(scenario, system):
+    """Read one system (by number) of a scenario from its archive in one pass."""
     with tarfile.open(os.path.join(ARCHIVES, f"{scenario}.tar.gz"), "r|gz") as tar:
         for member in tar:
             match = re.search(r"system_(\d+)\.csv$", member.name)
@@ -64,6 +65,7 @@ def read_system(scenario, system):
 
 
 def scenario_rows(scenario, system, shipped):
+    """Cross-time z-scores of every pair of time points of one system, using the package's cross group (same seeded split as Figure 3); returns the rows, checked against the shipped table."""
     table = read_system(scenario, system)
     times = sorted(table.time_step.unique())
     by_time = {t: g.set_index(["clone_id", "replicate"]) for t, g in table.groupby("time_step")}

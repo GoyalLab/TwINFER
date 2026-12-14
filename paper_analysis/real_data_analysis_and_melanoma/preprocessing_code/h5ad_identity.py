@@ -3,6 +3,7 @@
 exactly (same shape, dtype, values; strings decoded). Sparse groups are compared through their data/indices/indptr arrays.
 Large arrays are compared in 50M-element blocks so memory stays small.
 usage: h5ad_identity.py <a.h5ad> <b.h5ad> [out.json]"""
+# %% Imports
 import json
 import sys
 
@@ -10,7 +11,9 @@ import h5py
 import numpy as np
 
 
+# %% Functions
 def walk(g, prefix=""):
+    """Flatten an HDF5 group into {path: dataset}, descending into sub-groups."""
     out = {}
     for k, v in g.items():
         p = f"{prefix}/{k}"
@@ -22,6 +25,7 @@ def walk(g, prefix=""):
 
 
 def same(a, b, block=50_000_000):
+    """Compare two HDF5 datasets block by block; returns (identical, reason)."""
     if a.shape != b.shape:
         return False, f"shape {a.shape} vs {b.shape}"
     if a.dtype != b.dtype and not (a.dtype.kind in "OSU" and b.dtype.kind in "OSU"):
@@ -48,6 +52,7 @@ def same(a, b, block=50_000_000):
 
 
 def main(fa, fb, out=None):
+    """Compare two h5ad files dataset by dataset (every dataset must be present in both and identical) and write the result as json."""
     with h5py.File(fa, "r") as A, h5py.File(fb, "r") as B:
         da, db = walk(A), walk(B)
         res = dict(file_a=fa, file_b=fb, only_in_a=sorted(set(da) - set(db)), only_in_b=sorted(set(db) - set(da)), datasets={})
@@ -64,5 +69,6 @@ def main(fa, fb, out=None):
     return res
 
 
+# %% Main
 if __name__ == "__main__":
     main(*sys.argv[1:4])

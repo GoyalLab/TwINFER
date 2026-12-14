@@ -12,6 +12,7 @@ Outputs : <plot_data>/ground_truth_synthetic_networks.csv (every edge: set, netw
 Usage   : source env.sh; python plot_ground_truth_synthetic.py [--input_folder DIR] [--plot_data DIR] [--output DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -27,7 +28,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 
-# [2026-11-11 added: same spacing as the 50/60 pt versions: staggered heads (terminal_depth_step 0.35), wider angular spread, wider separation of mutual pairs]
+# %% Settings
 SPACING = dict(terminal_depth_step=0.35, terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 
 from twinfer.utils.paths import get_data_root
@@ -46,18 +47,23 @@ SWEEP = {"grn_n6_e5_pos100_density": "6 genes, 5 edges\nAll positive", "grn_n6_e
 BLOCKS = [("grn_n6_e6", "6 genes, 6 edges"), ("grn_n6_e12", "6 genes, 12 edges"), ("grn_n10_e10", "10 genes, 10 edges"), ("grn_n10_e20", "10 genes, 20 edges")]
 
 
+# %% Functions
 class OnePagePerFile:
     """Stands in for PdfPages: every savefig writes its own single-page PDF <folder>/<prefix>_ground_truth_<name>.pdf (one sheet per file, to place in Illustrator); name = the next of `names`, or .name if set."""
     def __init__(self, folder, prefix, names=None):
+        """Collect the output folder, file prefix and the panel names."""
         self.folder, self.prefix, self.names, self.name = Path(folder), prefix, iter(names or []), None
 
     def __enter__(self):
+        """Return the object itself (context manager)."""
         return self
 
     def __exit__(self, *exc):
+        """Do nothing on exit; exceptions are not suppressed."""
         return False
 
     def savefig(self, fig, **kwargs):
+        """Save ``fig`` as ``<prefix>_ground_truth_<name>.pdf`` with the current or the next panel name."""
         name = self.name or next(self.names)
         fig.savefig(self.folder / f"{self.prefix}_ground_truth_{name}.pdf", format="pdf", **kwargs)
 
@@ -71,7 +77,8 @@ def mixed_types(folder):
     return out
 
 
-ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"          # same as the real-network ground truth (plot_ground_truth_real.py): blue arrowhead = activation, red bar = repression [2026-11-12 added: was the package colormap (#08306b / #67000d)]
+# %% Run
+ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"
 
 
 def sign_colours(matrix):
@@ -81,11 +88,12 @@ def sign_colours(matrix):
 
 
 def draw(ax, matrix, names):
+    """Draw one network into ``ax`` in the low-crossing circle layout with its node names."""
     n = len(matrix)
     edges = [(i, j) for i in range(n) for j in range(n) if i != j and matrix[i, j] != 0]
     layout = low_crossing_circle(n, edges)
     plot_grn(matrix, node_labels=names, ax=ax, show_colorbar=False, fixed_pos=layout, font_size=10, label_font_size=12, label_distance=1.25, label_anchored=True,
-             label_fontweight="normal", label_halo=False, edge_halo=False, edge_colors=sign_colours(matrix), **SPACING)       # [2026-11-11 replaced: terminal_depth_step=0.0)]
+             label_fontweight="normal", label_halo=False, edge_halo=False, edge_colors=sign_colours(matrix), **SPACING)
 
 
 def page(pdf, rows, columns, load, col_names, row_names, panel=3.6):
@@ -112,6 +120,7 @@ def page(pdf, rows, columns, load, col_names, row_names, panel=3.6):
 
 
 def main():
+    """Command line entry point of the script: all ground-truth networks of the synthetic benchmark as one single-page PDF per sheet, drawn with the package's plot_grn (twinfer.plotting.network_plots)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
@@ -124,12 +133,14 @@ def main():
     Path(args.plot_data).mkdir(parents=True, exist_ok=True)
     edge_rows = []
     def record(name, stem, matrix):
+        """Record every edge (set, network, source, target, sign) of a matrix for the plot data."""
         edge_rows.extend(dict(set=name, network=stem, source=f"g{i + 1}", target=f"g{j + 1}", sign=int(np.sign(matrix[i, j]))) for i in range(len(matrix)) for j in range(len(matrix)) if matrix[i, j] != 0)
     networks = ["network 1", "network 2", "network 3"]
     sheet_names = ["six_gene_random_networks"] + [f"cycle_chain_{prefix[4:]}" for prefix, _ in BLOCKS] + ["cycle_networks"]
     with OnePagePerFile(out_dir, "synthetic", sheet_names) as pdf:
         # page 1: six_gene_random_networks
         def load_sweep(r, c):
+            """Matrix of the six-gene random network of replicate ``r`` and column ``c`` (also recorded for the plot data)."""
             stem = f"{c}_rep{r}"
             m = read("six_gene_random_networks", stem); record("six_gene_random_networks", stem, m); return m
         page(pdf, [0, 1, 2], list(SWEEP), load_sweep, list(SWEEP.values()), networks)
@@ -138,17 +149,20 @@ def main():
         for prefix, block in BLOCKS:
             keys = sorted((k for k in types if types[k].startswith(prefix + "_")), key=lambda k: (k[2], k[3]))
             def load_mixed(r, c, types=types):
+                """Matrix of the mixed network of column ``c`` and replicate ``r`` (also recorded for the plot data)."""
                 stem = f"{types[c]}_rep{r}"
                 m = read("cycle_chain_autoreg_networks", stem); record("cycle_chain_autoreg_networks", stem, m); return m
             names = [f"{block}\nCycle {k[2]}\n" + ("Autoregulation" if k[3] else "No autoregulation") for k in keys]
             page(pdf, [0, 1, 2], keys, load_mixed, names, networks)
         # page 6: pure cycles
         def load_cycle(r, c):
+            """Matrix of the cycle network with ``c`` genes (also recorded for the plot data)."""
             m = read("cycle_networks", f"cycle_g{c}"); record("cycle_networks", f"cycle_g{c}", m); return m
         page(pdf, [0], [3, 4, 5, 6], load_cycle, [f"{g}-gene cycle" for g in (3, 4, 5, 6)], None)
     pd.DataFrame(edge_rows).to_csv(Path(args.plot_data) / "ground_truth_synthetic_networks.csv", index=False)
     print("files: 6;", len({(r['set'], r['network']) for r in edge_rows}), "networks drawn")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

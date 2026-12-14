@@ -6,11 +6,14 @@ DPT      : cells with a clone label, 15 neighbours on the 50 components, diffusi
 Inputs   : h5ad, preprocessing/clone_labels.csv.
 Outputs  : analysis_data/inference/pca_50.npz (pca: cells x 50, variance_ratio, cells), analysis_data/inference/pseudotime.csv (cell, timepoint, dpt)
 Usage    : python pseudotime.py      Runtime: about 20 minutes, up to 32 GB."""
+# %% Imports
 import anndata as ad, h5py, numpy as np, pandas as pd, scanpy as sc
 from common import OUT, PRE, pre
 
+# %% Settings
 ROOT_GENE = "POU5F1"
 
+# %% Main
 if __name__ == "__main__":
     a = ad.read_h5ad(pre.path("h5ad"))
     table = pd.read_csv(PRE / "clone_labels.csv", keep_default_na=False); assert (table.cell.values == a.obs_names.astype(str)).all()

@@ -21,7 +21,6 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Bio-Informatics"
 ]
-# [2026-10-23 replaced: the list was empty]
 # dependencies = [
 #     # filled from environment.yml — see below
 # ]

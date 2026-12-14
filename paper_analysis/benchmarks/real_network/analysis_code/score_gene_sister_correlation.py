@@ -9,6 +9,7 @@ Outputs  : <analysis_data>/paper_analysis/real_networks/protein_half_life_test/g
            <output>/real_network/state_scenario/real_protein_half_life_gene_sister_correlation.pdf
 Usage    : source env.sh; python score_gene_sister_correlation.py [--preview PNG]
 """
+# %% Imports
 import argparse
 import io
 import subprocess
@@ -22,16 +23,25 @@ from scipy.optimize import curve_fit
 from twinfer.inference.covariance_decomposition_z_scores import average_rank
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
-# [2026-12-06 moved from benchmarks/network_benchmarks/analysis_plots, one level deeper] CODE = Path(__file__).resolve().parents[3]
 CODE = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(CODE / "paper_analysis" / "benchmarks" / "state_and_scenario"))
-from plot_scenario_by_truth import plt                                  # sets the Arial / fonttype 42 settings
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib import font_manager
+import twinfer
+FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
+for font in ("Arial.ttf", "Arial Bold.ttf"):
+    if (FONTS / font).exists():
+        font_manager.fontManager.addfont(str(FONTS / font))
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"]})
 
 NETWORK, DIVISION = "B_cell_activation", 200
 STYLE = {10: "-", 45: (0, (3, 2))}
 
 
+# %% Functions
 def read_columns(path, n_genes, hours):
     """time_step, clone_id, replicate, mRNA and protein of every gene for the given hours (awk selects first: the files are large)."""
     header = open(path).readline().strip().split(",")
@@ -50,10 +60,12 @@ def sister_correlation(x):
 
 
 def decay(x, a, tau, c):
+    """Exponential decay c + a exp(-x / tau)."""
     return c + a * np.exp(-x / tau)
 
 
 def main():
+    """Command line entry point of the script: sister correlation of every single gene over time, for the protein half-life test (simulate_rule_model_protein_half_life.py): B cell, protein half-life 10 h and the baseline 45 h, twins followed for 100 h."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--half_lives", nargs="+", type=int, default=[10, 45])
     parser.add_argument("--reps", nargs="+", type=int, default=[0, 1, 2])
@@ -117,5 +129,6 @@ def main():
     print(f.round(3).to_string(index=False))
 
 
+# %% Main
 if __name__ == "__main__":
     main()

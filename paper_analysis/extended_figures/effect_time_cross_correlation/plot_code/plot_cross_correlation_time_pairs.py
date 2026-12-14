@@ -2,7 +2,7 @@
 
 Figure   : extended_figures / effect_time_cross_correlation. Remake of the old extended-figure panel (old plot: _archive/nonfinal_code_20261129/
            paper_analysis/extended_figures/plot.ipynb cells 17-18, direction_matrix.pdf): left repression (x -| y), right activation (x -> y),
-           x axis t1 [h], y axis t2 [h], colour = z of rho_dag x(t1) -> y(t2) (RdBu, -12 ... 12; [2026-11-29] was rho_dag, -0.2 ... 0.2), grey = not significant, upper-left half (t2 <= t1) empty.
+           x axis t1 [h], y axis t2 [h], colour = z of rho_dag x(t1) -> y(t2) (RdBu, -12 ... 12; was rho_dag, -0.2 ... 0.2), grey = not significant, upper-left half (t2 <= t1) empty.
 Produces : final_plots/extended_figures/effect_time_cross_correlation/cross_correlation_time_pairs.pdf
 Input    : final_figure_data/extended_figures/effect_time_cross_correlation/analysis_data/cross_correlation_time_pairs.csv
            (analysis_code/cross_correlation_time_pairs.py). No analysis is done here.
@@ -45,21 +45,17 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_
 
 PANELS = [("A_rep_B", "repression"), ("A_to_B", "activation")]
 Z_THRESHOLD = 1.96                                   # grey when |z| < 1.96
-# VMIN, VMAX = -0.2, 0.2                               # colour range of the old plot   # [2026-11-29 replaced: colour = z (user)]
-VALUE = "z_dag_xy"                                   # [2026-11-29] the coloured value: z of rho_dag x(t1) -> y(t2) (was rho_dag_xy)
+VALUE = "z_dag_xy"  # the coloured value: z of rho_dag x(t1) -> y(t2) (was rho_dag_xy)
 VMIN, VMAX = -12.0, 12.0                             # symmetric z range (data: -10.0 ... 12.3; beyond +-12 the end colour)
 BAR_TICKS = np.arange(-12, 13, 4)
 CMAP = plt.cm.RdBu
 GREY = "#d9d9d9"                                     # not significant (the old plot's grey 0.85)
 CELL_EDGE = 0.25                                     # white edge of every cell (pt)
 TICK_STEP = 5                                        # ticks every 5 h
-# COLORBAR_LABEL = r"twin cross-correlation $\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$"   # [2026-11-29 replaced: z (user)]
-# COLORBAR_LABEL = r"$z$-score of twin cross-correlation $z_{\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}}$"   # [2026-11-30 replaced: plain "z-score", as the other extended plots]
 COLORBAR_LABEL = r"z-score of twin cross-correlation $z_{\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}}$"
 
 # layout in points: two square panels side by side, the colour bar above
 PT = 1 / 72
-# PANEL, LEFT, GAP, RIGHT = 190.0, 30.0, 40.0, 8.0   # [2026-11-30 replaced (user): total width 500 pt]
 TOTAL_W = 500.0
 LEFT, GAP, RIGHT = 30.0, 40.0, 8.0
 PANEL = (TOTAL_W - LEFT - GAP - RIGHT) / 2                       # 211 pt square panels
@@ -69,6 +65,7 @@ FIG_H = BOTTOM + PANEL + TITLE + BAR_GAP + BAR_H + TOP
 
 
 def main():
+    """Colour every (t1, t2) cell by its cross-time value (grey when |z| is below the threshold), save the plot data and draw the heat-map panels and the colour bar."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     data = pd.read_csv(IN_CSV)
@@ -77,7 +74,6 @@ def main():
     for scenario, panel in PANELS:
         d = data[data.scenario == scenario].copy()
         d["significant"] = d.z_dag_xy.abs() >= Z_THRESHOLD
-        # d["colour"] = [to_hex(CMAP(norm(r))) if s else GREY for r, s in zip(d.rho_dag_xy, d.significant)]   # [2026-11-29 replaced: colour = z]
         d["colour"] = [to_hex(CMAP(norm(v))) if s else GREY for v, s in zip(d[VALUE], d.significant)]
         d.insert(0, "panel", panel)
         cells.append(d[["panel", "scenario", "t1", "t2", "rho_dag_xy", "z_dag_xy", "significant", "colour"]])

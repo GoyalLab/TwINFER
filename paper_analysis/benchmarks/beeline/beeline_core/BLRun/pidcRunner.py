@@ -1,21 +1,23 @@
+# %% Imports
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # PIDC runs natively via Julia (module load julia/1.10.2 on Quest) rather than
 # through Docker, which isn't available on this HPC cluster. NetworkInference
 # and LightGraphs are installed into JULIA_DEPOT below, mirroring what the
 # grnbeeline/pidc:base image installs via Algorithms/PIDC/installPackages.jl.
 _REPO_ROOT   = Path(__file__).resolve().parent.parent
 _PIDC_SCRIPT = _REPO_ROOT / "Algorithms" / "PIDC" / "runPIDC.jl"
-# _JULIA_DEPOT = _REPO_ROOT / "julia_depot"
-_JULIA_DEPOT = settings.JULIA_DEPOT  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_JULIA_DEPOT = settings.JULIA_DEPOT  # path from beeline_settings.json (BLRun/settings.py)
 
 
+# %% Functions
 class PIDCRunner(Runner):
     """Concrete runner for the PIDC GRN inference algorithm."""
 

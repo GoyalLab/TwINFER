@@ -1,7 +1,7 @@
 """Cross-time correlation matrices for the 12,000-clone systems (two replicates merged) of the six causal_direction_inference scenarios.
 
 Figure   : causal_direction_inference, 12k_clones variant (companion of cross_time_correlation_matrix.py, which does the same for 6000 clones).
-Input    : [2026-11-29] default (--source merged): the 12,000-clone systems simulation_data/merged_12k/<scenario>.tar.gz (system p = replicates 2p, 2p + 1;
+Input    : default (--source merged): the 12,000-clone systems simulation_data/merged_12k/<scenario>.tar.gz (system p = replicates 2p, 2p + 1;
            --source replicates stacks the raw 6,000-clone files instead, same result) and
            analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv (made by merged_replicates_12k.py) for the same-time correlations.
 Design   : replicates 2p and 2p+1 are stacked into one 12,000-clone system (clone ids of the second + 6000), exactly as in merged_replicates_12k.py;
@@ -12,6 +12,7 @@ Design   : replicates 2p and 2p+1 are stacked into one 12,000-clone system (clon
 Output   : analysis_data/merged_12k_100systems/cross_time_correlation_matrices_12k.csv (scenario x merged system p)
 Usage    : python cross_time_correlation_matrix_12k.py [--reps 0-199] [--jobs 8]
 """
+# %% Imports
 import argparse
 import multiprocessing as mp
 import os
@@ -23,16 +24,19 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, find_file, COLUMNS, GENES
-from twin_cross_correlation_z_scores import load_merged_systems, MERGED_FOLDER      # [2026-11-29] reader of the 12,000-clone systems
+from twin_cross_correlation_z_scores import load_merged_systems, MERGED_FOLDER  # reader of the 12,000-clone systems
 from twinfer.inference.covariance_decomposition_z_scores import _split_clones
 
-SOURCE = "merged"                   # [2026-11-29] --source: merged = simulation_data/merged_12k (default); replicates = stack 2p, 2p+1 here
-SYSTEMS = {}                        # [2026-11-29] {scenario: {p: table}}, filled in main() before the workers start
+# %% Settings
+SOURCE = "merged"  # --source: merged = simulation_data/merged_12k (default); replicates = stack 2p, 2p+1 here
+SYSTEMS = {}  # {scenario: {p: table}}, filled in main() before the workers start
 
 
+# %% Functions
 def one(job):
+    """Cross-time Spearman correlations of one 12,000-clone system (two merged 6,000-clone replicates): rho between X(t_a) and X(t_b) and between Y(t_a) and Y(t_b), plus the two cross-gene correlations as a check against the package. Returns one row."""
     sim_dir, scenario, p, t_a, t_b, split = job
-    if SOURCE == "merged":          # [2026-11-29] the stored 12,000-clone system p (= replicates 2p, 2p + 1), already at (t_a, t_b)
+    if SOURCE == "merged":  # the stored 12,000-clone system p (= replicates 2p, 2p + 1), already at (t_a, t_b)
         table = SYSTEMS[scenario][p].copy()
     else:
         parts = []
@@ -54,8 +58,9 @@ def one(job):
                 check_rho_dag_xy=spearmanr(a[:, 0], b[:, 1])[0], check_rho_dag_yx=spearmanr(a[:, 1], b[:, 0])[0])
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "causal_direction_inference")
     merged = os.path.join(figure_data, "analysis_data", "merged_12k_100systems")
     ap = argparse.ArgumentParser()
@@ -67,12 +72,12 @@ if __name__ == "__main__":
     ap.add_argument("--z-table", default=os.path.join(merged, "twin_cross_correlation_z_scores_12k.csv"))
     ap.add_argument("--out", default=os.path.join(merged, "cross_time_correlation_matrices_12k.csv"))
     ap.add_argument("--source", default="merged", choices=["merged", "replicates"],
-                    help="[2026-11-29] merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default); replicates = stack replicates 2p, 2p+1 of the 6,000-clone files")
+                    help="merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default); replicates = stack replicates 2p, 2p+1 of the 6,000-clone files")
     a = ap.parse_args()
     SOURCE = a.source
     lo, hi = a.reps.split("-") if "-" in a.reps else (a.reps, a.reps)
     n_systems = (int(hi) - int(lo) + 1) // 2
-    if SOURCE == "merged":          # [2026-11-29] read every needed system once, one process per archive
+    if SOURCE == "merged":  # read every needed system once, one process per archive
         wanted = set(range(int(lo) // 2, int(lo) // 2 + n_systems))
         with mp.Pool(min(a.jobs, len(SCENARIOS))) as pool:
             SYSTEMS.update(pool.map(load_merged_systems, [(a.simulation_dir, s, wanted, tuple(a.time_points)) for s in SCENARIOS], chunksize=1))

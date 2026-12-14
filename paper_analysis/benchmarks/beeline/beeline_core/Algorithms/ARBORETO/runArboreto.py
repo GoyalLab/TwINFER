@@ -1,3 +1,4 @@
+# %% Imports
 from optparse import OptionParser
 import os
 import sys
@@ -6,7 +7,9 @@ from arboreto.algo import grnboost2, genie3
 from arboreto.utils import load_tf_names
 from distributed import Client, LocalCluster
 
+# %% Functions
 def parseArgs(args):
+    """Parse the command line options (algorithm, input and output files, seed)."""
     parser = OptionParser()
 
     parser.add_option('', '--algo', type = 'str',
@@ -19,30 +22,30 @@ def parseArgs(args):
                       help='File where the output network is stored')
 
     parser.add_option('', '--seed', type = 'int', default = None,
-                      help='[2026-12-02] random seed of arboreto (default: none = unseeded, as in the original BEELINE)')
+                      help='random seed of arboreto (default: none = unseeded, as in the original BEELINE)')
 
     (opts, args) = parser.parse_args(args)
 
     return opts, args
 
 def main(args):
+    """Run GENIE3 or GRNBoost2 on the expression table and write the ranked edge list."""
     opts, args = parseArgs(args)
     inDF = pd.read_csv(opts.inFile, sep = '\t', index_col = 0, header = 0)
 
     client = Client(processes = False)    
 
     if opts.algo == 'GENIE3':
-        # network = genie3(inDF.to_numpy(), client_or_address = client, gene_names = inDF.columns)   # [2026-12-02 replaced: + seed]
         network = genie3(inDF.to_numpy(), client_or_address = client, gene_names = inDF.columns, seed = opts.seed)
         network.to_csv(opts.outFile, index = False, sep = '\t')
 
     elif opts.algo == 'GRNBoost2':
-        # network = grnboost2(inDF.to_numpy(), client_or_address = client, gene_names = inDF.columns)   # [2026-12-02 replaced: + seed]
         network = grnboost2(inDF.to_numpy(), client_or_address = client, gene_names = inDF.columns, seed = opts.seed)
         network.to_csv(opts.outFile, index = False, sep = '\t')
 
     else:
         print("Wrong algorithm name. Should either be GENIE3 or GRNBoost2.")
                         
+# %% Main
 if __name__ == "__main__":
     main(sys.argv)

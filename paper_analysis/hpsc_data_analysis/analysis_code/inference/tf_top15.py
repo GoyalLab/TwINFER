@@ -8,12 +8,15 @@ Pairs     : the 105 pairs (x before y alphabetically): rho and z_rho (every cell
 Inputs    : h5ad, preprocessing/.
 Outputs   : analysis_data/inference/top15/{tf_list.csv, pairs_statistics.csv.gz, pairs_direction.csv.gz}
 Usage     : python tf_top15.py      Runtime: a few minutes, < 4 GB."""
+# %% Imports
 import numpy as np, pandas as pd
 from common import ALL_CELLS, OUT, Z_STAGE1, Data, clone_twin_stats_matrix, tf_names
 from direction_test import direction_test
 
+# %% Settings
 N_TFS = 15
 
+# %% Main
 if __name__ == "__main__":
     d = Data(); out = OUT / "top15"; out.mkdir(parents=True, exist_ok=True)
     tfs = np.array([g for g in d.genes if g.upper() in tf_names()])

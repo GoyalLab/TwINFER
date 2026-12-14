@@ -63,6 +63,7 @@ def cross_values(at1, at2, clones, sister1):
 
 
 def one_system(scenario, p, table, n_values, shipped):
+    """Cross-time z-scores of one system for every number of clones N in ``n_values``: first N clones of a fixed clone order and sister choice; first checks that the package's cross group reproduces the shipped Figure 3 values."""
     at1 = table[table.time_step == T1].set_index(["clone_id", "replicate"])
     at2 = table[table.time_step == T2].set_index(["clone_id", "replicate"])
     clones = sorted(set(at1.index.get_level_values(0)) & set(at2.index.get_level_values(0)))

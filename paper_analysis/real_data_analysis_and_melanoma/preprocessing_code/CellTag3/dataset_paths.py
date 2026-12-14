@@ -20,8 +20,10 @@ Resolution order:
 
 An unmappable name raises rather than silently returning a path that nothing will read.
 """
+# %% Imports
 import os
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DATASETS = os.path.join(ROOT, "datasets")
@@ -41,6 +43,7 @@ PREFIXES = (
 )
 
 
+# %% Functions
 def group_for(name):
     """The subfolder a dataset name belongs to, or None if the name maps to no group."""
     base = os.path.basename(name)

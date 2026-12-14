@@ -1,11 +1,13 @@
+# %% Imports
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # GRNBoost2 runs natively via the arboreto Python package rather than through
 # Docker, which isn't available on this HPC cluster. See genie3Runner.py for
 # details — both algorithms share the same runArboreto.py entry point and
@@ -15,10 +17,10 @@ _ARBORETO_SCRIPT = _REPO_ROOT / "Algorithms" / "ARBORETO" / "runArboreto.py"
 # Invoked by absolute path rather than `conda run -n grnboost310` -- see
 # genie3Runner.py for why (multiple conda installations on this host make
 # name-based env resolution unreliable depending on shell/node).
-# _ENV_PYTHON      = Path.home() / ".conda" / "envs" / "grnboost310" / "bin" / "python"
-_ENV_PYTHON      = settings.ARBORETO_PYTHON  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_ENV_PYTHON      = settings.ARBORETO_PYTHON  # path from beeline_settings.json (BLRun/settings.py)
 
 
+# %% Functions
 class GRNBoost2Runner(Runner):
     """Concrete runner for the GRNBoost2 GRN inference algorithm."""
 
@@ -47,7 +49,6 @@ class GRNBoost2Runner(Runner):
         cmdToRun = ' '.join(["/usr/bin/time -v -o", f"{self.working_dir}/time.txt",
                             str(_ENV_PYTHON), str(_ARBORETO_SCRIPT), "--algo=GRNBoost2",
                             f"--inFile={self.working_dir}/ExpressionData.csv",
-                            # f"--outFile={self.working_dir}/outFile.txt"])   # [2026-12-02 replaced: + --seed from the settings]
                             f"--outFile={self.working_dir}/outFile.txt"] + settings.SEED_ARGS)
 
         self._run_docker(cmdToRun)

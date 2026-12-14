@@ -1,7 +1,7 @@
 """ROC curves of the cross-time z-scores for direction inference in the parameter scan (X -> Y and X -| Y).
 
 Figure   : parameter_scan (direction ROC: true direction against the opposite direction; twin pairs and random pairs).
-Used for : plot_code/plot_roc_direction.py (roc_direction.pdf).
+Used for : plot_code/plot_roc_panels.py (roc_direction.pdf, roc_direction_two_states.pdf).
 Input    : analysis_data/twin_cross_correlation_z_scores.csv                (twin pairs)
            analysis_data/twin_cross_correlation_z_scores_random_pairs.csv   (control with the twin structure broken)
            both made by twin_cross_correlation_z_scores.py (twin pairs split 1500 : 3000 cross : 1500, i.e. 1:2:1 as t_a : cross : t_b; t_a = 1 h, t_b = 20 h).
@@ -25,7 +25,7 @@ Twins only: with --twins-only the random-pair control is left out (the random-pa
            _twins_only (after the scenario / z_rho suffix).
 Output   : plot_data/direction_roc_summary.csv  topology, source (twins / random_pairs), positives, negatives, AUROC
            plot_data/direction_roc_curves.csv   topology, source, fpr, tpr   (each curve thinned to at most --max-points points)
-[2026-11-17] NEW DEFAULT (12k-total design, gate of the user):
+NEW DEFAULT (12k-total design, gate of the user):
 Input    : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv                (twin pairs)
            analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins_direction.csv   (twin AND cross pairs broken)
            both made by twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction [--break-twins]: z_rho, z_rho_s from 3,000 twin pairs
@@ -38,6 +38,8 @@ System   : --system single_state (default; outputs without suffix) or two_state 
 Usage    : python roc_of_direction_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR (default plot_data)] [--max-points 2000] [--min-abs-z-rho 1.96 | --inference-scenario 2] [--twins-only] [--z-gamma]
 Requires : numpy, pandas, scikit-learn.
 """
+# %% Imports
+import sys
 import argparse
 import os
 
@@ -45,9 +47,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
 
+# %% Settings
 TOPOLOGIES = ["A_to_B", "A_rep_B"]
 
 
+# %% Functions
 def thin(x, y, max_points):
     """At most max_points points of a curve, evenly spaced along it, always keeping the first and last point."""
     if len(x) <= max_points:
@@ -56,21 +60,18 @@ def thin(x, y, max_points):
     return x[index], y[index]
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    # ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_cross_correlation_z_scores.csv"))   # [2026-11-17 replaced: 3,000 twin pairs + all 6,000 clones for direction]
-    # ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_cross_correlation_z_scores_random_pairs.csv"))
     ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
     ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_random_pairs_3000_twins_direction.csv"))
-    ap.add_argument("--gate", type=float, default=1.96, help="[2026-11-17] keep systems with |z_rho| > gate and |z_rho_s| < gate (0 = no gate)")
-    ap.add_argument("--system", default="single_state", choices=["single_state", "two_state"], help="[2026-11-17]")
+    ap.add_argument("--gate", type=float, default=1.96, help="keep systems with |z_rho| > gate and |z_rho_s| < gate (0 = no gate)")
+    ap.add_argument("--system", default="single_state", choices=["single_state", "two_state"], help="")
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
-    # [2026-11-01 commented out: z_rho of the 6,000-twin-pair parameter scan; the selection uses z_rho_tb of the same split instead]
-    # ap.add_argument("--z-rho-csv", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores.csv"))
     ap.add_argument("--z-gamma", action="store_true", help="score by the signed z_gamma (scenario 3; needs --twins-only)")
     ap.add_argument("--twins-only", action="store_true", help="no random-pair control")
     ap.add_argument("--inference-scenario", type=int, default=None, help="only systems assigned to this inference scenario (twin-pair analysis)")
@@ -84,7 +85,7 @@ if __name__ == "__main__":
         sources["random_pairs"] = pd.read_csv(args.random_pairs)
     suffix = ""
     old_selection = args.inference_scenario is not None or args.min_abs_z_rho is not None or args.z_gamma
-    if not old_selection:                                                                 # [2026-11-17] new tables: one system type + the gate
+    if not old_selection:  # new tables: one system type + the gate
         key = lambda d: list(zip(d.topology, d.system, d.file1.fillna(""), d.file2.fillna("")))
         twins = sources["twins"]
         twins = twins[twins.system == args.system]
@@ -99,9 +100,6 @@ if __name__ == "__main__":
         sources = {name: data[[(t, f) in keep for t, f in zip(data.topology, data.file)]] for name, data in sources.items()}
         suffix = f"_scenario_{args.inference_scenario}"
     if args.min_abs_z_rho is not None:                                                    # keep the systems with detected regulation (twin pairs), in both sources
-        # scan = pd.read_csv(args.z_rho_csv, usecols=["topology", "system", "file1", "z_rho"])
-        # scan = scan[(scan.system == "single_state") & (scan.z_rho.abs() > args.min_abs_z_rho)]
-        # keep = set(zip(scan.topology, scan.file1))
         twins = sources["twins"]
         keep = set(map(tuple, twins.loc[twins.z_rho_tb.abs() > args.min_abs_z_rho, ["topology", "file"]].to_numpy()))
         sources = {name: data[[(t, f) in keep for t, f in zip(data.topology, data.file)]] for name, data in sources.items()}

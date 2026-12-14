@@ -15,11 +15,11 @@ Sources differ per timepoint ("run1plus2"):
 
 | timepoint | cellranger source | cellranger cells | after QC | in h5ad | match |
 |---|---|---|---|---|---|
-| T0 | `/projects/b1042/GoyalLab/Hanxiao/TwINFER_2026scRNAseq/cellranger_out/T0h` | 13,777 | 13,713 | 13,713 | yes |
+| T0 | `<Hanxiao project folder>/TwINFER_2026scRNAseq/cellranger_out/T0h` | 13,777 | 13,713 | 13,713 | yes |
 | T10 | `.../TwINFER_2026scRNAseq/cellranger_10x/T10h` | 18,051 | 18,032 | 18,032 | yes |
 | T15 | `.../TwINFER_2026scRNAseq/cellranger_10x/T15h` | 23,250 | 23,216 | 23,216 | yes |
 
-`cellranger_out` (and its copy at `/projects/b1042/GoyalLab/GRP/TWINFER`) gives 17,956 and 23,179 for
+`cellranger_out` (and its copy in the group's shared folder) gives 17,956 and 23,179 for
 T10 and T15 — 76 and 37 too few — and `cellranger_10x` has no T0, so the h5ad mixes the two runs.
 
 Observed post-QC extremes, consistent with the thresholds: max `pct_counts_mt` 19.967,
@@ -44,7 +44,7 @@ Other barcode runs do not reproduce it: `sidereaction/stepFour` gives 4,276 / 5,
 
 ## 3. `clone_c5` — reproduced exactly
 
-Rule, per timepoint, on `/projects/b1042/GoyalLab/Hanxiao/TwINFER_2026scRNAseq/sidereaction_merged_2runs/stepThree/{T0,T10,T15}/stepThreeStarcodeShavedReads.txt`:
+Rule, per timepoint, on `<Hanxiao project folder>/TwINFER_2026scRNAseq/sidereaction_merged_2runs/stepThree/{T0,T10,T15}/stepThreeStarcodeShavedReads.txt`:
 
 1. **Sample sheet:** one row per read, columns `cellID` and `BC50StarcodeD8` (renamed `barcode`), plus `sample`.
    Reads are not deduplicated by UMI for this step.
@@ -97,7 +97,7 @@ cutoff-5 variant. Where both exist (16,467 cells) they agree on the barcode in 1
 
 ## 5. Status for hPSC_diff_endo
 
-The dataset `/projects/b1042/GoyalLab/Hanxiao/twinfer_diff/` already contains cellranger output for
+The dataset `<Hanxiao project folder>/twinfer_diff/` (copy: raw_data/hPSC_endo_cellranger_and_fastq_Hanxiao) already contains cellranger output for
 `endo_T0`, `endo_T1` and `A2`, and singletCode output at `sidereaction/stepFourd7`.
 
 The full recipe (sections 1 and 3) applies to it directly: cellranger output for `endo_T0` and `endo_T1` under

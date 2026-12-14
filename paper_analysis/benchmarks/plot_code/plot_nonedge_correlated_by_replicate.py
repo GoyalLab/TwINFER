@@ -7,22 +7,24 @@ Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_
           plot data <plot_data>/<set>_nonedge_correlated_counts_by_replicate.csv and _precision_recall_by_replicate.csv (one row per replicate set)
 Usage   : source env.sh; python plot_nonedge_correlated_by_replicate.py
 """
+# %% Imports
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
-# from paper_analysis.benchmarks.plot_nonedge_correlated_paths import METHODS, NAME, SCRATCH, bracket, classes      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_paths import METHODS, NAME, SCRATCH, bracket, classes
 
+# %% Settings
 SHADE = {"fan-out": "#C97B2E", "cascade": "#285C9A", "all": "#8C8C8C"}
 RNG = np.random.RandomState(0)
 
 
+# %% Functions
 def save(fig, out, name, stem):
+    """Save ``fig`` as a transparent PDF without clip paths and as a check PNG in the scratch folder, with the top and right spines removed, and close it."""
     for a in fig.findobj():
         if hasattr(a, "set_clip_on"):
             a.set_clip_on(False)
@@ -36,6 +38,7 @@ def save(fig, out, name, stem):
 
 
 def main():
+    """Command line entry point of the script: the comparison of plot_nonedge_correlated_paths.py for EVERY replicate set separately: replicate k = the k-th simulation replicate of all networks of the set (no pooling over replicates)."""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         d = pd.read_csv(FIGURE / folder / "plot_data" / f"nonedge_correlated_allpairs_{name}_oneclone.csv")
         d["correlated"] = d.correlated.astype(bool)
@@ -72,8 +75,7 @@ def main():
                 ax.bar(x, v.mean(), width=w, color=SHADE[cls], label=("indirect cascade" if cls == "cascade" else cls) if gi == 0 else None)
                 ax.scatter(x + RNG.uniform(-w / 4, w / 4, len(v)), v, s=2.5, color="black", linewidths=0, zorder=3)
         ax.set_xticks(range(len(groups)))
-        # ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in groups], rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g in groups]], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g in groups]], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, 1.6, len(groups) - 1 + 0.4)
         ax.set_ylabel("fraction of correlated non-edge pairs excluded", fontsize=7, color="black")
         ax.set_ylim(0, 1.15)
@@ -92,8 +94,7 @@ def main():
                 ax.bar(x, v.mean(), width=w, color=colour, label=lab if mi == 0 else None)
                 ax.scatter(x + RNG.uniform(-w / 4, w / 4, len(v)), v, s=2.5, color="black", linewidths=0, zorder=3)
         ax.set_xticks(range(len(methods)))
-        # ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in methods], rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in [m.replace("SPEARMAN", "co-expression") for m in methods]], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in [m.replace("SPEARMAN", "co-expression") for m in methods]], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, 1.6, len(methods) - 1 + 0.4)
         ax.set_ylim(0, 1.05)
         ax.set_ylabel("Precision / recall", fontsize=7, color="black")
@@ -106,5 +107,6 @@ def main():
         n = counts[counts.cls == "all"].pivot(index="group", columns="rep", values="n"); print(n.to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

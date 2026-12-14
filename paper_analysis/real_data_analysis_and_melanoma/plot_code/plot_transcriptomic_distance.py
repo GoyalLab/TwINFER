@@ -13,6 +13,8 @@ Style    : Illustrator-editable (Arial, fonttype 42, no clips/masks, transparent
 Usage    : python plot_transcriptomic_distance.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, seaborn, numpy, pandas (twinfer-code environment).
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -25,6 +27,7 @@ import seaborn as sns                                   # only for despine
 from matplotlib import font_manager as fm
 
 matplotlib.use("Agg")                                   # draw to files only, no display needed
+# %% Settings
 FONT_DIR = str(pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"   # Arial shipped with the package
 for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
     fm.fontManager.addfont(FONT_DIR + font_file)
@@ -41,9 +44,10 @@ LINE_PT = FONT * 1.2                                    # height of one text lin
 LEFT, RIGHT, TOP = 0.095, 0.995, 0.92                  # axes position in figure fractions; BOTTOM is computed from the number of label lines
 LEGEND = {"clonal": "clonal pairs", "random": "random pairs"}
 YLABEL = "Transcriptomic distance\n[median clonal pair distance]"
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 
 
+# %% Functions
 def significance_symbol(p):
     """ns / * / ** / *** / **** for p > 0.05, <= 0.05, <= 0.01, <= 0.001, <= 0.0001."""
     if p > 0.05:
@@ -59,6 +63,7 @@ def upper_whisker(values):
     return min(q3 + 1.5 * (q3 - q1), values.max())
 
 
+# %% Main
 if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()

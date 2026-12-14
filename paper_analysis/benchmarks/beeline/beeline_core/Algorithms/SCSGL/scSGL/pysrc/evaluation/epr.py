@@ -21,6 +21,7 @@ from operator import pos
 import numpy as np
 
 def unsigned(true_edges, pred_edges, type):
+    """Early precision and early precision ratio of the predicted edges against the true edges (``type``: undirected, directed or tfedges)."""
     true_edges_copy = true_edges.copy(deep=True)
     pred_edges_copy = pred_edges.copy(deep=True)
 

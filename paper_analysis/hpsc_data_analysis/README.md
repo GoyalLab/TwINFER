@@ -34,7 +34,7 @@ Data are outside the repository, under `$TWINFER_PROJECT_ROOT`: `final_figure_da
 ## Run
 
 ```bash
-export TWINFER_PROJECT_ROOT=/path/to/project
+source /path/to/TwINFER/env.sh      # your edited copy of env.sh.example (TWINFER_PROJECT_ROOT, TWINFER_PYTHON); see paper_analysis/README.md
 ```
 
 **1. Preprocessing** (`preprocessing_code/`):

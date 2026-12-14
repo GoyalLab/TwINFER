@@ -4,6 +4,7 @@ Part of the CellTag3 build chain (see README.md in this folder): Jaccard-based c
 plotting helpers. Copied verbatim; contains no hard-coded data paths. Requires igraph (<0.10 for the authors' integer-named vertex column),
 upsetplot, scanpy, numpy, pandas, scipy.
 """
+# %% Imports
 #define helper functions
 import pandas as pd
 import numpy as np
@@ -29,6 +30,7 @@ import cassiopeia as cas
 from cassiopeia.critique.critique_utilities import get_outgroup
 import itertools
 
+# %% Functions
 def get_informative_triplets(static_tree):
     '''
     Create informative triplets from a casseopiea tree. An informative triplet is one with defined out group.
@@ -113,10 +115,12 @@ def compare_triplet_accuracy(triplet_list, new_tree):
 
 ### NON-TREE FUNCTIONS ###
 def shap_loader(file_addr, mode='rb'):
+    """Load a pickled SHAP object from ``file_addr``."""
     with open(file_addr, mode) as f:
         return(pickle.load(f))
 
 def get_top_n_features(shap_object, num_ft):
+    """Names of the ``num_ft`` features with the largest mean |SHAP value|."""
     return(np.array(shap_object.feature_names)[np.argsort(np.abs(shap_object.values).mean(axis=0))[::-1]][:num_ft])
 
 def corr_shap(shap_obj_curr, df, top_vals, return_fig, figsize=(4,10), ax_user=None,color_corr=False,
@@ -134,7 +138,6 @@ palette=sns.color_palette('Spectral', n_colors=101).as_hex()):
     top_idx = np.argsort(np.abs(df_shap).sum(axis=0))[::-1][:top_vals]
     df_shap = df_shap[:,top_idx]
     df = df.iloc[:,top_idx].copy()
-    #import matplotlib as plt
     # Make a copy of the input data
     shap_v = pd.DataFrame(df_shap)
     feature_list = df.columns
@@ -168,7 +171,6 @@ palette=sns.color_palette('Spectral', n_colors=101).as_hex()):
         ax=ax_user
     else:
         ax=plt.axes()
-    # k2.plot.barh(x='Variable',y='SHAP_abs',color = colorlist, figsize=(5,6),legend=False, ax=ax)
     plt.barh(k2['Variable'].values, k2['SHAP_abs'].values,color=k2['Sign'], )
     ax.set_xlabel("Absolute SHAP value")
     
@@ -179,6 +181,7 @@ palette=sns.color_palette('Spectral', n_colors=101).as_hex()):
 
 #simulator for homoplasy in celltagging data
 def find_homoplasy(n_cells, moi, barcode_abundance, ct_min=2, ct_max=25, n_iters=100):
+    """Simulate CellTag data (cells with Poisson(moi) tags drawn by barcode abundance) ``n_iters`` times and return the rate at which two cells with 2 to 25 tags share a clone identity by chance (homoplasy)."""
     print("Simulating celltag data")
     duplication_rate_list = []
     
@@ -195,13 +198,11 @@ def find_homoplasy(n_cells, moi, barcode_abundance, ct_min=2, ct_max=25, n_iters
 
         filter_final = filter_1 & filter_2
         cells = cells[filter_final]
-        # print(len(cells))
 
         #assign tags to each cell
         celltag_sigs = {}
         seen_lens = set()
 
-        # print("Generating CellTag signatures")
         for i in range(len(cells)):
             #simulate a celltag signature based on barcode abundance
             celltag_sig_curr = np.sort(np.random.choice(barcode_abundance.index, size=cells[i], p=barcode_abundance.iloc[:,0]))
@@ -215,7 +216,6 @@ def find_homoplasy(n_cells, moi, barcode_abundance, ct_min=2, ct_max=25, n_iters
                 celltag_sigs[cells[i]].append(celltag_sig_curr)
 
         #check duplication rates
-        # print("Checking for duplicates")
         net_dup_pairs = 0
         for i in celltag_sigs.keys():
             df_curr = pd.DataFrame(celltag_sigs[i])
@@ -225,7 +225,6 @@ def find_homoplasy(n_cells, moi, barcode_abundance, ct_min=2, ct_max=25, n_iters
             if(len(df_count) > 0):
                 dup_pairs = sum([comb(x,2) for x in df_count.values])
                 net_dup_pairs += dup_pairs
-                # print(f"Duplicate pairs ({i} celltags/cell): {dup_pairs}")
         duplication_rate_list.append(net_dup_pairs/comb(len(cells),2))
     
     print("Finished!")
@@ -235,6 +234,7 @@ def find_homoplasy(n_cells, moi, barcode_abundance, ct_min=2, ct_max=25, n_iters
 def plot_trajectories_large(adata,emb_name, rep_clones, de_clones, clone_table, rep_col,
                             de_col,assay=['RNA'], print_d3=False, ret_fig=False):
     
+    """Plot the reprogramming and dead-end trajectories of the clones on the embedding at day 3 and day 12 (authors' helper)."""
     #define cell groups in each trajectory
     rep_d3 = clone_table[(clone_table['clone_id'].isin(rep_clones)) & (clone_table['day'] == 'D3') & (clone_table['assay'].isin(assay))]['cell.bc']
     de_d3 = clone_table[(clone_table['clone_id'].isin(de_clones)) & (clone_table['day'] == 'D3') & (clone_table['assay'].isin(assay))]['cell.bc']
@@ -309,14 +309,6 @@ def plot_trajectories_large(adata,emb_name, rep_clones, de_clones, clone_table, 
     ax5.set_title('dead end d21')
     
     #set same y and x lims
-    # y_limits = ax2.get_ylim()
-    # x_limits = ax2.get_xlim()
-    # plt.setp(ax0, xlim=x_limits, ylim=y_limits)
-    # plt.setp(ax1, xlim=x_limits, ylim=y_limits)
-    # plt.setp(ax2, xlim=x_limits, ylim=y_limits)
-    # plt.setp(ax3, xlim=x_limits, ylim=y_limits)
-    # plt.setp(ax4, xlim=x_limits, ylim=y_limits)
-    # plt.setp(ax5, xlim=x_limits, ylim=y_limits)
     
     plt.suptitle(f'{assay} large clones trajectories')
     
@@ -535,6 +527,7 @@ def merge_nn(nn_graph, all_cells, cell_list):
 
 #this function tf-idf normalizes (signac implementation) and z-scores a feature x cell matrix (not cell x feature)
 def atac_norm(data, tf_idf = True, z_score = True, scale_factor=10000):
+    """Normalise an ATAC matrix: TF-IDF (optional) and z-score per row (optional)."""
     if(tf_idf):
         tf = scale_factor*data/data.sum(axis=0)
         idf = len(data.columns)/data.sum(axis=1)
@@ -571,6 +564,7 @@ def naive_atac_rna_pairing(clone, seed = 100, state_day = 'd2'):
 
 
 def jaccard_similarities(mat):
+    """Jaccard similarity of every pair of columns of a sparse binary matrix (authors' helper)."""
     #finds jaccard similarity between all pairs of columns
     cols_sum = mat.getnnz(axis=0)
     ab = mat.T * mat
@@ -828,9 +822,6 @@ def plot_sig_by_size(clone_meta, sig="core", ax=None, palette = 'viridis_r', s=1
     plt.xlabel("size")
     plt.ylabel(y_curr)
     cbar = plt.colorbar(label="edge density")
-    # cbar.ax.yaxis.tick_left()
-    # cbar.ax.set_ylabel('edge density', rotation=270)
-    # plt.tight_layout()
 
     return(plot_curr)
 
@@ -890,12 +881,10 @@ def plot_clone_upset(clone_table, fname, days=['D3','D12','D21'], title="", **kw
                 list_curr.append(False)
             list_curr.append(len(day_curr))
         
-        # print(list_curr, idx)
         clone_upset = pd.concat((clone_upset,pd.DataFrame(list_curr, index = idx).T))
         
     clone_upset = clone_upset.set_index(["is_"+x for x in days])
     
-    # return(clone_upset)
     upset = upsetplot.UpSet(clone_upset, subset_size='count', intersection_plot_elements=2, element_size=57, sort_by="cardinality",
                   show_counts = True, totals_plot_elements=1, orientation="horizontal", **kwargs)
 

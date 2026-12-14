@@ -7,6 +7,7 @@ Inputs  : <plot_data>/<set>_nonedge_correlated_counts_by_replicate.csv and <set>
 Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_and_direction_300pt_45deg.pdf  (no new plot data)
 Usage   : source env.sh; python plot_nonedge_and_direction_300pt_45deg.py [--png_check DIR]
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -15,19 +16,19 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-# from paper_analysis.benchmarks.plot_nonedge_and_direction_230pt import GREY, ORDER_LEFT, ORDER_RIGHT, RIGHT      # also registers Arial / fonttype 42      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_and_direction_230pt import GREY, ORDER_LEFT, ORDER_RIGHT, RIGHT      # also registers Arial / fonttype 42
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
-# from paper_analysis.benchmarks.plot_nonedge_correlated_by_replicate import RNG      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_by_replicate import RNG
 
+# %% Settings
 FONT = 6
-W, H = 300.0, 150.0                                      # page in pt [2026-11-15: 230 -> 300 pt wide; no legend]
+W, H = 300.0, 150.0  # page in pt 230 -> 300 pt wide; no legend
 BOTTOM, HEIGHT = 62.0, 80.0                              # axes bottom and height in pt (rotated labels + top-k bracket below)
 
 
+# %% Functions
 def finish(ax):
+    """Common axis style: y from 0 to 1.05 with ticks every 0.2, no top and right spines, thin left and bottom spines, transparent background."""
     ax.set_ylim(0, 1.05)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.tick_params(axis="both", labelsize=FONT, length=1.5, width=0.4, pad=1.5)
@@ -39,17 +40,20 @@ def finish(ax):
 
 
 def rotated(ax, labels):
+    """Set the x tick labels rotated by 45 degrees."""
     ax.set_xticks(range(len(labels)))
     ax.set_xticklabels(labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=FONT)
 
 
 def bracket(ax, x0, x1, y):
+    """Bracket under the x axis from ``x0`` to ``x1`` labelled "top-k"."""
     tr = ax.get_xaxis_transform()
     ax.plot([x0, x1], [y, y], color="black", lw=0.4, transform=tr, clip_on=False)
     ax.text((x0 + x1) / 2, y - 0.03, "top-k", transform=tr, ha="center", va="top", fontsize=FONT, color="black")
 
 
 def main():
+    """Command line entry point of the script: plot_nonedge_and_direction_230pt.py, 300 pt wide, with x labels at 45 degrees and every text at 6 pt (same data, bars, colours and dots; 2 PDFs, synthetic and real)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--png_check", default=None, help="optional folder for a png per set (for looking only)")
     args = parser.parse_args()
@@ -81,7 +85,6 @@ def main():
         rotated(a2, ORDER_RIGHT)
         bracket(a2, -0.4, len(ORDER_RIGHT) - 1 + 0.4, y=-0.62)      # same height as the left bracket
         a2.set_ylabel("fraction of edge pairs of the type", fontsize=FONT, color="black", labelpad=1.5)
-        # fig.legend(*a2.get_legend_handles_labels(), loc="upper right", bbox_to_anchor=(1.0, 1.0), ncol=1, frameon=False, fontsize=FONT, handlelength=1.0, borderaxespad=0.3)      [2026-11-15 removed: no legend]
         for ax in (a1, a2):
             finish(ax)
         for a in fig.findobj():                                                       # no clips / masks (Illustrator-editable)
@@ -94,5 +97,6 @@ def main():
         print(name, "ok")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

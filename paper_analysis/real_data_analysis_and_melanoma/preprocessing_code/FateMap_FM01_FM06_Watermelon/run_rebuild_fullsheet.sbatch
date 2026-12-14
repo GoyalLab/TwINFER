@@ -10,13 +10,13 @@
 # (final_data is never touched; compare with final_data/<FM>_data/qc_filtered afterwards). Logs: <REBUILD>/logs.
 # Usage: sbatch run_rebuild_fullsheet.sbatch      (paths: see fig5_paths.py; override with TWINFER_PROJECT_ROOT, FIG5_RAW_DATA, FIG5_REBUILD_DIR)
 set -uo pipefail
-ROOT=${TWINFER_PROJECT_ROOT:-/gpfs/projects/b1255/hzhang/TwINFER_KA}
+ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma
 RAW=${FIG5_RAW_DATA:-$FIG/raw_data}                                  # links to the raw data (see raw_data/)
 FINAL=$FIG/final_data                                                # links to the final objects
 REBUILD=${FIG5_REBUILD_DIR:-$FIG/analysis_data/preprocessing_rebuild}  # rebuilt files go here, never into final_data
 CODE=$ROOT/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code
-PY=${TWINFER_PYTHON:-/home/gzu5140/.conda/envs/twinfer-code/bin/python3}   # conda activate does not work in batch jobs: call the environment python directly
+PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"   # conda activate does not work in batch jobs: call the environment python directly
 LOGS=$REBUILD/logs; mkdir -p "$LOGS"
 export TWINFER_PROJECT_ROOT=$ROOT
 cd "$CODE/FateMap_FM01_FM06_Watermelon"

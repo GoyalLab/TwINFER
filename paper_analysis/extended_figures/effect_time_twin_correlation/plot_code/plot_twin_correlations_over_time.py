@@ -42,17 +42,18 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_
 SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_B (two states)"]
 COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_B (two states)": "#ee8d39"}   # Figure 2 colours
 NAMES = {"A_B (single state)": "X, Y", "A_to_B (single state)": r"X$\!\rightarrow\!$Y", "A_B (two states)": "X, Y, 2 states"}
-STATISTICS = [("S", "-", r"$\rho$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("r_delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
+STATISTICS = [("rho", "-", r"$\rho$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("r_delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
 BAND_ALPHA = 0.18
 FILE_TAG = {"A_B (single state)": "X_Y", "A_to_B (single state)": "X_to_Y", "A_B (two states)": "X_Y_two_states"}
 # layout (points): the size of the other extended plots
 PT = 1 / 72
 PANEL_W, PANEL_H, LEGEND_H = 234.0, 189.0, 16.0
 LEFT, RIGHT, BOTTOM, TOP = 40.0, 6.0, 28.0, 6.0
-TOP = 16.0                                                     # [2026-11-30] room for the network title (one plot per network)
+TOP = 16.0  # room for the network title (one plot per network)
 
 
 def main():
+    """Median and quartiles over replicates per scenario, statistic and time point (saved as plot data), then one line panel per statistic."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     data = pd.read_csv(IN_CSV)
@@ -67,31 +68,7 @@ def main():
     summary = pd.concat(rows, ignore_index=True)
     summary.to_csv(PLOT_DATA, index=False)                         # exactly what is plotted
 
-    # [2026-11-30 replaced (user): one plot per network]
-    # fig = plt.figure(figsize=(PANEL_W * PT, PANEL_H * PT))
-    # fig.patch.set_alpha(0)
-    # ax = fig.add_axes([LEFT / PANEL_W, BOTTOM / PANEL_H, (PANEL_W - LEFT - RIGHT) / PANEL_W, (PANEL_H - BOTTOM - TOP) / PANEL_H])
-    # ax.set_facecolor("none")
-    # ax.axhline(0, color="#808080", linewidth=0.5, linestyle=(0, (6, 2)))
-    # for scenario in SCENARIOS:
-    #     for column, style, _ in STATISTICS:
-    #         s = summary[(summary.scenario == scenario) & (summary.statistic == column)]
-    #         ax.fill_between(s.time_step, s.q25, s.q75, color=COLOURS[scenario], alpha=BAND_ALPHA, linewidth=0)
-    #         ax.plot(s.time_step, s["median"], color=COLOURS[scenario], linestyle=style, linewidth=0.75)
-    # ax.set_xlim(0, summary.time_step.max())
-    # ax.set_xticks(range(0, int(summary.time_step.max()) + 1, 12))
-    # ax.set_xlabel("time after division [h]", labelpad=1.5)
-    # ax.set_ylabel("twin correlation", labelpad=1.5)
-    # for side in ("top", "right", "bottom", "left"):
-    #     ax.spines[side].set_linewidth(0.5)
-    # for artist in fig.findobj():                                   # no clips/masks (Illustrator)
-    #     if hasattr(artist, "set_clip_on"):
-    #         artist.set_clip_on(False)
-    # path = os.path.join(OUT_DIR, "twin_correlations_over_time.pdf")
-    # fig.savefig(path, format="pdf", facecolor="none", edgecolor="none", transparent=True)
-    # plt.close(fig)
-    # print(path)
-    # [2026-11-30] one plot per network (user): rho, rho_s and rho_Delta of that network on one shared y axis, in the network colour
+    # one plot per network (user): rho, rho_s and rho_Delta of that network on one shared y axis, in the network colour
     for scenario in SCENARIOS:
         fig = plt.figure(figsize=(PANEL_W * PT, PANEL_H * PT))
         fig.patch.set_alpha(0)
@@ -118,7 +95,6 @@ def main():
         print(path)
 
     # the key as a separate plot (as the other extended figures): networks (colour) and statistics (line style), one row
-    # handles = ([Line2D([], [], color=COLOURS[s], linewidth=0.75, label=NAMES[s]) for s in SCENARIOS]   # [2026-11-30 replaced: the networks are now separate plots]
     #            + [Line2D([], [], color="black", linewidth=0.75, linestyle=style, label=symbol) for _, style, symbol in STATISTICS])
     handles = [Line2D([], [], color="black", linewidth=0.75, linestyle=style, label=symbol) for _, style, symbol in STATISTICS]
     fig = plt.figure(figsize=(2 * PANEL_W * PT, LEGEND_H * PT))

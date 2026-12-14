@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "[2026-12-01] Settings of stack_6k_to_12k_clones.py: 12,000-clone systems made by stacking two independent 6,000-clone replicates of the same",
+    "Settings of stack_6k_to_12k_clones.py: 12,000-clone systems made by stacking two independent 6,000-clone replicates of the same",
     "network (same model, 6000 h burn-in; the clones never interact, so the stack is distributed like one 12,000-clone simulation).",
     "They are replicates 5-9 of the 12k set; replicates 0-4 are new 12k simulations (simulate_network_configurations_12k_clones.py).",
     "sources        : 6k folder per set (one df_*.csv per network and replicate). cyclic_g6 = the 6-gene cycle (its 6k run used 6000 h).",

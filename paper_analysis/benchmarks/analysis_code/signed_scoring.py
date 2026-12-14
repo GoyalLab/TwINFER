@@ -8,12 +8,14 @@ leaves the true position unscored).
   signed top-k F1          : the k highest-scoring items (k = number of true items; items tied with the k-th score are kept) as (item, sign) positions; precision, recall, F1 against the true positions
 Methods whose weights are all positive (PIDC, GENIE3, GRNBoost2, SCODE) take the sign of the Spearman correlation of the pair (SPEARMAN baseline, compute_spearman_baseline.py).
 """
+# %% Imports
 from itertools import combinations, permutations
 
 import numpy as np
 from sklearn.metrics import auc, precision_recall_curve
 
 
+# %% Functions
 def score_signed(scored, genes, true_positions, directed, nonneg):
     """scored: {item: (score, sign)} with item = (a, b) ordered (directed) or frozenset({a, b}) (undirected), sign +1 / -1;  true_positions: set of (item, sign).
     nonneg=True: scores are >= 0 and unscored items get 0 (BEELINE-style, zero scores are never selected); False: scores can be negative, unscored items rank last."""
@@ -40,17 +42,6 @@ def score_signed(scored, genes, true_positions, directed, nonneg):
     return dict(auprc=auprc, base_rate=base, auprc_x=auprc / base, topk_precision=p, topk_recall=r, topk_f1=(2 * p * r / (p + r) if p + r > 0 else 0.0), k=k, n_selected=len(selected))
 
 
-# def beeline_items(ranked, directed):
-#     """BEELINE rankedEdges (Gene1, Gene2, EdgeWeight) -> {item: (|weight|, sign)}: for the undirected scoring the stronger of the two directions of a pair; sign of the weight (0 -> +1)."""
-#     ranked = ranked[ranked.Gene1 != ranked.Gene2]
-#     weight = ranked.EdgeWeight.fillna(0.0).to_numpy(float)
-#     out = {}
-#     for a, b, w in zip(ranked.Gene1, ranked.Gene2, weight):
-#         item = (a, b) if directed else frozenset((a, b))
-#         if item not in out or abs(w) > out[item][0]:
-#             out[item] = (abs(w), 1 if w >= 0 else -1)
-#     return out
-# [2026-11-12: replaced by the version with signs= below]
 def beeline_items(ranked, directed, signs=None):
     """BEELINE rankedEdges (Gene1, Gene2, EdgeWeight) -> {item: (|weight|, sign)}: for the undirected scoring the stronger of the two directions of a pair; sign of the weight (0 -> +1).
     signs: {item: +1/-1} (see spearman_signs) for the methods whose weights are all positive (GENIE3, GRNBoost2, PIDC, SCODE): the sign of an item is then the sign of the Spearman correlation of its two genes."""
@@ -65,6 +56,7 @@ def beeline_items(ranked, directed, signs=None):
     return out
 
 
+# %% Run
 SIGNLESS = ("GENIE3", "GRNBOOST2", "PIDC", "SCODE")      # methods whose weights are all positive: they take the sign of the Spearman correlation (2026-11-12; before: activation everywhere)
 
 

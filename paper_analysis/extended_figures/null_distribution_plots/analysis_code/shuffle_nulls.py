@@ -4,7 +4,7 @@ Figure   : extended_figures / null_distribution_plots (histograms of the shuffle
 Purpose  : check that the analytical standard deviations used by the package (variance="exact", the default) describe the real
            shuffle nulls. For each scenario and statistic the data are shuffled n_shuffles times, the statistic is recomputed from the
            shuffled values each time (re-ranked, exactly as the package does), and the draws are saved with the package's sigma.
-[2026-11-29] rho, rho_s, rho_Delta now use the four Figure 2 scenarios (inference scenarios 1-4); the Figure 3 systems give only the
+rho, rho_s, rho_Delta now use the four Figure 2 scenarios (inference scenarios 1-4); the Figure 3 systems give only the
            cross-time correlations. Before, all five statistics came from the Figure 3 systems (A_B, A_to_B, A_rep_B).
 
 Data
@@ -69,7 +69,7 @@ OUT_DIR = os.path.join(PROJECT, "final_figure_data", "extended_figures", "null_d
 TWIN_STATISTICS = ["rho", "rho_s", "rho_Delta"]
 CROSS_STATISTICS = ["rho_cross_xy", "rho_cross_yx"]
 # statistic -> (observed, sigma) columns of twin_stats (Fig 2 table) and of infer_with_twinfer (Fig 3 table)
-TWIN_COLUMNS = {"rho": ("S", "sigma_rho"), "rho_s": ("rho_s", "sigma_rho_s"), "rho_Delta": ("r_delta", "sigma_D")}
+TWIN_COLUMNS = {"rho": ("rho", "sigma_rho"), "rho_s": ("rho_s", "sigma_rho_s"), "rho_Delta": ("r_delta", "sigma_D")}
 CROSS_COLUMNS = {"rho_cross_xy": ("rho_dag_xy", "sigma_dag_xy"), "rho_cross_yx": ("rho_dag_yx", "sigma_dag_yx")}
 TOLERANCE = 1e-10
 
@@ -96,6 +96,7 @@ def spearman(u, v):
 
 
 def check(name, mine, reference):
+    """Return max |mine - reference|; stop the run if it exceeds TOLERANCE."""
     diff = np.max(np.abs(np.asarray(mine, float) - np.asarray(reference, float)))
     if not diff <= TOLERANCE:
         raise SystemExit(f"check failed for {name}: max |difference| = {diff:.3e}")
@@ -103,6 +104,7 @@ def check(name, mine, reference):
 
 
 def summary_rows(scenario, figure, replicate, observed, sigmas, draws, n_units):
+    """One summary row per statistic: observed value, analytical sigma and z, mean and SD of the shuffle draws, shuffle z, SD ratio and fraction of draws beyond 1.96 sigma."""
     rows = []
     for s, d in draws.items():
         sd = d.std(ddof=1)
@@ -113,11 +115,13 @@ def summary_rows(scenario, figure, replicate, observed, sigmas, draws, n_units):
 
 
 def long_draws(scenario, draws):
+    """The shuffle draws of a scenario as a long table (scenario, statistic, draw, value)."""
     return pd.concat([pd.DataFrame(dict(scenario=scenario, statistic=s, draw=np.arange(len(d)), value=d)) for s, d in draws.items()])
 
 
 # ---------------------------------------------------------------- Figure 2: rho, rho_s, rho_Delta
 def twin_job(job):
+    """Twin-statistics job of one scenario (Figure 2 system): score the system with the package, check it against the analytical values, and draw the within-clone shuffle null of each statistic."""
     scenario, settings = job
     ts = settings["twin_statistics"]
     rep, n_twins = ts["replicates"][scenario], ts["n_twins"]
@@ -155,7 +159,7 @@ def twin_job(job):
         if k < settings["n_checked_against_package"]:
             ref_r = twin_stats(x_tw, y_repaired, variance="package")
             ref_d = twin_stats(x_tw, y_swapped, variance="package")
-            worst = max(worst, check(f"{scenario} shuffle {k} rho", draws["rho"][k], ref_r["S"]),
+            worst = max(worst, check(f"{scenario} shuffle {k} rho", draws["rho"][k], ref_r["rho"]),
                         check(f"{scenario} shuffle {k} rho_s", draws["rho_s"][k], ref_r["rho_s"]),
                         check(f"{scenario} shuffle {k} rho_Delta", draws["rho_Delta"][k], ref_d["r_delta"]))
     print(f"{scenario} (Fig 2, replicate {rep}, {n_twins} twin pairs): {n} shuffles, own functions = package / Fig 2 table to {worst:.1e}", flush=True)
@@ -168,6 +172,7 @@ def twin_job(job):
 
 # ---------------------------------------------------------------- Figure 3: rho_cross (both directions)
 def cross_job(job):
+    """Cross-time job of one scenario (Figure 3 system): score the cross group with the package, check it, and draw the shuffle null of the cross-time correlations."""
     scenario, settings = job
     ct = settings["cross_time"]
     system, time_points, split = ct["systems"][scenario], ct["time_points"], tuple(ct["split"])
@@ -209,6 +214,7 @@ def cross_job(job):
 
 
 def run(job):
+    """Run one job of kind ``twin`` or ``cross`` (worker of the process pool)."""
     kind, scenario, settings = job
     return (twin_job if kind == "twin" else cross_job)((scenario, settings))
 

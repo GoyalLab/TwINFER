@@ -12,38 +12,28 @@ Inputs   : <data-dir>/fig2_none.csv, fig2_both_p0.5_cv0.3.csv, fig2_both_p0.5_cv
 Plot data: <plot-data-dir>/fig2_capture_plot_data.csv (scenario, condition, rep, statistic, value): the plotted values.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt labels, 6 pt legend, 0.5 pt lines,
            dashed lines at +-1.96, outliers drawn (1.5 IQR whiskers), z_rho and z_rho_s on the same y limits, as the final Figure 2 panels
-           (heterogeneity_vs_regulation/plot_code/plot_z_scores_6000_twins.py).
+           (heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py).
 Usage    : python plot_fig2_capture_paper.py [--data-dir DIR] [--out-dir DIR] [--plot-data-dir DIR]
 Requires : numpy, pandas, matplotlib (twinfer-code environment). Runtime a few seconds.
 """
 import argparse
-import io
 import os
 import pathlib
-import re
 
 import matplotlib
 matplotlib.use("Agg")                                                   # draw to files only
 import matplotlib.pyplot as plt                                         # noqa: E402
 import pandas as pd                                                     # noqa: E402
 from matplotlib import hatch as mhatch                                  # noqa: E402
-from matplotlib import font_manager as fm                               # noqa: E402
 from matplotlib.lines import Line2D                                     # noqa: E402
 from matplotlib.patches import Patch                                    # noqa: E402
-from matplotlib.transforms import Bbox, ScaledTranslation, blended_transform_factory   # noqa: E402
+from matplotlib.transforms import ScaledTranslation, blended_transform_factory
 
-# FONT_DIR = pathlib.Path(__file__).resolve().parents[2] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # [2026-12-06 replaced: moved one level deeper, the repository root is parents[4]]
-FONT_DIR = pathlib.Path(__file__).resolve().parents[4] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
-                     "mathtext.fontset": "cm", "font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
-                     "legend.fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
-                     "xtick.major.size": 2, "ytick.major.size": 2, "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "axes.labelpad": 2,
-                     "lines.linewidth": 0.5, "patch.linewidth": 0.5, "hatch.linewidth": 0.5})
+from paper_analysis.plot_helpers import figure_style as fs
+from paper_analysis.plot_helpers.figure_style import content_box, pdf_width
+fs.illustrator_style({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2, "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "axes.labelpad": 2, "lines.linewidth": 0.5, "patch.linewidth": 0.5, "hatch.linewidth": 0.5})
 
-mhatch.SmallFilledCircles.size = 0.06                                   # [2026-11-29] (user) smaller dots in the "...." hatch (matplotlib default 0.1)
-# [2026-12-06 moved one level deeper] PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(pathlib.Path(__file__).resolve().parents[4]))
+mhatch.SmallFilledCircles.size = 0.06  # (user) smaller dots in the "...." hatch (matplotlib default 0.1)
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(pathlib.Path(__file__).resolve().parents[6]))
 LINE_PT, WIDTH_PT, AXES_H_PT = 0.5, 178, 90                             # 3 PDFs + 2 gaps of 3 pt = a 540 pt row
 THRESHOLD, N_TWINS = 1.96, 3000
@@ -55,11 +45,9 @@ GROUPS = ["1 state", "1 state", "2 states", "2 states"]
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]
 # conditions: (file suffix, legend text, box style)
 CONDITIONS = [("none", "no thinning", "open"),
-              # ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "filled"),
-              # ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "dotted"),   # [2026-11-29] dotted hatch (user)
-              ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "dashed"),   # [2026-11-29] dashed outline (user: dots unreadable in short boxes)
+              ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "dashed"),  # dashed outline (user: dots unreadable in short boxes)
               ("both_p0.5_cv0.3_lib1000", "+ CP10k (1,000 UMIs)", "hatched")]
-DASH = (0, (2, 1))                                                      # [2026-11-29] dash pattern of the raw-count boxes (2 pt on, 1 pt off)
+DASH = (0, (2, 1))  # dash pattern of the raw-count boxes (2 pt on, 1 pt off)
 OFFSETS, BOX_W = [-0.27, 0.0, 0.27], 0.22                               # box positions around each scenario centre
 STATS = [("z_rho", "z-score of expression\ncorrelation $z_\\rho$", "z_rho_capture.pdf"),
          ("z_rho_s", "z-score of twin-shared\ncorrelation $z_{\\rho_s}$", "z_rho_s_capture.pdf"),
@@ -94,13 +82,10 @@ def style_box(box, i, colour, kind):
     patch.set_linewidth(LINE_PT)
     if kind == "open":
         patch.set_facecolor("none")
-    # elif kind == "filled":                                          # [2026-11-29 replaced (user): dotted hatch instead of a solid fill]
-    #     patch.set_facecolor(colour)
-    elif kind == "dashed":                                              # [2026-11-29] (user) dashed outline instead of the dotted hatch
+    elif kind == "dashed":  # (user) dashed outline instead of the dotted hatch
         patch.set_facecolor("none")
     elif kind == "dotted":
         patch.set_facecolor("white")                                    # opaque fill so the hatch shows in the PDF
-        # patch.set_hatch("....")                                       # [2026-11-29 replaced (user): dots too sparse in short boxes]
         patch.set_hatch("........")                                     # denser dots: visible in boxes a few pt tall
     else:
         patch.set_facecolor("white")                                    # opaque fill so the hatch shows in the PDF
@@ -117,21 +102,6 @@ def style_box(box, i, colour, kind):
             line.set_linestyle(DASH)
     box["fliers"][i].set_markeredgecolor(colour)
     box["fliers"][i].set_visible(len(box["fliers"][i].get_xdata()) > 0)   # an empty flier line would widen the crop box
-
-
-def content_box(fig):
-    """Crop box (inches): tight box joined with the axis labels, 1.5 pt above and below."""
-    fig.canvas.draw()
-    renderer = fig.canvas.get_renderer()
-    labels = [label for ax in fig.axes for label in (ax.xaxis.label, ax.yaxis.label)]
-    box = Bbox.union([fig.get_tightbbox(renderer)] + [lab.get_window_extent(renderer).transformed(fig.dpi_scale_trans.inverted()) for lab in labels])
-    return Bbox.from_extents(box.x0, box.y0 - 1.5 / 72, box.x1, box.y1 + 1.5 / 72)
-
-
-def pdf_width(fig):
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format="pdf", bbox_inches=content_box(fig), pad_inches=0, transparent=True)
-    return float(re.search(rb"MediaBox \[ *0 0 ([\d.]+)", buffer.getvalue()).group(1))
 
 
 figures = []

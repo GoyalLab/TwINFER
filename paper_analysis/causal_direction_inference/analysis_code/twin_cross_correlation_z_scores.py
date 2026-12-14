@@ -27,6 +27,8 @@ Usage    : python twin_cross_correlation_z_scores.py [--reps 0-99] [--jobs 8] [-
                                                       [--simulation-dir DIR] [--out CSV]
            (defaults: final_figure_data/causal_direction_inference/{simulation_data, analysis_data})
 """
+# %% Imports
+import sys
 import argparse
 import io
 import multiprocessing as mp
@@ -38,6 +40,7 @@ import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 
+# %% Settings
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 N_CLONES = 6000
 COLUMNS = ["time_step", "clone_id", "replicate"] + GENES
@@ -53,6 +56,7 @@ SCENARIOS = {
 }
 
 
+# %% Functions
 def find_file(sim_dir, scenario, rep):
     """Newest simulation file of this scenario and replicate."""
     folder, kind = SCENARIOS[scenario]
@@ -64,7 +68,8 @@ def find_file(sim_dir, scenario, rep):
     return os.path.join(folder, max(files, key=lambda f: os.path.getmtime(os.path.join(folder, f))))
 
 
-# [2026-11-29] The 12,000-clone systems of the 12k analyses (merged_replicates_12k.py, cross_time_correlation_matrix_12k.py):
+# %% Run
+# The 12,000-clone systems of the 12k analyses (merged_replicates_12k.py, cross_time_correlation_matrix_12k.py):
 # simulation_data/merged_12k/<scenario>.tar.gz, made by paper_analysis/merge_simulations_12k.py. Member system_<p>.csv = replicate 2p
 # (clones 0-5999) followed by replicate 2p + 1 (clones 6000-11999), all rows and columns; checked identical to the sources (verify_<scenario>.csv).
 MERGED_FOLDER = "merged_12k"
@@ -93,6 +98,7 @@ def load_merged_systems(job):
 
 
 def analyse(job):
+    """Score one (scenario, replicate) with ``infer_with_twinfer`` at the two time points; returns the table with scenario and replicate columns."""
     sim_dir, scenario, rep, time_points, split = job
     table = pd.read_csv(find_file(sim_dir, scenario, rep), usecols=COLUMNS)
     table = table[table["time_step"].isin(time_points)]
@@ -102,8 +108,9 @@ def analyse(job):
     return result
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "causal_direction_inference")
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", default="0-99", help="replicate range, e.g. 0-99 or 5")

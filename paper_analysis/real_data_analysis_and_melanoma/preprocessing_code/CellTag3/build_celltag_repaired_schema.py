@@ -4,8 +4,10 @@ exports/legacy_reproductions/pairing/celltag_clones/clone_table_repaired.csv, wr
 Built on the quality-controlled cell set of celltag_clones_published_nopad(_counts).h5ad: every obs column kept, one column added,
 repaired_clone (the authors' clone id; NaN for cells in no clone). The join is on the cell barcode exactly as stored in both files; the
 script asserts that every repaired-table cell is found. Writes datasets/celltag/celltag_clones_repaired_nopad(_counts).h5ad."""
+# %% Imports
 import os, numpy as np, pandas as pd, anndata as ad
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # work root: datasets/ and exports/ sit next to the folder holding this script (see run_rebuild_celltag.sbatch)
+# %% Settings
 R = pd.read_csv("exports/legacy_reproductions/pairing/celltag_clones/clone_table_repaired.csv"); m = dict(zip(R["cell.bc"].astype(str), R["clone.id"].astype(float)))
 for src, dst in (("datasets/celltag/celltag_clones_published_nopad.h5ad", "datasets/celltag/celltag_clones_repaired_nopad.h5ad"), ("datasets/celltag/celltag_clones_published_nopad_counts.h5ad", "datasets/celltag/celltag_clones_repaired_nopad_counts.h5ad")):
     A = ad.read_h5ad(src); names = A.obs_names.astype(str)

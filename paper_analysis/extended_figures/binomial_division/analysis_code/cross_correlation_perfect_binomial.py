@@ -52,6 +52,7 @@ TOLERANCE = 1e-10
 
 
 def spearman(u, v):
+    """Spearman correlation of ``u`` and ``v`` (Pearson correlation of their average ranks)."""
     ru, rv = average_rank(u), average_rank(v)
     ru, rv = ru - ru.mean(), rv - rv.mean()
     return (ru * rv).sum() / np.sqrt((ru ** 2).sum() * (rv ** 2).sum())
@@ -92,6 +93,7 @@ def cross_correlations(table, system):
 
 
 def job(args):
+    """Score one (division, scenario) pair: for every wanted system, the cross-time correlations x(t1)-y(t2) and y(t1)-x(t2) from the archives of the scenario; the first system is checked against ``infer_with_twinfer`` within TOLERANCE. Returns the rows of the table."""
     division, scenario, wanted = args
     archives = [os.path.join(SOURCES[division], f"{name}.tar.gz") for name in SCENARIOS[scenario]]
     streams = [systems_of(path, wanted) for path in archives]

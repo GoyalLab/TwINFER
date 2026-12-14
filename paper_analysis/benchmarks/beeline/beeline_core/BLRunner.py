@@ -1,3 +1,4 @@
+# %% Imports
 import argparse
 from pathlib import Path
 import yaml
@@ -5,38 +6,27 @@ from tqdm import tqdm
 
 from BLRun.genie3Runner import GENIE3Runner
 from BLRun.grnboost2Runner import GRNBoost2Runner
-# from BLRun.grisliRunner import GRISLIRunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
-# from BLRun.grnvbemRunner import GRNVBEMRunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
-# from BLRun.jump3Runner import JUMP3Runner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
-# from BLRun.leapRunner import LEAPRunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
 from BLRun.pidcRunner import PIDCRunner
 from BLRun.ppcorRunner import PPCORRunner
 from BLRun.scodeRunner import SCODERunner
-# from BLRun.scribeRunner import SCRIBERunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
 from BLRun.scsglRunner import SCSGLRunner
-# from BLRun.sinceritiesRunner import SINCERITIESRunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
-# from BLRun.singeRunner import SINGERunner   # [2026-12-01] not used by the TwINFER benchmarks; runner not copied
 from BLRun.pearsonRunner import PearsonRunner
 
+# %% Settings
 RUNNERS = {
     'GENIE3':       GENIE3Runner,
     'GRNBOOST2':    GRNBoost2Runner,
-    # 'GRISLI':       GRISLIRunner,   # [2026-12-01] not copied
-    # 'GRNVBEM':      GRNVBEMRunner,   # [2026-12-01] not copied
-    # 'JUMP3':        JUMP3Runner,   # [2026-12-01] not copied
-    # 'LEAP':         LEAPRunner,   # [2026-12-01] not copied
     'PEARSON':      PearsonRunner,
     'PIDC':         PIDCRunner,
     'PPCOR':        PPCORRunner,
     'SCODE':        SCODERunner,
-    # 'SCRIBE':       SCRIBERunner,   # [2026-12-01] not copied
     'SCSGL':        SCSGLRunner,
-    # 'SINCERITIES':  SINCERITIESRunner,   # [2026-12-01] not copied
-    # 'SINGE':        SINGERunner,   # [2026-12-01] not copied
 }
 
 
+# %% Functions
 def parse_args():
+    """Parse the command line (config file path and the run options)."""
     parser = argparse.ArgumentParser(
         description='BLRunner: Run GRN inference algorithms using BEELINE.'
     )
@@ -72,6 +62,7 @@ def parse_args():
     return parser.parse_args()
 
 def load_config(config_path):
+    """Read the YAML configuration file at ``config_path`` and return it as a dict."""
     with open(config_path, 'r') as f:
         return yaml.safe_load(f)
 
@@ -136,6 +127,7 @@ def get_datasets(input_settings):
 
 
 def build_runner(algo_name, image, params, dataset, input_settings, output_settings):
+    """Build the runner object of one algorithm for one dataset from the configuration sections."""
     if algo_name not in RUNNERS:
         raise ValueError(f"Unknown algorithm '{algo_name}'. Available: {list(RUNNERS)}")
 
@@ -290,6 +282,7 @@ def warn_if_populated(working_dirs):
     return answer == 'y'
 
 def main():
+    """Command line entry point: read the configuration, build the runners and run them."""
     args = parse_args()
     config = load_config(args.config)
 
@@ -320,5 +313,6 @@ def main():
         for message in failures:
             print(f"  - {message}")
 
+# %% Main
 if __name__ == '__main__':
     main()

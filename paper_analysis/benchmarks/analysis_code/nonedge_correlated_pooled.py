@@ -9,18 +9,21 @@ Outputs (in <plot_data>, suffix _pooled[_oneclone]):
   nonedge_correlated_pooled_summary_<set>.txt          counts: class x scenario, class x method top-k, scenario 2/3 only, TwINFER top-k by scenario (edges vs non-edges)
 Usage   : source env.sh; python nonedge_correlated_pooled.py [--one_per_clone]
 """
+# %% Imports
 import argparse
 
 import numpy as np
 import pandas as pd
 
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE
 
+# %% Settings
 M = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 
 
+# %% Functions
 def pool(d, majority):
+    """Pool the replicates per pair: fraction of replicates in which the pair is correlated and in each top-k, modal scenario; a pair counts as correlated when the fraction reaches ``majority``."""
     d = d.copy()
     d["correlated"] = d.correlated.astype(float)
     keys = ["set", "network", "gene_1", "gene_2"]
@@ -38,6 +41,7 @@ def pool(d, majority):
 
 
 def main():
+    """Command line entry point of the script: pool the replicates of nonedge_correlated_pairs.py: every (set, network, gene pair) is ONE pair (the 10 replicates simulate the same network and are not separate edges)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--one_per_clone", action="store_true")
     ap.add_argument("--majority", type=float, default=0.5)
@@ -52,6 +56,7 @@ def main():
         out = [f"{name}{sfx}: {len(p)} pairs ({int(p.edge.sum())} edges, {len(ne)} non-edges); correlated non-edges {len(c)} ({len(c) / len(ne):.0%}); correlated edges {int(p[p.edge].correlated.sum())}/{int(p.edge.sum())}",
                "", "correlated non-edges: class x scenario", pd.crosstab(c["class"], c.scenario, margins=True).to_string()]
         def by_method(x):
+            """Text table of the top-k counts of every method per pair class and in total."""
             s = x.groupby("class")[[f"topk_{m}" for m in M]].sum().astype(int)
             s.loc["all"] = s.sum()
             s["n"] = x.groupby("class").size().reindex(s.index[:-1]).tolist() + [len(x)]
@@ -74,5 +79,6 @@ def main():
         print(txt, "\n")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

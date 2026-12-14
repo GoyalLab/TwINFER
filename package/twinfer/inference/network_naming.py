@@ -31,6 +31,7 @@ def parse_network_labels(path):
     current_lines = []
 
     def flush():
+        """Parse the collected lines of the current network (``<name> - g<i> = [+-]g<j>, ...``) into its gene names and its signed connectivity matrix and store both under the network name; lines or targets that cannot be parsed, or that have no sign, are reported and skipped."""
         if current_name is None or not current_lines:
             return
         idx_to_name = {}

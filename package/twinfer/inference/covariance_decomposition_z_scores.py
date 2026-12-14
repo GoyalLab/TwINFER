@@ -12,13 +12,13 @@ Output   : `twin_stats(x, y)` returns a dictionary with
            and the quantities they are built from.
 
 Definitions (ranks are taken over all 2N cells of a gene, ties get the average rank, ranks are centred)
-  S            Spearman correlation of X and Y over all cells (both sisters)
+  rho          Spearman correlation of X and Y over all cells (both sisters)
   rho_s        cross-sister (twin-shared) part: correlation of X in sister 1 with Y in sister 2, and of X in sister 2 with Y in sister 1
-  U            S - rho_s, the part not shared between sisters
+  U            rho - rho_s, the part not shared between sisters
   h_x, h_y     sister correlation of each gene (how similar the two sisters are); negative values are set to 0 in the null variances
-  sigma_rho    null standard deviation of S,  sqrt((0.5 + 0.5 h_x h_y) / N)
-  z_rho        S / sigma_rho
-  z_rho_s      sign(S) * rho_s / sqrt((1 + S^2 + h_x h_y) / (2N))
+  sigma_rho    null standard deviation of rho,  sqrt((0.5 + 0.5 h_x h_y) / N)
+  z_rho        rho / sigma_rho
+  z_rho_s      sign(rho) * rho_s / sqrt((1 + rho^2 + h_x h_y) / (2N))
   r_delta      correlation of the sister differences of X and Y;   z_rho_Delta = r_delta * sqrt(N)
   A_s, A_u     rho_s / sigma_rho and U / sigma_rho (z_rho = A_s + A_u);   c = sqrt((1 - h_x)(1 - h_y)) / (sqrt(N) sigma_rho)  (A_u = c z_rho_Delta)
 N is always the number of twin pairs. The formulas are analytic: no shuffling is needed.
@@ -29,13 +29,14 @@ table, or with `scenario=`):
   "multiple_time_points" the same table with several time points: for every pair of time points (t_a < t_b) the clones are split at random
                          (fixed seed, `split`, default 1:1:2) into twin pairs at t_a, twin pairs at t_b and a cross group (one sister at
                          t_a, the other sister at t_b). At each of t_a and t_b the covariance z-scores use the twin pairs of that group
-                         ([2026-11-22] default include_singletons=False; with True, as before, z_rho also uses the cross-group sister
+                         ( default include_singletons=False; with True, as before, z_rho also uses the cross-group sister
                          measured then, as a singleton), with the clone-size statistics below. The cross group gives
                          the directed cross-time correlations rho_dag_xy = corr(X at t_a, Y at t_b) and rho_dag_yx (Spearman) and
                          z_dag = rho_dag * sqrt(N_cross - 1). A larger |z_dag_xy| than |z_dag_yx| points to X -> Y; the test is
                          delta = |rho_dag_xy| - |rho_dag_yx| with the permutation p-value p_delta.
-  "clones"               real data: one row per cell with clone_id and the genes (no replicate column), clones of any size, singletons
-                         allowed, one time point -> the TwinScore statistics below (all gene pairs, or regulators x targets).
+  "clones"               real data: one row per cell with clone_id and the genes (no replicate column), clones of any size, one time point
+                         -> the TwinScore statistics below (all gene pairs, or regulators x targets). No random split: every clone is used as it is.
+                         Singletons are dropped by default (include_singletons=False); with True they enter the ranks and z_rho.
 (The cross-time direction for real data with several time points is not implemented.)
 A gene without variance (at a time point, or in the cross group) gives NaN in every statistic of its pairs.
 `save_to=<path>` saves the result table and the settings of the call (`save_result`).
@@ -44,31 +45,31 @@ Every pair also gets an inference scenario (column `inference_scenario`, see `cl
   2  regulation                      z_rho significant, z_rho_s not significant
   3  regulation + heterogeneity      z_rho significant, z_rho_s significant and z_rho_Delta significant
   4  heterogeneity (shared state)    z_rho significant, z_rho_s significant, z_rho_Delta not significant
-Significant means |z| above 1.96 (z_rho), 2.326 (z_rho_s) and 1.96 (z_rho_Delta). For many pairs at once (the "clones" scenario, real data) z_rho is
+Significant means |z| above 1.96 for z_rho, z_rho_s and z_rho_Delta. For many pairs at once (the "clones" scenario, real data) z_rho is
 instead tested with Benjamini-Hochberg over all pairs scored (significant when q_rho <= 0.05), and z_rho_Delta with Benjamini-Hochberg over the
 pairs whose z_rho is significant (q_rho_Delta <= 0.05), as Stages I and III of the TwinScore procedure (`correction`, `fdr`; z_rho_s keeps its threshold). The twin-pair scenarios score one pre-specified pair per simulated system and use no correction by default.
 
-Cells used ([2026-11-22], `include_singletons=`): by default (False) only cells of clones with >= 2 cells are used, ranked among themselves,
-so rho, S, rho_s and rho_Delta describe the same cells and rho (= S) = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) holds exactly (unfloored h).
+Cells used (`include_singletons=`): by default (False) only cells of clones with >= 2 cells are used, ranked among themselves,
+so rho, rho_s and rho_Delta describe the same cells and rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) holds exactly (unfloored h).
 With several time points the cross-group sisters then no longer enter the statistics at t_a / t_b. include_singletons=True keeps every cell
 in the ranks and in rho (Stage I), as before 2026-11-22: more Stage I power when most cells are singletons (e.g. hPSC endo2: about half of the
 direction-tested pairs), but rho then describes other cells than the twin terms.
 
 Clones of any size (real data): `clone_twin_stats(x, y, clone)` and `clone_twin_stats_matrix(X, Y, clone)` take one value per cell and a
-clone label per cell (singletons allowed) instead of (N, 2) arrays and follow the TwinScore procedure of twinscore_pdf_candidates.py
+clone label per cell instead of (N, 2) arrays and follow the TwinScore procedure of twinscore_pdf_candidates.py
 (with include_singletons=True; by default the singletons are dropped first, see "Cells used"):
   ranks         clone-weighted mid-ranks over ALL cells (cell weight 1/n_c, so a singleton has weight 1)
-  twin terms    S, rho_s, U, h, rho_Delta from ALL within-clone cell pairs of clones with n_c >= 2, each clone's weight 1 split over its
+  twin terms    rho (twin cells), rho_s, U, h, rho_Delta from ALL within-clone cell pairs of clones with n_c >= 2, each clone's weight 1 split over its
                 P_c = n_c (n_c - 1) / 2 pairs; ranks centred over the twin cells
   Stage I       rho = clone-weighted Spearman correlation over all cells (singletons included);
                 sigma_rho = sqrt(sum_c [1/n_c + (1 - 1/n_c) h_x h_y]) / N_1                       (N_1 = number of clones, singletons too)
-  shared        z_rho_s = sign(S) rho_s / sigma_rho_s,  sigma_rho_s^2 = sum_{n_c>=2} [1 + S^2 + (n_c-2)(h_x+h_y) + (n_c^2-3n_c+3) h_x h_y] / (2 P_c) / N_t^2
+  shared        z_rho_s = sign(rho) rho_s / sigma_rho_s,  sigma_rho_s^2 = sum_{n_c>=2} [1 + rho^2 + (n_c-2)(h_x+h_y) + (n_c^2-3n_c+3) h_x h_y] / (2 P_c) / N_t^2
   unshared      z_rho_Delta = rho_Delta / sigma_D,  sigma_D^2 = sum_{n_c>=2} 1/(n_c - 1) / N_t^2                                (N_t = clones with n_c >= 2)
   h_x, h_y are floored at 0. For clones that all have two cells and no singletons these are exactly the formulas of `twin_stats`.
   The values are used as given: normalise (e.g. CP10k) before calling.
 
-Variance (`variance=`, every function that returns z-scores; [2026-11-18]; [2026-12-03] "sandwich" removed, see below):
-  "exact"     ([2026-11-22] default) z_rho and z_rho_s with the package SDs (formulas above); z_rho_Delta with the EXACT within-clone permutation
+Variance (`variance=`, every function that returns z-scores):
+  "exact"     (default) z_rho and z_rho_s with the package SDs (formulas above); z_rho_Delta with the EXACT within-clone permutation
               SD (null: inside every clone the values of one gene are permuted among its cells; ranks do not change)
                   sigma_D^2 = sum_{n_c>=2} 4 SS_x,c SS_y,c / (n_c - 1)^3 / (dd_x dd_y),   twins: sum d_x^2 d_y^2 / (sum d_x^2 sum d_y^2)
               (SS_x,c = within-clone sum of squares of x's ranks in clone c, dd_x = sum_c 2 SS_x,c / (n_c - 1)); it equals the package SD only
@@ -78,41 +79,14 @@ Variance (`variance=`, every function that returns z-scores; [2026-11-18]; [2026
               of shuffles, 1e4 up to max_shuffles = 1e5 by default; B_rho_Delta = shuffles used, 0 for the normal p). Benjamini-Hochberg and the
               inference scenario use p_rho_Delta. Cross-time correlation: z_dag = rho_dag / sigma_dag with the exact re-pairing SD
               sqrt(V V' / (m - 1)), which for ranks standardised over the m cross clones is 1 / sqrt(m - 1) (= the package value); the direction
-              test z_dir_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag^2 + sigma_rho_s_tb^2 - 2 sign(rho_dag) sign(rho_s) Cov) (z_dir, with Cov
+              test z_rho_dag_minus_rho_s_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag^2 + sigma_rho_s_tb^2 - 2 sign(rho_dag) sign(rho_s) Cov) (z_rho_dag_minus_rho_s, with Cov
               the delete-one-clone jackknife covariance of the two estimates, jackknife_covariance_rho_dag_rho_s; Cov = 0 when no clone is in both
               the cross group and the twin pairs at t_b, which holds for the random split of this function).
               Why: the package SD of rho_Delta assumes every clone has average spread and that the sizes of x's and y's within-clone differences
               are independent; with a zero floor (mutual repression) or branches (drift) it is wrong in either direction (simulations: package SD
               1.48x the true SD in mutual repression, exact 0.99x), and with few contributing clones the bell curve fails (FM01 pairs with n_eff < 10:
-              tails at |z| > 3.29 up to 4x nominal). The sandwich variance was not adopted (it collapses for rarely co-expressed genes) and was removed on 2026-12-03.
+              tails at |z| > 3.29 up to 4x nominal).
   "package"   (the default before 2026-11-22) the formulas above.
-  [2026-12-03 removed (user: "remove sandwich from the score entirely - it is a terrible estimate"); the former text:]
-  #   "sandwich"  the standard deviation of each correlation is estimated from the data (influence-function / sandwich variance), with
-  #               the independent unit as the observation: for rho one clone (singletons included), for rho_s and rho_Delta one
-  #               clone with n_c >= 2 (all its within-clone pairs together), for rho_dag one cross clone. For a correlation
-  #               r = mean(x y) of standardised values, u_unit = (sum of x y over the unit) - r (sum of x^2 + y^2 over the unit) / 2 with the
-  #               same weights as the estimate, and Var(r) = var(u) / (number of units). No distribution is assumed and the twin dependence
-  #               stays inside a unit, so no h correction is needed. sigma_rho, sigma_rho_s, sigma_D then hold the sandwich SDs and
-  #               z_rho = rho / sigma_rho, z_rho_s = sign(S) rho_s / sigma_rho_s, z_rho_Delta = rho_Delta / sigma_D, z_dag = rho_dag / sigma_dag.
-  #               With several time points it also adds sigma_dag_xy, sigma_dag_yx and the direction test
-  #               z_dir_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag_xy^2 + sigma_rho_s_tb^2) (z_dir_yx likewise); a direction is supported when
-  #               z_dir > 1.96 (the cross group and the twin pairs at t_b are different clones, so the variances add).
-  #               The point estimates (rho, S, rho_s, rho_Delta, rho_dag) are identical in both modes; only the standard deviations differ.
-  #               Low expression [2026-11-19]: when gene_x or gene_y is expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the
-  #               cells of a statistic, that pair uses the PACKAGE standard deviations instead (sigma_rho, sigma_rho_s, sigma_D from the formulas
-  #               above, sigma_dag = 1 / sqrt(N_cross - 1)), so all its z-scores and z_dir are package-based. The result also gets the column
-  #               low_expression (gene below the threshold in the cells used; twin_stats adds the key) and a warning names the genes.
-  #               Why: checked against the spread over independent simulated systems (figures 2-4) and a re-ranking clone bootstrap (parameter
-  #               scan, 2026-11-19): the sandwich matches both for well-expressed genes (ranking over all cells adds nothing measurable), but with
-  #               few expressed cells any data-based SD (sandwich or bootstrap) is unstable and often far too small: no-regulation false
-  #               positives 18-20% at <= 1% expressed cells, 6-9% at 1-2%, while the package formulas stay at ~5%.
-  #               # [2026-11-19 replaced: the flag only warned]
-  #               # Expression check: with "sandwich", a gene expressed (value > 0) in fewer than MIN_EXPRESSED_FRACTION (5%) of the cells used is
-  #               # flagged: the result gets the column low_expression (True when gene_x or gene_y is below the threshold; twin_stats adds the key
-  #               # low_expression) and a warning names the genes and asks to switch them to variance="package".
-  #               # Checked against the spread over independent simulated systems (figures 2-4 and the parameter scan): calibrated for
-  #               # z_rho_Delta and z_dir; for z_rho, z_rho_s and z_dag it is too small when a gene is almost never expressed (mean mRNA below
-  #               # about 0.02 per cell), which raises false positives there.
 
 Requires : numpy, pandas, scipy.
 Example  : from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
@@ -120,7 +94,6 @@ Example  : from twinfer.inference.covariance_decomposition_z_scores import infer
            result = infer_with_twinfer(table, ["gene_1_mRNA", "gene_2_mRNA"], time_points=[1, 20])     # two time points, with cross-correlation
            result = infer_with_twinfer(cells, panel, regulators=tfs, targets=genes)                    # real data: one row per cell, clone_id
 """
-# [2026-10-24 renamed: z_rho_delta, q_rho_delta, rho_delta and q_values_of_z_rho_delta to z_rho_Delta, q_rho_Delta, rho_Delta, q_values_of_z_rho_Delta]
 import json
 import os
 from datetime import datetime
@@ -131,18 +104,13 @@ import pandas as pd
 from scipy import sparse
 from scipy.stats import norm
 
-# STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "S", "C", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]   # [2026-11-18 renamed: C -> rho_s]
-STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "S", "rho_s", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]
-# VARIANCES = ("package", "sandwich")                                  # [2026-11-18] see "Variance" in the module header   # [2026-11-22 replaced: + "exact" (new default)]
-# VARIANCES = ("exact", "package", "sandwich")                       # [2026-11-22] see "Variance" in the module header   # [2026-12-03 replaced: sandwich removed]
-VARIANCES = ("exact", "package")                                     # [2026-12-03] see "Variance" in the module header (no "sandwich")
-DEFAULT_VARIANCE = "exact"                                           # [2026-11-22] new default (user decision 2026-11-22)
-# MIN_EXPRESSED_FRACTION = 0.05                                        # [2026-11-18] sandwich: genes expressed in fewer cells are flagged      [2026-12-03 removed with the sandwich variance]
-N_EFF_MIN = 20                                                       # [2026-11-22] exact: z_rho_Delta uses the normal p when n_eff >= N_EFF_MIN, else the shuffle p
-# SHUFFLE_START, SHUFFLE_MAX, SHUFFLE_CHUNK = 10_000, 1_000_000, 10_000  # [2026-11-22] adaptive number of within-clone shuffles   # [2026-11-22 replaced: cap 1e6 -> 1e5 (cost)]
-SHUFFLE_START, SHUFFLE_MAX, SHUFFLE_CHUNK = 10_000, 100_000, 10_000  # [2026-11-22] adaptive number of within-clone shuffles (see exact_shuffle_p_rho_Delta);
+STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "rho", "rho_s", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]
+VARIANCES = ("exact", "package")  # see "Variance" in the module header
+DEFAULT_VARIANCE = "exact"  # new default (user decision 2026-11-22)
+N_EFF_MIN = 20  # exact: z_rho_Delta uses the normal p when n_eff >= N_EFF_MIN, else the shuffle p
+SHUFFLE_START, SHUFFLE_MAX, SHUFFLE_CHUNK = 10_000, 100_000, 10_000  # adaptive number of within-clone shuffles (see exact_shuffle_p_rho_Delta);
                                                                      # default cap 1e5 (p floor ~1e-5; ~12 s per escalated pair in FM01), raise with max_shuffles
-SHUFFLE_MIN_EVENTS = 10                                              # [2026-11-22] escalate while fewer null values are at least as extreme as observed
+SHUFFLE_MIN_EVENTS = 10  # escalate while fewer null values are at least as extreme as observed
 
 
 def expressed_fraction(values):
@@ -150,29 +118,15 @@ def expressed_fraction(values):
     return (np.asarray(values, float) > 0).mean(axis=0)
 
 
-# def _warn_low_expression(genes, fractions):      [2026-12-03 removed with the sandwich variance (_warn_low_expression, _low_expressed)]
-    # """[2026-11-18] Warning for genes expressed in fewer than MIN_EXPRESSED_FRACTION of the cells under the sandwich variance."""
-    # import warnings
-    # low = [f"{g} ({100 * f:.1f}%)" for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION]
-    # if low:
-        # warnings.warn(f"variance='sandwich': {len(low)} gene(s) expressed in fewer than {100 * MIN_EXPRESSED_FRACTION:.0f}% of the cells: "
-                      # + ", ".join(low[:20]) + (" ..." if len(low) > 20 else "")
-                      # # + ". The sandwich standard deviation is unreliable for such genes (too small: false positives); switch their pairs to "
-                      # #   "variance='package'. Their pairs are marked in the column low_expression.", stacklevel=3)   # [2026-11-19 replaced: automatic package SD]
-                      # + ". The sandwich standard deviation is unreliable for such genes (too small: false positives), so their pairs use the "
                         # "package standard deviations; they are marked in the column low_expression.", stacklevel=3)
-    # return {g for g, f in zip(genes, fractions) if f < MIN_EXPRESSED_FRACTION}
 # 
 # 
-# def _low_expressed(*values):
-    # """[2026-11-19] True when any of the given value arrays has fewer than MIN_EXPRESSED_FRACTION of its cells > 0 (sandwich -> package SD)."""
-    # return bool(min(float(expressed_fraction(np.ravel(np.asarray(v, float)))) for v in values) < MIN_EXPRESSED_FRACTION)
 
 
 def _check_variance(variance):
+    """Raise ValueError unless ``variance`` is one of ``VARIANCES``."""
     if variance not in VARIANCES:
-        # raise ValueError(f"variance must be one of {VARIANCES}")      [2026-12-03 replaced: say that the sandwich variance was removed]
-        raise ValueError(f"variance must be one of {VARIANCES}" + (" (the sandwich variance was removed on 2026-12-03)" if variance == "sandwich" else ""))
+        raise ValueError(f"variance must be one of {VARIANCES}")
 
 
 def average_rank(values):
@@ -181,14 +135,12 @@ def average_rank(values):
     return (np.cumsum(counts) - counts + (counts + 1) / 2)[inverse]
 
 
-# def twin_stats(x, y):   # [2026-11-18 replaced: variance option]
-# def twin_stats(x, y, variance="package", warn=True):   # [2026-11-22 replaced: exact default]
 def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
     """Statistics of two genes in N twin pairs. x, y: arrays of shape (N, 2). Returns a dictionary with the keys of STAT_COLUMNS.
-    variance: "exact" ([2026-11-22] default: package SDs for rho and rho_s, exact within-pair SD of rho_Delta
+    variance: "exact" ( default: package SDs for rho and rho_s, exact within-pair SD of rho_Delta
     sqrt(sum d_x^2 d_y^2 / (sum d_x^2 sum d_y^2)), adds sigma_D, n_eff, p_rho_Delta, B_rho_Delta), "package" (the formulas of the module
-    header). [2026-12-03] "sandwich" removed.
-    warn: no effect since 2026-12-03 (it warned on low expression under the sandwich variance); kept so that calls with warn= still work."""
+    header).
+    warn: no effect; kept so that calls with warn= still work."""
     _check_variance(variance)
     n = len(x)
     rx = average_rank(x.ravel()).reshape(n, 2)
@@ -197,7 +149,7 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
     ry = ry - ry.mean()
     mean_product = lambda a, b: ((a * b).sum(1) / 2).mean()          # mean over the two sisters, then over the twin pairs
     norm = np.sqrt(mean_product(rx, rx) * mean_product(ry, ry))
-    S = ((rx[:, 0] * ry[:, 0] + rx[:, 1] * ry[:, 1]) / 2).mean() / norm
+    rho = ((rx[:, 0] * ry[:, 0] + rx[:, 1] * ry[:, 1]) / 2).mean() / norm
     C = ((rx[:, 0] * ry[:, 1] + rx[:, 1] * ry[:, 0]) / 2).mean() / norm
     h_x = (rx[:, 0] * rx[:, 1]).mean() / mean_product(rx, rx)
     h_y = (ry[:, 0] * ry[:, 1]).mean() / mean_product(ry, ry)
@@ -206,32 +158,20 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
     sigma_delta = 1 / np.sqrt(n)
     dx, dy = rx[:, 0] - rx[:, 1], ry[:, 0] - ry[:, 1]
     r_delta = (dx * dy).sum() / np.sqrt((dx ** 2).sum() * (dy ** 2).sum())
-    sigma_C = np.sqrt((1 + S * S + hx_pos * hy_pos) / (2 * n))
+    sigma_C = np.sqrt((1 + rho * rho + hx_pos * hy_pos) / (2 * n))
     extra = {}
-    if variance == "exact":                                          # [2026-11-22] same twin pairs as clones of two (same ranks and estimates)
+    if variance == "exact":  # same twin pairs as clones of two (same ranks and estimates)
         ex = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="exact",
                               include_singletons=True)
         sigma_delta = ex["sigma_D"]
         extra.update(sigma_D=sigma_delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], B_rho_Delta=ex["B_rho_Delta"],
-                     sigma_rho_s=sigma_C)                            # package SD of rho_s (needed for z_dir); sigma_C is the package value here
-    # if variance == "sandwich":                                       # [2026-11-18] same twin pairs as clones of two (same ranks and estimates)      [2026-12-03 removed: sandwich variance]
-        # sd = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="sandwich")
-        # # sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
-        # sigma_rho, sigma_C, sigma_delta = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]
-        # fractions = [float(expressed_fraction(np.ravel(x))), float(expressed_fraction(np.ravel(y)))]
-        # extra["low_expression"] = bool(min(fractions) < MIN_EXPRESSED_FRACTION)
-        # # extra["sigma_C"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir   # [2026-11-18 renamed: C -> rho_s]
-        # extra["sigma_rho_s"], extra["sigma_D"] = sigma_C, sigma_delta      # [2026-11-18] needed for the direction test z_dir
-        # if warn:
-            # _warn_low_expression(["x", "y"], fractions)
+                     sigma_rho_s=sigma_C)                            # package SD of rho_s (needed for z_rho_dag_minus_rho_s); sigma_C is the package value here
     return dict(**extra,
-        z_rho=S / sigma_rho,
-        # z_rho_s=np.sign(S) * C / np.sqrt((1 + S * S + hx_pos * hy_pos) / (2 * n)),   # [2026-11-18 replaced: sigma_C named, sandwich option]
-        z_rho_s=np.sign(S) * C / sigma_C,
+        z_rho=rho / sigma_rho,
+        z_rho_s=np.sign(rho) * C / sigma_C,
         z_rho_Delta=r_delta / sigma_delta,
-        # h_x=h_x, h_y=h_y, S=S, C=C, U=S - C, sigma_rho=sigma_rho,   # [2026-11-18 renamed: C -> rho_s]
-        h_x=h_x, h_y=h_y, S=S, rho_s=C, U=S - C, sigma_rho=sigma_rho,
-        A_s=C / sigma_rho, A_u=(S - C) / sigma_rho,
+        h_x=h_x, h_y=h_y, rho=rho, rho_s=C, U=rho - C, sigma_rho=sigma_rho,
+        A_s=C / sigma_rho, A_u=(rho - C) / sigma_rho,
         c=np.sqrt(max((1 - h_x) * (1 - h_y), 0.)) * sigma_delta / sigma_rho,
         r_delta=r_delta)
 
@@ -249,21 +189,12 @@ def sister_arrays(table, genes, time_step):
     return rows["clone_id"].values[::2], {gene: rows[gene].values.reshape(n, 2) for gene in genes}
 
 
-# def twin_stats_or_nan(x, y):   # [2026-11-18 replaced: variance option]
-# def twin_stats_or_nan(x, y, variance="package", warn=True):   # [2026-11-22 replaced: exact default]
 def twin_stats_or_nan(x, y, variance=DEFAULT_VARIANCE, warn=True):
     """Like twin_stats, but a gene without variance (no correlation defined) gives NaN for every statistic."""
     if x.std() == 0 or y.std() == 0:
-        # return {name: np.nan for name in STAT_COLUMNS}   # [2026-11-18 replaced: sandwich also returns low_expression]
-        # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True} if variance == "sandwich" else {})   # [2026-11-18 replaced: + sigma_C, sigma_D keys]
-        # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_C": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})   # [2026-11-18 renamed: C -> rho_s]
-        # return {name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_rho_s": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})   # [2026-11-22 replaced: + exact keys]
-        # return ({name: np.nan for name in STAT_COLUMNS} | ({"low_expression": True, "sigma_rho_s": np.nan, "sigma_D": np.nan} if variance == "sandwich" else {})
-        #         | ({"sigma_D": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "B_rho_Delta": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}))      [2026-12-03 replaced: sandwich removed]
         return ({name: np.nan for name in STAT_COLUMNS}
                 | ({"sigma_D": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "B_rho_Delta": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}))
     with np.errstate(all="ignore"):
-        # return twin_stats(x, y)
         return twin_stats(x, y, variance, warn)
 
 
@@ -295,22 +226,19 @@ def q_values_of_z_rho(z_rho):
     return benjamini_hochberg(2 * norm.sf(np.abs(np.atleast_1d(np.asarray(z_rho, float)))))
 
 
-# def q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr=0.05):   # [2026-11-22 replaced: optional p-values (exact variance: normal or shuffle p)]
 def q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr=0.05, p_rho_Delta=None):
     """BH q-values of z_rho_Delta (two-sided normal p-values), corrected over the pairs whose z_rho passes BH (q_rho <= fdr);
     NaN for the other pairs (as Stage III of the TwinScore procedure: BH over the Stage I pairs).
-    p_rho_Delta: [2026-11-22] p-values to use instead of the normal p (variance="exact": shuffle p for pairs with n_eff < N_EFF_MIN)."""
+    p_rho_Delta: p-values to use instead of the normal p (variance="exact": shuffle p for pairs with n_eff < N_EFF_MIN)."""
     z_rho_Delta = np.atleast_1d(np.asarray(z_rho_Delta, float))
     passing = q_values_of_z_rho(z_rho) <= fdr
     q = np.full(len(z_rho_Delta), np.nan)
-    # q[passing] = benjamini_hochberg(2 * norm.sf(np.abs(z_rho_Delta[passing])))   # [2026-11-22 replaced]
     p = 2 * norm.sf(np.abs(z_rho_Delta)) if p_rho_Delta is None else np.atleast_1d(np.asarray(p_rho_Delta, float))
     q[passing] = benjamini_hochberg(p[passing])
     return q
 
 
-# def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 2.326, 1.96), correction="none", fdr=0.05):   # [2026-11-22 replaced: + p_rho_Delta]
-def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 2.326, 1.96), correction="none", fdr=0.05, p_rho_Delta=None):
+def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1.96, 1.96), correction="none", fdr=0.05, p_rho_Delta=None):
     """Inference scenario (1-4) of each pair from its three z-scores (arrays or scalars); NaN in a needed z-score gives <NA>.
 
     Parameters
@@ -333,24 +261,17 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 2
     fdr : float
         q-value cut-off of the "bh" correction.
     p_rho_Delta : float or array, optional
-        [2026-11-22] p-values of z_rho_Delta to use instead of the normal p (variance="exact"): with "none", z_rho_Delta is significant
+        p-values of z_rho_Delta to use instead of the normal p (variance="exact"): with "none", z_rho_Delta is significant
         when p_rho_Delta < 2 P(Z > thresholds[2]) (the same level as |z| > thresholds[2]); with "bh" they enter the BH.
     """
     z_rho, z_rho_s, z_rho_Delta = (np.atleast_1d(np.asarray(z, float)) for z in (z_rho, z_rho_s, z_rho_Delta))
-    # [2026-10-23 replaced: z_rho can be tested with BH]
-    # sig_rho, sig_s, sig_delta = np.abs(z_rho) > thresholds[0], np.abs(z_rho_s) > thresholds[1], np.abs(z_rho_delta) > thresholds[2]
     if correction not in ("none", "bh"):
         raise ValueError('correction must be "none" or "bh"')
-    # [2026-10-23 replaced: z_rho_delta also tested with BH]
-    # sig_rho = (q_values_of_z_rho(z_rho) <= fdr) if correction == "bh" else (np.abs(z_rho) > thresholds[0])
-    # sig_s, sig_delta = np.abs(z_rho_s) > thresholds[1], np.abs(z_rho_delta) > thresholds[2]
     sig_s = np.abs(z_rho_s) > thresholds[1]
     if correction == "bh":
         sig_rho = q_values_of_z_rho(z_rho) <= fdr
-        # sig_delta = q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr) <= fdr          # NaN (z_rho not significant) -> False, not used   # [2026-11-22 replaced]
         sig_delta = q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr, p_rho_Delta) <= fdr   # NaN (z_rho not significant) -> False, not used
     else:
-        # sig_rho, sig_delta = np.abs(z_rho) > thresholds[0], np.abs(z_rho_Delta) > thresholds[2]   # [2026-11-22 replaced: + p_rho_Delta]
         sig_rho = np.abs(z_rho) > thresholds[0]
         if p_rho_Delta is None:
             sig_delta = np.abs(z_rho_Delta) > thresholds[2]
@@ -363,13 +284,6 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 2
     return result
 
 
-# [2026-10-23 replaced: correction (BH on z_rho) added]
-# def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101010, split=(1, 1, 2),
-#                        regulators=None, targets=None, chunk_x=100, chunk_y=300, z_thresholds=(1.96, 2.326, 1.96), n_permutations=1000):
-# [2026-10-23 replaced: cross_correlation_pairs added]
-#                        correction="auto", fdr=0.05):
-# [2026-10-24 replaced: save_to added]
-#                        correction="auto", fdr=0.05, cross_correlation_pairs="all"):
 def save_result(result, path, settings=None):
     """Write a result table to `path` (format from the extension: .csv, .csv.gz, .tsv, .tsv.gz or .parquet; folders are created).
     With `settings` (a dict), also write them to <path without extension>_settings.json. Returns the paths written."""
@@ -399,9 +313,9 @@ def save_result(result, path, settings=None):
 
 
 def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101010, split=(1, 1, 2),
-                       regulators=None, targets=None, chunk_x=100, chunk_y=300, z_thresholds=(1.96, 2.326, 1.96), n_permutations=1000,
+                       regulators=None, targets=None, chunk_x=100, chunk_y=300, z_thresholds=(1.96, 1.96, 1.96), n_permutations=1000,
                        correction="auto", fdr=0.05, cross_correlation_pairs="all", save_to=None, variance=DEFAULT_VARIANCE,
-                       include_singletons=False, max_shuffles=SHUFFLE_MAX):   # [2026-11-22] variance default "package" -> "exact"; include_singletons, max_shuffles added
+                       include_singletons=False, max_shuffles=SHUFFLE_MAX):  # variance default "package" -> "exact"; include_singletons, max_shuffles added
     """Score gene pairs with the covariance decomposition (and the cross-time correlation when there are several time points).
 
     Parameters
@@ -438,16 +352,16 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         "all" (default) every pair; "significant_rho" pairs whose z_rho is significant at t_b; "regulation" pairs in inference scenario
         2 or 3 at t_b. The other pairs get NaN in these columns (and skip the permutations).
     variance : {"exact", "package"}
-        How the standard deviations of the z-scores are computed (see "Variance" in the module header). [2026-11-22] "exact" (default):
+        How the standard deviations of the z-scores are computed (see "Variance" in the module header). "exact" (default):
         package SDs for rho and rho_s, the exact within-clone SD for rho_Delta with n_eff and p_rho_Delta (normal if n_eff >= N_EFF_MIN,
-        else exact shuffle p), the exact re-pairing SD for rho_dag, and z_dir with several time points. "package": the formulas of the module
-        header (the default before 2026-11-22). [2026-12-03] "sandwich" (data-based SDs, added 2026-11-18) removed.
+        else exact shuffle p), the exact re-pairing SD for rho_dag, and z_rho_dag_minus_rho_s with several time points. "package": the formulas of the module
+        header (the default before 2026-11-22).
     include_singletons : bool
-        [2026-11-22] False (default): z_rho and every other statistic use only cells of clones with >= 2 cells (ranked among themselves);
+        False (default): z_rho and every other statistic use only cells of clones with >= 2 cells (ranked among themselves);
         with several time points the cross-group sisters no longer enter the statistics at t_a / t_b. True: singletons (and the cross-group
         sisters) enter the ranks and z_rho as before 2026-11-22 (more power for Stage I when most cells are singletons).
     max_shuffles : int
-        [2026-11-22] "exact": cap of the adaptive within-clone shuffles for z_rho_Delta of pairs with n_eff < N_EFF_MIN (default 1e5, p floor ~1e-5).
+        "exact": cap of the adaptive within-clone shuffles for z_rho_Delta of pairs with n_eff < N_EFF_MIN (default 1e5, p floor ~1e-5).
     save_to : str, optional
         Path to save the result table (.csv, .csv.gz, .tsv, .tsv.gz or .parquet). The settings of the call (genes, time points,
         scenario, split, seed, thresholds, correction, permutations, cross-correlation pairs, date) are written next to it as
@@ -458,22 +372,18 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     pandas.DataFrame
         One row per gene pair (and time pair). Columns: gene_x, gene_y, t_a, [t_b,] the N of each group and the
         statistics. One time point: STAT_COLUMNS. Several time points: for each of t_a and t_b (suffix _ta / _tb) the clone-size statistics
-        (rho, S, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D, z_rho, z_rho_s, z_rho_Delta) of ALL cells measured at that time:
+        (rho, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D, z_rho, z_rho_s, z_rho_Delta) of ALL cells measured at that time:
         z_rho uses the twin pairs of that group (N_a / N_b, each a clone of 2) and the cross-group sister measured then (N_cross singletons),
         N_clones_ta / N_clones_tb in total; z_rho_s and z_rho_Delta use the twin pairs. Then rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx,
         delta (= |rho_dag_xy| - |rho_dag_yx| = gamma: > 0 = X -> Y stronger, < 0 = Y -> X stronger), z_gamma (delta minus the mean of its
         permutation null, divided by the null's standard deviation; only for pairs in inference scenario 3 at t_b, NaN otherwise) and p_delta (its two-sided permutation
-        p-value, null built from the absolute correlations). Clones: rho, S, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D,
+        p-value, null built from the absolute correlations). Clones: rho, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D,
         z_rho, z_rho_s, z_rho_Delta. Every scenario adds inference_scenario (q_rho, q_rho_Delta with correction="bh").
         A gene without variance gives NaN in the statistics of its pairs (and in the cross-time columns, including p_delta).
     """
     if save_to is not None:
         if not str(save_to).endswith((".csv", ".csv.gz", ".tsv", ".tsv.gz", ".parquet")):
             raise ValueError("save_to must end in .csv, .csv.gz, .tsv, .tsv.gz or .parquet")
-        # result = infer_with_twinfer(table, genes, time_points, scenario, seed, split, regulators, targets, chunk_x, chunk_y, z_thresholds,
-        #                             n_permutations, correction, fdr, cross_correlation_pairs)   # [2026-11-18 replaced: variance option]
-        # result = infer_with_twinfer(table, genes, time_points, scenario, seed, split, regulators, targets, chunk_x, chunk_y, z_thresholds,
-        #                             n_permutations, correction, fdr, cross_correlation_pairs, variance=variance)   # [2026-11-22 replaced: + include_singletons]
         result = infer_with_twinfer(table, genes, time_points, scenario, seed, split, regulators, targets, chunk_x, chunk_y, z_thresholds,
                                     n_permutations, correction, fdr, cross_correlation_pairs, variance=variance, include_singletons=include_singletons,
                                     max_shuffles=max_shuffles)
@@ -501,19 +411,9 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     for label, names in (("genes", genes), ("regulators", regulators), ("targets", targets)):
         if names is not None and len(set(names)) != len(list(names)):
             raise ValueError(f"duplicate names in {label}: " + ", ".join(sorted({n for n in names if list(names).count(n) > 1})))
-    # low_genes = set()      [2026-12-03 removed: expression check of the sandwich variance]
-    # if variance == "sandwich":                                       # [2026-11-18] expression check of the cells used
-        # cells_used = table if time_points is None or "time_step" not in table.columns else table[table["time_step"].isin(list(time_points))]
-        # names = list(dict.fromkeys(list(genes) + list(regulators or []) + list(targets or [])))
-        # low_genes = _warn_low_expression(names, expressed_fraction(cells_used[names].to_numpy(float)))
     if scenario == "clones":
-        # [2026-10-23 replaced: correction (BH on z_rho) added]
-        # return _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds)
-        # return _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr)   # [2026-11-18 replaced: variance]
-        # frame = _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance)   # [2026-11-22 replaced]
         frame = _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance, include_singletons,
                               max_shuffles)
-        # return _flag_low_expression(frame, low_genes, variance)      [2026-12-03 replaced: sandwich removed]
         return frame
     if time_points is None:
         raise ValueError("time_points is required for twin-pair tables")
@@ -522,87 +422,19 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     if len(time_points) == 1:
         clones, data = sister_arrays(table, genes, time_points[0])
         for gx, gy in combinations(genes, 2):
-            # rows.append(dict(gene_x=gx, gene_y=gy, t_a=time_points[0], N=len(clones), **twin_stats_or_nan(data[gx], data[gy])))   # [2026-11-18 replaced: variance]
             rows.append(dict(gene_x=gx, gene_y=gy, t_a=time_points[0], N=len(clones), **twin_stats_or_nan(data[gx], data[gy], variance, warn=False)))   # warned once above
         frame = pd.DataFrame(rows)
-        # [2026-10-23 replaced: correction (BH on z_rho) added]
-        # frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_delta, z_thresholds)
-        # return frame
-        p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None          # [2026-11-22] exact: p of z_rho_Delta
+        p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None  # exact: p of z_rho_Delta
         if correction == "bh":
             frame["q_rho"] = q_values_of_z_rho(frame.z_rho)
-            # frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr)   # [2026-11-22 replaced: + p]
             frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr, p_Delta)
-        # frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr)   # [2026-11-22 replaced: + p]
         frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
-        # return frame   # [2026-11-18 replaced: expression flag of the sandwich variance]
-        # return _flag_low_expression(frame.drop(columns=["low_expression"], errors="ignore"), low_genes, variance)      [2026-12-03 replaced: sandwich removed]
         return frame
 
-    # [2026-10-23 replaced: cross-time correlations can be limited to chosen pairs (cross_correlation_pairs); two passes]
-    # for t_a, t_b in combinations(time_points, 2):
-    #     rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
-    #     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
-    #     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
-    #     rng = np.random.RandomState(seed)
-    #     twins_a, twins_b, cross = _split_clones(both, split, rng)
-    #     sister_a = rng.randint(1, 3, len(cross))                    # which sister is measured at t_a; the other one at t_b
-    #     perm_rng = np.random.RandomState(seed + 1)
-    #     for gx, gy in combinations(genes, 2):
-    #         _, data_a = sister_arrays(table[table["clone_id"].isin(twins_a)], [gx, gy], t_a)
-    #         _, data_b = sister_arrays(table[table["clone_id"].isin(twins_b)], [gx, gy], t_b)
-    #         stats_a, stats_b = twin_stats_or_nan(data_a[gx], data_a[gy]), twin_stats_or_nan(data_b[gx], data_b[gy])
-    #         at_a = lambda gene: rows_a[gene].reindex(list(zip(cross, sister_a))).values
-    #         at_b = lambda gene: rows_b[gene].reindex(list(zip(cross, 3 - sister_a))).values
-    #         ranks = lambda v: (lambda r: r - r.mean())(average_rank(v))
-    #         xa, ya, xb, yb = ranks(at_a(gx)), ranks(at_a(gy)), ranks(at_b(gx)), ranks(at_b(gy))      # centred ranks, cross group
-    #         norm_xy, norm_yx = np.sqrt((xa ** 2).sum() * (yb ** 2).sum()), np.sqrt((ya ** 2).sum() * (xb ** 2).sum())
-    #         rho_xy, rho_yx = (xa * yb).sum() / norm_xy, (ya * xb).sum() / norm_yx
-    #         delta = rho_xy - rho_yx
-    #         null = np.empty(n_permutations)                          # permute which t_b measurement pairs with which t_a measurement
-    #         for k in range(n_permutations):
-    #             perm = perm_rng.permutation(len(cross))
-    #             null[k] = (xa * yb[perm]).sum() / norm_xy - (ya * xb[perm]).sum() / norm_yx
-    #         p_delta = (1 + np.sum(np.abs(null) >= abs(delta))) / (n_permutations + 1)
-    #         row = dict(gene_x=gx, gene_y=gy, t_a=t_a, t_b=t_b, N_a=len(twins_a), N_b=len(twins_b), N_cross=len(cross))
-    #         row.update({f"{name}_ta": value for name, value in stats_a.items()})
-    #         row.update({f"{name}_tb": value for name, value in stats_b.items()})
-    #         row.update(rho_dag_xy=rho_xy, rho_dag_yx=rho_yx, z_dag_xy=rho_xy * np.sqrt(len(cross) - 1), z_dag_yx=rho_yx * np.sqrt(len(cross) - 1),
-    #                    delta=delta, p_delta=p_delta)
-    #         rows.append(row)
-    # frame = pd.DataFrame(rows)
-    # for suffix in ("ta", "tb"):
-    #     # [2026-10-23 replaced: correction (BH on z_rho) added]
-    #     # frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_delta_{suffix}"], z_thresholds)
-    #     if correction == "bh":
-    #         frame[f"q_rho_{suffix}"] = q_values_of_z_rho(frame[f"z_rho_{suffix}"])
-    #         frame[f"q_rho_delta_{suffix}"] = q_values_of_z_rho_delta(frame[f"z_rho_delta_{suffix}"], frame[f"z_rho_{suffix}"], fdr)
     #     frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_delta_{suffix}"],
     #                                                                         z_thresholds, correction, fdr)
-    # return frame
-    # [2026-10-24 replaced: the statistics at t_a and t_b now use ALL cells measured at that time (the twin pairs of that group plus the
-    #  cross-group sister measured then, as singletons), with the clone-size statistics: z_rho over all of them, z_rho_s and z_rho_Delta
-    #  from the twin pairs. Previously only the twin pairs of each group were used (twin_stats).]
-    # contexts, rows = {}, []
-    # for t_a, t_b in combinations(time_points, 2):                   # pass 1: twin statistics of every pair at t_a and t_b
-    #     rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
-    #     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
-    #     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
-    #     rng = np.random.RandomState(seed)
-    #     twins_a, twins_b, cross = _split_clones(both, split, rng)
-    #     sister_a = rng.randint(1, 3, len(cross))                    # which sister is measured at t_a; the other one at t_b
-    #     contexts[(t_a, t_b)] = (rows_a, rows_b, cross, sister_a)
-    #     for gx, gy in combinations(genes, 2):
-    #         _, data_a = sister_arrays(table[table["clone_id"].isin(twins_a)], [gx, gy], t_a)
-    #         _, data_b = sister_arrays(table[table["clone_id"].isin(twins_b)], [gx, gy], t_b)
-    #         stats_a, stats_b = twin_stats_or_nan(data_a[gx], data_a[gy]), twin_stats_or_nan(data_b[gx], data_b[gy])
-    #         row = dict(gene_x=gx, gene_y=gy, t_a=t_a, t_b=t_b, N_a=len(twins_a), N_b=len(twins_b), N_cross=len(cross))
-    #         row.update({f"{name}_ta": value for name, value in stats_a.items()})
-    #         row.update({f"{name}_tb": value for name, value in stats_b.items()})
-    #         rows.append(row)
-    # frame = pd.DataFrame(rows)
     contexts, rows = {}, []
-    twins_of_tb = {}                                                 # [2026-11-22]
+    twins_of_tb = {}
     pair_index = list(combinations(range(len(genes)), 2))
     for t_a, t_b in combinations(time_points, 2):                   # pass 1: statistics of every pair at t_a and t_b
         rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
@@ -612,17 +444,14 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         twins_a, twins_b, cross = _split_clones(both, split, rng)
         sister_a = rng.randint(1, 3, len(cross))                    # which sister is measured at t_a; the other one at t_b
         contexts[(t_a, t_b)] = (rows_a, rows_b, cross, sister_a)
-        twins_of_tb[(t_a, t_b)] = twins_b                              # [2026-11-22] for the z_dir covariance (shared clones)
+        twins_of_tb[(t_a, t_b)] = twins_b  # for the z_rho_dag_minus_rho_s covariance (shared clones)
         stats = {}
         for suffix, rows_t, twins, cross_sister in (("ta", rows_a, twins_a, sister_a), ("tb", rows_b, twins_b, 3 - sister_a)):
             # all cells measured at this time: both sisters of its twin pairs (clones of 2) + one sister of each cross pair (singletons)
-            # measured = list(zip(np.repeat(twins, 2), np.tile([1, 2], len(twins)))) + list(zip(cross, cross_sister))   # [2026-11-22 replaced: twins only by default]
             measured = list(zip(np.repeat(twins, 2), np.tile([1, 2], len(twins)))) + (list(zip(cross, cross_sister)) if include_singletons else [])
             cells = rows_t.reindex(measured)
             values = cells[list(genes)].to_numpy(float)
             with np.errstate(all="ignore"):
-                # stats[suffix] = clone_twin_stats_matrix(values, values, cells.index.get_level_values(0).to_numpy())   # [2026-11-18 replaced: variance]
-                # stats[suffix] = clone_twin_stats_matrix(values, values, cells.index.get_level_values(0).to_numpy(), variance=variance)   # [2026-11-22 replaced]
                 stats[suffix] = clone_twin_stats_matrix(values, values, cells.index.get_level_values(0).to_numpy(), variance=variance,
                                                         include_singletons=True, shuffle_seed=seed, max_shuffles=max_shuffles)   # the cells are chosen above
             constant = values.std(axis=0) == 0                       # a gene without variance: no correlation defined
@@ -630,7 +459,6 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
                 stats[suffix][key] = np.where(constant[:, None] | constant[None, :], np.nan, stats[suffix][key])
         for i, j in pair_index:
             row = dict(gene_x=genes[i], gene_y=genes[j], t_a=t_a, t_b=t_b, N_a=len(twins_a), N_b=len(twins_b), N_cross=len(cross),
-                       # N_clones_ta=len(twins_a) + len(cross), N_clones_tb=len(twins_b) + len(cross))   # [2026-11-22 replaced: twins only by default]
                        N_clones_ta=len(twins_a) + (len(cross) if include_singletons else 0), N_clones_tb=len(twins_b) + (len(cross) if include_singletons else 0))
             for suffix in ("ta", "tb"):
                 row.update({f"{name}_{suffix}": float(matrix[i, j]) for name, matrix in stats[suffix].items()})
@@ -638,13 +466,11 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     frame = pd.DataFrame(rows)
     stat_columns = list(frame.columns)
     for suffix in ("ta", "tb"):
-        p_Delta = frame[f"p_rho_Delta_{suffix}"] if f"p_rho_Delta_{suffix}" in frame else None   # [2026-11-22] exact: p of z_rho_Delta
+        p_Delta = frame[f"p_rho_Delta_{suffix}"] if f"p_rho_Delta_{suffix}" in frame else None  # exact: p of z_rho_Delta
         if correction == "bh":
             frame[f"q_rho_{suffix}"] = q_values_of_z_rho(frame[f"z_rho_{suffix}"])
-            # frame[f"q_rho_Delta_{suffix}"] = q_values_of_z_rho_Delta(frame[f"z_rho_Delta_{suffix}"], frame[f"z_rho_{suffix}"], fdr)   # [2026-11-22 replaced: + p]
             frame[f"q_rho_Delta_{suffix}"] = q_values_of_z_rho_Delta(frame[f"z_rho_Delta_{suffix}"], frame[f"z_rho_{suffix}"], fdr, p_Delta)
         # frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_Delta_{suffix}"],
-        #                                                                     z_thresholds, correction, fdr)   # [2026-11-22 replaced: + p]
         frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_Delta_{suffix}"],
                                                                             z_thresholds, correction, fdr, p_Delta)
     if cross_correlation_pairs == "all":
@@ -653,13 +479,9 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         chosen = (frame["q_rho_tb"] <= fdr).to_numpy() if correction == "bh" else (np.abs(frame["z_rho_tb"]) > z_thresholds[0]).to_numpy()
     else:                                                            # "regulation": scenario 2 or 3 at t_b
         chosen = frame["inference_scenario_tb"].isin([2, 3]).fillna(False).to_numpy(dtype=bool)
-    # [2026-11-01 replaced: z_gamma added (z-score of delta against its permutation null)]
-    # cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta"]
     cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta", "z_gamma"]
-    # if variance == "sandwich":                                       # [2026-11-18] sandwich SDs of rho_dag and the direction test      [2026-12-03 removed: sandwich variance]
-        # cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "z_dir_xy", "z_dir_yx"]
-    if variance == "exact":                                          # [2026-11-22] exact re-pairing SD of rho_dag, z_dir with covariance
-        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "cov_dir_xy", "cov_dir_yx", "z_dir_xy", "z_dir_yx"]
+    if variance == "exact":  # exact re-pairing SD of rho_dag, z_rho_dag_minus_rho_s with covariance
+        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "cov_dir_xy", "cov_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
     for column in cross_columns:
         frame[column] = np.nan
     ranks = lambda v: (lambda r: r - r.mean())(average_rank(v))
@@ -671,21 +493,11 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
             gx, gy = frame.at[i, "gene_x"], frame.at[i, "gene_y"]
             xa, ya, xb, yb = ranks(at_a(gx)), ranks(at_a(gy)), ranks(at_b(gx)), ranks(at_b(gy))      # centred ranks, cross group
             norm_xy, norm_yx = np.sqrt((xa ** 2).sum() * (yb ** 2).sum()), np.sqrt((ya ** 2).sum() * (xb ** 2).sum())
-            # [2026-10-24 added: a gene without variance in the cross group has no cross-time correlation; before, its p_delta came out as
-            #  1 / (n_permutations + 1) because every comparison with NaN is False. The permutations are still drawn so that the random
-            #  stream, and with it the p_delta of every other pair, is unchanged.]
             if norm_xy == 0 or norm_yx == 0:
                 for k in range(n_permutations):
                     perm_rng.permutation(len(cross))
                 continue
             rho_xy, rho_yx = (xa * yb).sum() / norm_xy, (ya * xb).sum() / norm_yx
-            # [2026-10-24 replaced: delta compares the magnitudes |rho_dag|, so that a repression (negative rho_dag) points the same way
-            #  as an activation; the null is built from absolute correlations too (same permutations, same seed)]
-            # delta = rho_xy - rho_yx
-            # null = np.empty(n_permutations)                          # permute which t_b measurement pairs with which t_a measurement
-            # for k in range(n_permutations):
-            #     perm = perm_rng.permutation(len(cross))
-            #     null[k] = (xa * yb[perm]).sum() / norm_xy - (ya * xb[perm]).sum() / norm_yx
             delta = abs(rho_xy) - abs(rho_yx)
             null = np.empty(n_permutations)                          # permute which t_b measurement pairs with which t_a measurement
             for k in range(n_permutations):
@@ -696,23 +508,9 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
             # only for pairs in inference scenario 3 at t_b (regulation + heterogeneity, where both cross-time correlations can be significant
             # for a single edge); NaN for every other pair, with fewer than 2 permutations, or with a null without spread
             null_sd = null.std(ddof=1) if n_permutations > 1 else 0.
-            # z_gamma = (delta - null.mean()) / null_sd if (null_sd > 0 and frame.at[i, "inference_scenario_tb"] == 3) else np.nan   # [2026-11-01 replaced: a missing scenario label (NA) made the condition ambiguous]
             in_scenario_3 = bool(pd.notna(frame.at[i, "inference_scenario_tb"]) and frame.at[i, "inference_scenario_tb"] == 3)
             z_gamma = (delta - null.mean()) / null_sd if (null_sd > 0 and in_scenario_3) else np.nan
-            # frame.loc[i, cross_columns] = [rho_xy, rho_yx, rho_xy * np.sqrt(len(cross) - 1), rho_yx * np.sqrt(len(cross) - 1), delta, p_delta]
-            # [2026-11-18 replaced: variance option (sandwich SD of rho_dag, direction test z_dir)]
-#           frame.loc[i, cross_columns] = [rho_xy, rho_yx, rho_xy * np.sqrt(len(cross) - 1), rho_yx * np.sqrt(len(cross) - 1), delta, p_delta, z_gamma]
             values = [rho_xy, rho_yx, rho_xy * np.sqrt(len(cross) - 1), rho_yx * np.sqrt(len(cross) - 1), delta, p_delta, z_gamma]
-            # if variance == "sandwich":      [2026-12-03 removed: sandwich variance]
-                # sd_xy, sd_yx = _sandwich_sd_of_correlation(xa, yb), _sandwich_sd_of_correlation(ya, xb)
-                # if _low_expressed(at_a(gx), at_a(gy), at_b(gx), at_b(gy)):   # [2026-11-19] low expression in the cross cells: package SD
-                    # sd_xy = sd_yx = 1 / np.sqrt(len(cross) - 1)
-                # # sd_C = frame.at[i, "sigma_C_tb"]   # [2026-11-18 renamed: C -> rho_s]
-                # sd_C = frame.at[i, "sigma_rho_s_tb"]
-                # # c_tb = abs(frame.at[i, "C_tb"])   # [2026-11-18 renamed: C -> rho_s]
-                # c_tb = abs(frame.at[i, "rho_s_tb"])
-                # values[2], values[3] = rho_xy / sd_xy, rho_yx / sd_yx
-                # values += [sd_xy, sd_yx, (abs(rho_xy) - c_tb) / np.sqrt(sd_xy ** 2 + sd_C ** 2), (abs(rho_yx) - c_tb) / np.sqrt(sd_yx ** 2 + sd_C ** 2)]
             if variance == "exact":
                 # exact re-pairing SD of rho_dag: sqrt(V V' / (m - 1)) with V, V' the variances of the standardised cross-group ranks = 1,
                 # i.e. 1 / sqrt(N_cross - 1) (= the package value; z_dag unchanged)
@@ -720,15 +518,13 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
                 cov_xy = jackknife_covariance_rho_dag_rho_s(cross, None, twins_of_tb[(t_a, t_b)], None)   # 0: cross group and twins at t_b are different clones
                 cov_yx = cov_xy
                 rs_tb, sd_rs = frame.at[i, "rho_s_tb"], frame.at[i, "sigma_rho_s_tb"]
-                values += [sd_dag, sd_dag, cov_xy, cov_yx, z_dir(rho_xy, rs_tb, sd_dag, sd_rs, cov_xy), z_dir(rho_yx, rs_tb, sd_dag, sd_rs, cov_yx)]
+                values += [sd_dag, sd_dag, cov_xy, cov_yx, z_rho_dag_minus_rho_s(rho_xy, rs_tb, sd_dag, sd_rs, cov_xy), z_rho_dag_minus_rho_s(rho_yx, rs_tb, sd_dag, sd_rs, cov_yx)]
             frame.loc[i, cross_columns] = values
-    # return frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]]   # [2026-11-18 replaced: expression flag]
-    # return _flag_low_expression(frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]], low_genes, variance)      [2026-12-03 replaced: sandwich removed]
     return frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]]
 
 
 def jackknife_covariance_rho_dag_rho_s(cross_clones, cross_terms, twin_clones, twin_terms):
-    """[2026-11-22] Delete-one-clone jackknife covariance of rho_dag (cross clones) and rho_s (twin clones at t_b), for z_dir.
+    """Delete-one-clone jackknife covariance of rho_dag (cross clones) and rho_s (twin clones at t_b), for z_rho_dag_minus_rho_s.
 
     rho_dag = sum_c ab_c / sqrt(sum_c aa_c sum_c bb_c) over the cross clones and rho_s = sum_c cxy_c / sqrt(sum_c mx_c sum_c my_c) over the
     twin clones (per-clone sums of centred ranks, ranks fixed). Deleting clone c removes its terms from whichever estimate it is in; over the
@@ -752,27 +548,15 @@ def jackknife_covariance_rho_dag_rho_s(cross_clones, cross_terms, twin_clones, t
     return float((n - 1) / n * ((dag - dag.mean()) * (rs - rs.mean())).sum())
 
 
-def z_dir(rho_dag, rho_s, sd_dag, sd_rho_s, cov=0.0):
-    """[2026-11-22] Direction test z_dir = (|rho_dag| - |rho_s|) / sqrt(sd_dag^2 + sd_rho_s^2 - 2 sign(rho_dag) sign(rho_s) cov)
+def z_rho_dag_minus_rho_s(rho_dag, rho_s, sd_dag, sd_rho_s, cov=0.0):
+    """Direction test z_rho_dag_minus_rho_s = (|rho_dag| - |rho_s|) / sqrt(sd_dag^2 + sd_rho_s^2 - 2 sign(rho_dag) sign(rho_s) cov)
     (Var(|A| - |B|) to first order; cov from jackknife_covariance_rho_dag_rho_s, 0 when the clone sets are disjoint)."""
     var = sd_dag ** 2 + sd_rho_s ** 2 - 2 * np.sign(rho_dag) * np.sign(rho_s) * cov
     return (np.abs(rho_dag) - np.abs(rho_s)) / np.sqrt(var)
 
 
-# def _flag_low_expression(frame, low_genes, variance):      [2026-12-03 removed with the sandwich variance (_flag_low_expression, _sandwich_sd_of_correlation)]
-    # """[2026-11-18] Sandwich variance: column low_expression = gene_x or gene_y expressed in fewer than MIN_EXPRESSED_FRACTION of the cells."""
-    # if variance == "sandwich":
-        # frame = frame.copy()                                         # (a slice of the result: avoid pandas' chained-assignment warning)
-        # frame["low_expression"] = frame["gene_x"].isin(low_genes) | frame["gene_y"].isin(low_genes)
-    # return frame
 # 
 # 
-# def _sandwich_sd_of_correlation(a, b):
-    # """[2026-11-18] Sandwich SD of the correlation of two arrays of centred ranks of independent units (one value each)."""
-    # x, y = a / np.sqrt((a ** 2).mean()), b / np.sqrt((b ** 2).mean())
-    # r = (x * y).mean()
-    # u = x * y - r * (x ** 2 + y ** 2) / 2
-    # return np.sqrt(u.var(ddof=1) / len(u))
 # 
 # 
 # # ---------------------------------------------------------------------------- clones of any size, singletons included
@@ -792,6 +576,7 @@ class CloneStructure:
     """
 
     def __init__(self, clone):
+        """Build the clone structure from one clone label per cell: cell weights, clone counts, within-clone cell pairs and their weights, and the constants of the variances (see the class docstring)."""
         clone = np.asarray(clone)
         labels, inverse = np.unique(clone, return_inverse=True)
         size = np.bincount(inverse).astype(float)
@@ -811,7 +596,7 @@ class CloneStructure:
             i, j = np.triu_indices(n, 1)
             ia.append(order[start + i]); ib.append(order[start + j]); wp.append(np.full(len(i), 1.0 / (n * (n - 1) / 2)))
         self.ia, self.ib, self.wp = np.concatenate(ia), np.concatenate(ib), np.concatenate(wp)
-        # [2026-11-18] units of the sandwich variance: clone of every cell (all clones) and twin clone (0 .. Nt-1) of every within-clone pair
+        # clone of every cell (all clones) and twin clone (0 .. Nt-1) of every within-clone pair
         self.clone_of_cell = inverse
         self.twin_clone_of_pair = np.repeat(np.arange(self.Nt), pairs_per_clone.astype(int))
         self.A_rho, self.B_rho = float((1.0 / size).sum()), float((1.0 - 1.0 / size).sum())
@@ -819,21 +604,21 @@ class CloneStructure:
         self.a1 = float(((n_twin - 2) / (2 * pairs_per_clone)).sum())
         self.a2 = float(((n_twin ** 2 - 3 * n_twin + 3) / (2 * pairs_per_clone)).sum())
         self.sigma_D = np.sqrt((1.0 / (n_twin - 1)).sum()) / self.Nt
-        # [2026-11-22] exact within-clone SD of rho_Delta and its shuffle p: size and cells of every twin clone (same order as twin_clone_of_pair)
+        # exact within-clone SD of rho_Delta and its shuffle p: size and cells of every twin clone (same order as twin_clone_of_pair)
         self.twin_sizes = n_twin
         self.twin_members = [order[start:start + n] for start, n in zip(starts[twin], size[twin].astype(int))]
         self._shuffle_bank = None                                    # shared batch of within-clone permutations, built on first use
 
 
 def drop_singletons(clone):
-    """[2026-11-22] Boolean mask of the cells whose clone has two or more cells (twins-only statistics, include_singletons=False)."""
+    """Boolean mask of the cells whose clone has two or more cells (twins-only statistics, include_singletons=False)."""
     clone = np.asarray(clone)
     _, inverse, counts = np.unique(clone, return_inverse=True, return_counts=True)
     return counts[inverse] >= 2
 
 
 def _draw_permutations(rng, sizes_by_group, n_draws):
-    """[2026-11-22] Within-clone permutations for n_draws shuffles, in bulk: {"signs": (n_draws, k2) +-1 int8 for the clones of 2 cells,
+    """Within-clone permutations for n_draws shuffles, in bulk: {"signs": (n_draws, k2) +-1 int8 for the clones of 2 cells,
     n: (n_draws, k_n, n) int16 permutation indices for the k_n clones of n > 2 cells} (argsort of a random matrix, one call per clone size)."""
     out = {}
     for n, k in sizes_by_group.items():
@@ -847,7 +632,7 @@ def _draw_permutations(rng, sizes_by_group, n_draws):
 
 
 def _null_sums(perms, twin_terms, groups):
-    """[2026-11-22] Null values of sum_c 2/(n_c - 1) x~_c . y~_perm(c) for a batch of permutations.
+    """Null values of sum_c 2/(n_c - 1) x~_c . y~_perm(c) for a batch of permutations.
     twin_terms: (positions among the 2-cell clones, 4 x~_1 y~_1); groups: {n: (positions among the n-cell clones, x~ (k, n), y~ (k, n))}."""
     pos2, t2 = twin_terms
     n_draws = next(iter(perms.values())).shape[0]
@@ -862,7 +647,7 @@ def _null_sums(perms, twin_terms, groups):
 
 
 def exact_shuffle_p_rho_Delta(structure, rx, ry, seed=0, key=(0, 0), max_shuffles=SHUFFLE_MAX):
-    """[2026-11-22] Exact within-clone permutation p-value of rho_Delta for one gene pair (two-sided), adaptive number of shuffles.
+    """Exact within-clone permutation p-value of rho_Delta for one gene pair (two-sided), adaptive number of shuffles.
 
     Null: inside every clone the y values are permuted among its cells (x fixed); ranks are fixed under this shuffle, so each shuffle is a
     Pearson-type sum on fixed centred ranks: T* = sum_c 2/(n_c - 1) x~_c . y~_perm(c) (2-cell clones: a random sign). Only clones where both
@@ -918,86 +703,40 @@ def _gene_block(structure, values):
     M = (s.wp[:, None] * 0.5 * (ra ** 2 + rb ** 2)).sum(0)
     h = np.maximum(0.0, (s.wp[:, None] * ra * rb).sum(0) / M)
     Rc = R - (s.w[:, None] * R).sum(0) / s.w.sum()
-    # return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=(s.w[:, None] * Rc ** 2).sum(0), d=ra - rb, dd=(s.wp[:, None] * (ra - rb) ** 2).sum(0))   # [2026-11-19 replaced: + frac]
-    # return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=(s.w[:, None] * Rc ** 2).sum(0), d=ra - rb, dd=(s.wp[:, None] * (ra - rb) ** 2).sum(0),
-    #             frac=expressed_fraction(values))                    # [2026-11-19] fraction of cells > 0 (low-expression fallback of the sandwich)   # [2026-11-22 replaced: + R, Cd]
     d = ra - rb
     Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
     return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=(s.w[:, None] * Rc ** 2).sum(0), d=d, dd=(s.wp[:, None] * d ** 2).sum(0),
-                # frac=expressed_fraction(values),                  # [2026-11-19] fraction of cells > 0 (low-expression fallback of the sandwich)      [2026-12-03 removed with the sandwich]
-                R=R,                                                # [2026-11-22] cell ranks (shuffle p of rho_Delta)
-                Cd=np.asarray(Gp @ d ** 2))                         # [2026-11-22] per twin clone: sum of squared within-clone rank differences = n_c SS_c
+                R=R,  # cell ranks (shuffle p of rho_Delta)
+                Cd=np.asarray(Gp @ d ** 2))  # per twin clone: sum of squared within-clone rank differences = n_c SS_c
 
 
-# def _sandwich_sds(s, bx, by, rho, C, rho_Delta):      [2026-12-03 removed: sandwich variance]
-    # """[2026-11-18] Sandwich SDs (nx, ny) of rho (unit = clone), rho_s and rho_Delta (unit = twin clone) of every pair of two gene blocks.
-    # For each statistic r = sum(weight * x * y) / (number of units) of standardised values, u_unit = sum over the unit of weight * (x y - r (x^2 + y^2) / 2),
-    # Var(r) = var(u) / (number of units)."""
-    # G = sparse.csr_matrix((np.ones(s.n_cells), (s.clone_of_cell, np.arange(s.n_cells))), shape=(s.N1, s.n_cells))
-    # Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
-    # w, wp = s.w[:, None], s.wp[:, None]
-    # xc, yc = bx["Rc"] / np.sqrt(bx["v"] / s.N1), by["Rc"] / np.sqrt(by["v"] / s.N1)
-    # xa, xb = bx["ra"] / np.sqrt(bx["M"] / s.Nt), bx["rb"] / np.sqrt(bx["M"] / s.Nt)
-    # ya, yb = by["ra"] / np.sqrt(by["M"] / s.Nt), by["rb"] / np.sqrt(by["M"] / s.Nt)
-    # px, py = bx["d"] / np.sqrt(bx["dd"] / s.Nt), by["d"] / np.sqrt(by["dd"] / s.Nt)
-    # sq_c_y = G @ (w * yc ** 2)
-    # sq_t_y = Gp @ (wp * 0.5 * (ya ** 2 + yb ** 2))
-    # sq_d_y = Gp @ (wp * py ** 2)
-    # # out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_C", "sigma_D")}   # [2026-11-18 renamed: C -> rho_s]
-    # out = {k: np.empty(rho.shape) for k in ("sigma_rho", "sigma_rho_s", "sigma_D")}
-    # for i in range(xc.shape[1]):
-        # u = G @ (w * xc[:, [i]] * yc) - rho[i] * ((G @ (w[:, 0] * xc[:, i] ** 2))[:, None] + sq_c_y) / 2
-        # out["sigma_rho"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.N1)
-        # u = Gp @ (wp * 0.5 * (xa[:, [i]] * yb + xb[:, [i]] * ya)) - C[i] * ((Gp @ (wp[:, 0] * 0.5 * (xa[:, i] ** 2 + xb[:, i] ** 2)))[:, None] + sq_t_y) / 2
-        # # out["sigma_C"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)   # [2026-11-18 renamed: C -> rho_s]
-        # out["sigma_rho_s"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
-        # u = Gp @ (wp * px[:, [i]] * py) - rho_Delta[i] * ((Gp @ (wp[:, 0] * px[:, i] ** 2))[:, None] + sq_d_y) / 2
-        # out["sigma_D"][i] = np.sqrt(u.var(axis=0, ddof=1) / s.Nt)
-    # return out
-
-
-# def _pair_matrices(s, bx, by):   # [2026-11-18 replaced: variance option]
 def _pair_matrices(s, bx, by, variance="package"):
     """Statistics of every pair between two gene blocks (see _gene_block); dict of (nx, ny) arrays."""
     wp, w = s.wp[:, None], s.w[:, None]
     rho = ((bx["Rc"] * w).T @ by["Rc"]) / np.sqrt(np.outer(bx["v"], by["v"]))
     norm = np.sqrt(np.outer(bx["M"], by["M"]))
+    # S: correlation over the twin cells only (internal; not returned). It equals the returned rho unless include_singletons=True, where rho uses all cells.
     S = 0.5 * ((bx["ra"] * wp).T @ by["ra"] + (bx["rb"] * wp).T @ by["rb"]) / norm
     C = 0.5 * ((bx["ra"] * wp).T @ by["rb"] + (bx["rb"] * wp).T @ by["ra"]) / norm
     rho_Delta = ((bx["d"] * wp).T @ by["d"]) / np.sqrt(np.outer(bx["dd"], by["dd"]))
     hx, hy = bx["h"][:, None], by["h"][None, :]
     sigma_rho = np.sqrt(s.A_rho + s.B_rho * hx * hy) / s.N1
     sigma_C = np.sqrt((1 + S ** 2) * s.a0 + (hx + hy) * s.a1 + hx * hy * s.a2) / s.Nt
-    # return dict(rho=rho, S=S, C=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),
-    #             sigma_rho=sigma_rho, sigma_C=sigma_C, sigma_D=np.full(S.shape, s.sigma_D),
-    #             z_rho=rho / sigma_rho, z_rho_s=np.sign(S) * C / sigma_C, z_rho_Delta=rho_Delta / s.sigma_D)   # [2026-11-18 replaced: variance option]
     sigma_D = np.full(S.shape, s.sigma_D)
-    # if variance == "sandwich":      [2026-12-03 removed: sandwich variance]
-        # with np.errstate(all="ignore"):
-            # sd = _sandwich_sds(s, bx, by, rho, C, rho_Delta)
-        # # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_C"], sd["sigma_D"]   # [2026-11-18 renamed: C -> rho_s]
-        # # sigma_rho, sigma_C, sigma_D = sd["sigma_rho"], sd["sigma_rho_s"], sd["sigma_D"]   # [2026-11-19 replaced: package SD for low-expressed genes]
-        # low = (bx["frac"] < MIN_EXPRESSED_FRACTION)[:, None] | (by["frac"] < MIN_EXPRESSED_FRACTION)[None, :]
-        # sigma_rho, sigma_C, sigma_D = (np.where(low, package_sd, sd[key]) for package_sd, key in
                                        # ((sigma_rho, "sigma_rho"), (sigma_C, "sigma_rho_s"), (sigma_D, "sigma_D")))
     extra = {}
-    if variance == "exact":                                          # [2026-11-22] exact within-clone permutation SD of rho_Delta + n_eff
+    if variance == "exact":  # exact within-clone permutation SD of rho_Delta + n_eff
         a = 4.0 / (s.twin_sizes ** 2 * (s.twin_sizes - 1) ** 3)       # v_c = 4 SS_x SS_y / (n_c - 1)^3 with SS = Cd / n_c
         sum_v = (bx["Cd"] * a[:, None]).T @ by["Cd"]
         sum_v2 = (bx["Cd"] ** 2 * a[:, None] ** 2).T @ by["Cd"] ** 2
         with np.errstate(all="ignore"):
             sigma_D = np.sqrt(sum_v / np.outer(bx["dd"], by["dd"]))
             extra["n_eff"] = sum_v ** 2 / sum_v2
-    # return dict(rho=rho, S=S, C=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),   # [2026-11-18 renamed: C -> rho_s]
-    # return dict(rho=rho, S=S, rho_s=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),   # [2026-11-22 replaced: + n_eff (exact)]
-    return dict(rho=rho, S=S, rho_s=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),
-                # sigma_rho=sigma_rho, sigma_C=sigma_C, sigma_D=sigma_D,   # [2026-11-18 renamed: C -> rho_s]
+    return dict(rho=rho, rho_s=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),
                 sigma_rho=sigma_rho, sigma_rho_s=sigma_C, sigma_D=sigma_D,
                 z_rho=rho / sigma_rho, z_rho_s=np.sign(S) * C / sigma_C, z_rho_Delta=rho_Delta / sigma_D, **extra)
 
 
-# def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None):   # [2026-11-18 replaced: variance option]
-# def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, variance="package"):   # [2026-11-22 replaced: exact default, include_singletons]
 def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, variance=DEFAULT_VARIANCE, include_singletons=False, shuffle_seed=0,
                             max_shuffles=SHUFFLE_MAX):
     """Statistics of every pair (column of X, column of Y) for cells with clone labels.
@@ -1012,28 +751,28 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
     keys : list of str, optional
         Which statistics to return (default all).
     variance : {"exact", "package"}
-        Standard deviations of the z-scores (see "Variance" in the module header). [2026-11-22] "exact" (default): package SDs for rho and
+        Standard deviations of the z-scores (see "Variance" in the module header). "exact" (default): package SDs for rho and
         rho_s, the exact within-clone permutation SD for rho_Delta, plus n_eff and the p-value of z_rho_Delta (p_rho_Delta: normal if
         n_eff >= N_EFF_MIN, else exact shuffle p; B_rho_Delta = number of shuffles, 0 for the normal p). "package": the package formulas
-        throughout (before 2026-11-22 the default). [2026-12-03] "sandwich" (data-based SDs) removed.
+        throughout (before 2026-11-22 the default).
     include_singletons : bool
-        [2026-11-22] False (default): only cells of clones with >= 2 cells are used (ranks among them), so rho, S, rho_s and rho_Delta describe
+        False (default): only cells of clones with >= 2 cells are used (ranks among them), so rho, rho_s and rho_Delta describe
         the same cells and rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) exactly (h unfloored). True: every cell (singletons too) enters
         the ranks and rho (Stage I) as before 2026-11-22.
     shuffle_seed : int
-        [2026-11-22] Seed of the within-clone shuffles (exact variance, pairs with n_eff < N_EFF_MIN).
+        Seed of the within-clone shuffles (exact variance, pairs with n_eff < N_EFF_MIN).
     max_shuffles : int
-        [2026-11-22] Cap of the adaptive number of shuffles (default SHUFFLE_MAX = 1e5, p floor ~1e-5); raise it for smaller p-values.
+        Cap of the adaptive number of shuffles (default SHUFFLE_MAX = 1e5, p floor ~1e-5); raise it for smaller p-values.
 
     Returns
     -------
     dict
-        (nx, ny) arrays: rho, S, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D, z_rho, z_rho_s, z_rho_Delta;
+        (nx, ny) arrays: rho, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D, z_rho, z_rho_s, z_rho_Delta;
         with variance="exact" also n_eff, p_rho_Delta, B_rho_Delta.
     """
     _check_variance(variance)
     X, Y, clone = np.asarray(X, float), np.asarray(Y, float), np.asarray(clone)
-    if not include_singletons:                                       # [2026-11-22] twins only
+    if not include_singletons:  # twins only
         keep = drop_singletons(clone)
         X, Y, clone = X[keep], Y[keep], clone[keep]
     s = CloneStructure(clone)
@@ -1042,10 +781,9 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
     for a in range(0, X.shape[1], step_x):
         bx = _gene_block(s, X[:, a:a + step_x])
         for b in range(0, Y.shape[1], step_y):
-            # res = _pair_matrices(s, bx, _gene_block(s, Y[:, b:b + step_y]))   # [2026-11-18 replaced: variance option]
             by = _gene_block(s, Y[:, b:b + step_y])
             res = _pair_matrices(s, bx, by, variance)
-            if variance == "exact":                                  # [2026-11-22] p-value of z_rho_Delta: normal, or shuffle when n_eff is small
+            if variance == "exact":  # p-value of z_rho_Delta: normal, or shuffle when n_eff is small
                 with np.errstate(all="ignore"):
                     p = 2 * norm.sf(np.abs(res["z_rho_Delta"]))
                 n_shuffles = np.zeros(p.shape)
@@ -1057,21 +795,13 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
     return out
 
 
-# def clone_twin_stats(x, y, clone):   # [2026-11-18 replaced: variance option]
-# def clone_twin_stats(x, y, clone, variance="package"):   # [2026-11-22 replaced: exact default, include_singletons]
 def clone_twin_stats(x, y, clone, variance=DEFAULT_VARIANCE, include_singletons=False, shuffle_seed=0, max_shuffles=SHUFFLE_MAX):
     """Statistics of one gene pair: x, y one value per cell, clone one label per cell. Returns a dict of floats (see clone_twin_stats_matrix)."""
-    # out = clone_twin_stats_matrix(np.asarray(x, float)[:, None], np.asarray(y, float)[:, None], clone)
-    # out = clone_twin_stats_matrix(np.asarray(x, float)[:, None], np.asarray(y, float)[:, None], clone, variance=variance)   # [2026-11-22 replaced]
     out = clone_twin_stats_matrix(np.asarray(x, float)[:, None], np.asarray(y, float)[:, None], clone, variance=variance,
                                   include_singletons=include_singletons, shuffle_seed=shuffle_seed, max_shuffles=max_shuffles)
     return {key: float(np.asarray(value).ravel()[0]) for key, value in out.items()}
 
 
-# [2026-10-23 replaced: correction (BH on z_rho) added]
-# def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds):
-# def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction="bh", fdr=0.05):   # [2026-11-18 replaced: variance]
-# def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction="bh", fdr=0.05, variance="package"):   # [2026-11-22 replaced]
 def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction="bh", fdr=0.05,
                   variance=DEFAULT_VARIANCE, include_singletons=False, max_shuffles=SHUFFLE_MAX):
     """Real-data scenario: clone-size aware statistics for all gene pairs (or regulators x targets) at one time point."""
@@ -1080,7 +810,7 @@ def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk
     cells = table
     if time_points is not None:
         cells = table[table["time_step"] == time_points[0]]
-    if not include_singletons:                                       # [2026-11-22] twins only (also for N_clones below)
+    if not include_singletons:  # twins only (also for N_clones below)
         cells = cells[drop_singletons(cells["clone_id"].to_numpy())]
     clone = cells["clone_id"].to_numpy()
     if regulators is None:
@@ -1089,8 +819,6 @@ def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk
     else:
         targets = list(targets if targets is not None else genes)
         pairs_wanted = "all"
-    # result = clone_twin_stats_matrix(cells[list(regulators)].to_numpy(float), cells[list(targets)].to_numpy(float), clone, chunk_x=chunk_x, chunk_y=chunk_y)   # [2026-11-18 replaced: variance]
-    # result = clone_twin_stats_matrix(cells[list(regulators)].to_numpy(float), cells[list(targets)].to_numpy(float), clone, chunk_x=chunk_x, chunk_y=chunk_y, variance=variance)   # [2026-11-22 replaced]
     result = clone_twin_stats_matrix(cells[list(regulators)].to_numpy(float), cells[list(targets)].to_numpy(float), clone, chunk_x=chunk_x, chunk_y=chunk_y,
                                      variance=variance, include_singletons=True, max_shuffles=max_shuffles)   # singletons already removed above if include_singletons=False
     n_clones, n_twin = CloneStructure(clone).N1, CloneStructure(clone).Nt
@@ -1102,13 +830,9 @@ def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk
     frame["N_clones"], frame["N_twin_clones"] = n_clones, n_twin
     for key, matrix in result.items():
         frame[key] = matrix[rows_i, cols_j]
-    # [2026-10-23 replaced: correction (BH on z_rho) added]
-    # frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_delta, z_thresholds)
-    p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None          # [2026-11-22] exact: p of z_rho_Delta (normal or shuffle)
+    p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None  # exact: p of z_rho_Delta (normal or shuffle)
     if correction == "bh":
         frame["q_rho"] = q_values_of_z_rho(frame.z_rho)
-        # frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr)   # [2026-11-22 replaced: + p_rho_Delta]
         frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr, p_Delta)
-    # frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr)   # [2026-11-22 replaced]
     frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
     return frame

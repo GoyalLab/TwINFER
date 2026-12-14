@@ -35,8 +35,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-# PROJECT = "/gpfs/projects/b1255/hzhang/TwINFER_KA"      [2026-12-06 replaced: the project folder named by TWINFER_PROJECT_ROOT (same default)]
-PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 PA = os.path.join(PROJECT, "code", "TwINFER", "paper_analysis")
 FFD = os.path.join(PROJECT, "final_figure_data")
 for sub in ("heterogeneity_vs_regulation/analysis_code", "causal_direction_inference/analysis_code", "identifying_motifs/analysis_code"):
@@ -81,6 +80,7 @@ def measure(counts, p, cv, normalised, rng):
 
 
 def measure_table(table, genes, p, cv, normalised, seed):
+    """Return a copy of ``table`` whose ``genes`` columns are replaced by the measured counts (capture probability ``p``, cell-to-cell variation ``cv``, optional normalisation)."""
     out = table.copy()
     values = measure(out[genes].to_numpy(), p, cv, normalised, np.random.default_rng(seed))
     for i, g in enumerate(genes):
@@ -96,6 +96,7 @@ def measure_sister_arrays(arrays, genes, p, cv, normalised, seed):
 
 
 def means(figure, condition, name, genes, data):
+    """Rows with the mean mRNA count per cell of every gene (averaged over the systems), for one condition and configuration."""
     rows = []
     for g in genes:
         vals = [np.asarray(d[g], dtype=float).mean() for d in data.values()]
@@ -105,6 +106,7 @@ def means(figure, condition, name, genes, data):
 
 # ---------------------------------------------------------------- Figure 2
 def run_fig2(conds, jobs):
+    """Figure 2 under every capture condition: load the merged archives, measure the sister arrays, score them and return the z-score tables and the mRNA means."""
     reps = list(range(100))
     archives = sorted({fig2.archive_name(kind, c) for _, kind, source in fig2.SCENARIOS for c in source})
     sim = os.path.join(FFD, "heterogeneity_vs_regulation", "simulation_data", fig2.MERGED_FOLDER)
@@ -128,6 +130,7 @@ def run_fig2(conds, jobs):
 
 # ---------------------------------------------------------------- Figure 3
 def run_fig3(conds, jobs):
+    """Figure 3 under every capture condition: load the merged systems, measure the tables, score them (also the direction) and return the z-score tables and the mRNA means."""
     systems = list(range(100))
     time_points, split = [1, 20], [1, 1, 2]
     sim = os.path.join(FFD, "causal_direction_inference", "simulation_data")
@@ -153,6 +156,7 @@ def run_fig3(conds, jobs):
 
 # ---------------------------------------------------------------- Figure 4
 def run_fig4(conds, jobs):
+    """Figure 4 (motifs) under every capture condition: load the merged and the 12k systems, measure the tables, score them and return the z-score tables and the mRNA means."""
     time_points, split = [1, 20], [1, 1, 2]
     motifs = list(fig4.MOTIFS)
     job_list = [j for m in motifs for j in fig4.system_jobs(PROJECT, m, 100, time_points, split)]

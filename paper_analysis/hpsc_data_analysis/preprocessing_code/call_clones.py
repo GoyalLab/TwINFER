@@ -12,6 +12,7 @@ Inputs  : settings.json: barcode_reads_clones/<sample>/stepThreeStarcodeShavedRe
 Output  : final_figure_data/hpsc_data_analysis/preprocessing/clone_labels.csv (cell, timepoint, clone, singlet_category; all cells of the h5ad)
           + singletCode's own category files in preprocessing/singletcode/.
 Usage   : python call_clones.py      Requires: anndata, h5py, pandas, singletCode.      Runtime: a few minutes, about 4 GB."""
+# %% Imports
 import contextlib, io, sys
 from pathlib import Path
 import anndata as ad, h5py, numpy as np, pandas as pd
@@ -21,8 +22,10 @@ from settings import OUT, ROOT, SETTINGS, path
 sys.path.insert(0, str(ROOT / "code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/FateMap_FM01_FM06_Watermelon"))
 from singletcode_cross_sample_rescue import apply_cross_sample_rescue
 
+# %% Settings
 DATASET = "endo2"
 
+# %% Main
 if __name__ == "__main__":
     samples, column = SETTINGS["samples"], SETTINGS["barcode_column_clones"]
     reads = {}

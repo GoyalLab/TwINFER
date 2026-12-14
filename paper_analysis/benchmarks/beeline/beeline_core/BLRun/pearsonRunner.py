@@ -1,3 +1,4 @@
+# %% Imports
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr
@@ -5,6 +6,7 @@ from scipy.stats import pearsonr
 from BLRun.runner import Runner
 
 
+# %% Functions
 class PearsonRunner(Runner):
     """Concrete runner for pairwise Pearson correlation GRN inference.
     Runs entirely within the BEELINE conda environment; no Docker image is used.

@@ -4,6 +4,7 @@ from scipy.sparse import csr_matrix
 
 @njit
 def _rowsum_mat_entries(n):
+    """Row and column indices of the ones of the row-sum matrix of an ``n`` node graph."""
     M = int(n*(n-1)) # number of non-diagonel entries in the matrix
     rows = np.zeros((M, ), dtype=np.int64)
     cols = np.zeros((M, ), dtype=np.int64)

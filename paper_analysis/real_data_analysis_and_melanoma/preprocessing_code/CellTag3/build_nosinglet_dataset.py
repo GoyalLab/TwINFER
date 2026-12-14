@@ -6,19 +6,25 @@ of 8 lanes by CellRanger membership and dropped when they match 0 or >1 lane (~3
 
 Also reports, per method, how many twin pairs result -- needed to judge whether TwINFER is tractable at this scale.
 """
+# %% Imports
 import os, sys, itertools, numpy as np, pandas as pd, scanpy as sc, anndata as ad, warnings
 from collections import defaultdict
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import CELLTAG_GEO      # noqa: E402
+# %% Settings
 SRC=CELLTAG_GEO.rstrip("/")+"/"          # GEO Cell Ranger h5 files + all_samples.csv (raw_data link)
 HERE=os.path.dirname(os.path.abspath(__file__))
 OUT=os.path.join(HERE,"..","datasets", "celltag", "celltag_nosinglet_counts.h5ad")
 FILES={"s1":"GSM6681128_d5_1","s2":"GSM6681129_d5_2","s3":"GSM6681130_d5_3","s4":"GSM6681131_d5_4",
        "s5":"GSM6681132_d5_5","s6":"GSM6681133_d5_6","s7":"GSM6681134_d5_7","s8":"GSM6681135_d5_8",
        "":"GSM6681127_d2_5"}
-def log(m): print(m,flush=True)
+# %% Functions
+def log(m):
+    """Print the message and flush the output."""
+    print(m,flush=True)
 
+# %% Run
 mats={}
 for lane,stem in FILES.items():
     A=sc.read_10x_h5(SRC+stem+"_filtered_feature_bc_matrix.h5")
@@ -83,9 +89,11 @@ log(f"wrote {OUT} {B.shape}")
 log(f"timepoints: {dict(obs.timepoint.value_counts())}")
 log(f"ntags: median={int(obs.ntags.median())} mean={obs.ntags.mean():.2f} max={int(obs.ntags.max())} | >=2 tags={int((obs.ntags>=2).sum())}")
 
+# %% pair counts per method, to judge tractability
 # ---- pair counts per method, to judge tractability ----
 tags=pd.Series([frozenset(s.split(',')) for s in obs['lineage_barcodes']], index=obs.index)
 def jpairs(min_t,max_t,cap=60_000_000):
+    """Generator of the cell pairs with Jaccard-relevant CellTag overlap among cells with ``min_t`` to ``max_t`` tags (via an inverted index of tag -> cells), at most ``cap`` pairs."""
     el=tags[(obs.ntags>=min_t)&(obs.ntags<=max_t)]
     inv=defaultdict(list)
     for x in el.index:

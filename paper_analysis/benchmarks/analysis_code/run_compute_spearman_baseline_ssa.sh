@@ -9,9 +9,11 @@
 #SBATCH --mem=8GB
 #SBATCH --time=02:00:00
 #SBATCH --job-name=ssa_or_spearman
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+: "${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 set -euo pipefail
-PROJECT=/gpfs/projects/b1255/hzhang/TwINFER_KA
+PROJECT=$TWINFER_PROJECT_ROOT
 CODE=$PROJECT/code/TwINFER
 export PYTHONPATH="$CODE/package:$CODE" TWINFER_DATA_ROOT=$PROJECT/analysis_data TWINFER_BEELINE_PATH=$PROJECT/code/Beeline
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-/home/gzu5140/.conda/envs/twinfer-code/bin/python -u $CODE/paper_analysis/benchmarks/analysis_code/compute_spearman_baseline_ssa.py "$@"
+"$TWINFER_PYTHON" -u $CODE/paper_analysis/benchmarks/analysis_code/compute_spearman_baseline_ssa.py "$@"

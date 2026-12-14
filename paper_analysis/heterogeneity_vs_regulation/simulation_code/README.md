@@ -1,12 +1,11 @@
 # simulation_code: heterogeneity_vs_regulation
 
-Simulations behind the scenarios of this figure. Two genes with no link (A,B) or with A activating B (A → B), in a single state, in two states,
-or drifting into two states after division.
+Simulations behind the scenarios of this figure. Two genes with no link (A,B) or with A activating B (A → B), in a single state or in two states.
 
-Every configuration has 100 systems of 12,000 clones (= 12,000 twin pairs). The systems are stored in one archive per configuration,
+Every configuration has 100 systems of 12,000 clones (the budget of the two-time-point design: 3,000 twin clones at t1, 3,000 at t2, 6,000 cross clones). The systems are stored in one archive per configuration,
 `<output_dir>/<configuration>.tar.gz`, with members `<configuration>/system_<k>.csv`; this is the layout the analysis reads.
 
-## 1. Single-state and two-state scenarios
+## Files
 
 | File | Role |
 |---|---|
@@ -25,23 +24,6 @@ from `median_parameter.csv`:
 - low_k_on: row 2 (k_on 0.12);
 - high_k_on: row 3 (k_on 1.66).
 
-## 2. Drift scenarios (networks A_B and A_to_B); code in `paper_analysis/extended_figures/drift_simulation/simulation_code/`
-
-| File | Role |
-|---|---|
-| `extended_figures/drift_simulation/simulation_code/drift_settings.json` | The settings to edit (as above) |
-| `extended_figures/drift_simulation/simulation_code/simulate_drift_12k_systems.py` | The drift model and the simulation of one SLURM task |
-| `extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch` | SLURM array of all 20 tasks (2 networks x 10 blocks of 10 systems) |
-
-Model: every system has its own burn-in of 12,000 parent cells (k_on 0.66, 1,000 h). At division, the two sisters of a clone follow the
-same path:
-- clones with clone_id % 6000 < 3000: k_on of both genes ramps from 0.66 to 0.12;
-- the other clones: k_on ramps from 0.66 to 1.66;
-- both ramps are linear over 10 h after division.
-
-Each block of 6,000 clones is therefore half low and half high. For A_to_B, the activation threshold (Hill K) of gene 1 → gene 2 follows the
-current mean of gene 1 in the branch (updated every 0.05 h). Twins are simulated for 48 h after division and sampled hourly.
-
 ## Inputs
 
 `final_figure_data/heterogeneity_vs_regulation/input_folder/` (`input_dir` in the settings files):
@@ -51,11 +33,10 @@ current mean of gene 1 in the branch (updated every 0.05 h). Twins are simulated
 ## Running
 
 ```bash
-# edit simulation_settings.json and extended_figures/drift_simulation/simulation_code/drift_settings.json (same output_dir), then
+# edit simulation_settings.json, then (from the repository root, after source env.sh)
 sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
-sbatch paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch
 ```
 
 Each task writes its systems to `<output_dir>/staging/<configuration>/system_<k>.csv` (kept) and skips systems that are already there, so
 a stopped task can be resubmitted. The task that finishes the last system of a configuration writes `<configuration>.tar.gz` and
-`manifest_<configuration>.csv`. Then run the analysis with `--simulation-dir` set to the folder that holds `output_dir`.
+`manifest_<configuration>.csv`. Then run the analysis with `--simulation-dir` set to the folder that contains `output_dir` (`output_dir` itself is named `merged_12k`).

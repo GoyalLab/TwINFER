@@ -6,15 +6,18 @@ result IS the output here (not a throwaway classifier space), and normalization 
 done once across all cells together with batch_key="replicate" -- not per-replicate
 separately -- per the user's explicit correction.
 """
+# %% Imports
 import numpy as np
 import pandas as pd
 import scanpy as sc
 
+# %% Settings
 N_HVG = 2000
 N_PC = 50
 SEED = 0
 
 
+# %% Functions
 def normalize_and_pca(adata, batch_key="replicate"):
     """log1pCP10k on all cells together, batch-aware HVG selection (batch_key,
     so no gene is chosen because one replicate varies), scale, PCA(n_comps=50).

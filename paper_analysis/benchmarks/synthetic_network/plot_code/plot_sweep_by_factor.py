@@ -22,6 +22,7 @@ Outputs : <plot_data>/synthetic_<figure>[_directed]_auprc_x.csv (the plotted val
 Usage   : source env.sh; python plot_sweep_by_factor.py [--factors edge_count sign] [--schemes t20_all directed] [--plot_data DIR] [--output DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -35,6 +36,7 @@ from matplotlib import font_manager
 import twinfer
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
@@ -49,24 +51,20 @@ FACTORS = {"edge_count": dict(types=["grn_n6_e5_pos100_density", "grn_n6_e9_pos1
                               xlabel="six-gene random networks, all positive"),
            "sign": dict(types=["grn_n6_e9_pos0_sign_ratio", "grn_n6_e9_pos50_sign_ratio", "grn_n6_e9_pos100_center"], labels=["All negative", "Balanced", "All positive"],
                         xlabel="six-gene random networks, 9 edges"),
-           # [2026-11-10 added] cycle length: the four pure cycles of 3, 4, 5 and 6 genes (one network each, 10 simulation replicates: the error bar is the standard deviation over the replicates)
            "cycle_length": dict(types=["cycle_g3", "cycle_g4", "cycle_g5", "cycle_g6"], labels=["3", "4", "5", "6"], xlabel="number of genes in cycle", set="cycle_networks")}
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# METHODS = {"t20_all": ["TwINFER"] + BEELINE, "directed": ["TwINFER", "TwINFER |rho_cross|"] + BEELINE}      [2026-11-09 replaced: |rho_cross| has its own plots (scheme cross_time)]
 METHODS = {"t20_all": ["TwINFER"] + BEELINE, "directed": ["TwINFER"] + BEELINE, "cross_time": ["TwINFER"] + BEELINE}
-# [2026-11-12: PEARSON -> SPEARMAN in the colour table below (same colour)]
+# PEARSON -> SPEARMAN in the colour table below (same colour)
 COLOR = {"TwINFER": "#2a78d6", "TwINFER |rho_cross|": "#8fbbec", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100", "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
 TWINFER_LABEL = {"t20_all": r"TwINFER $|z_{\rho_{\Delta}}|$", "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\rho_{s}|$"}
-# LABEL = {"TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 
 
-# SIGNED_METHODS = ["TwINFER", "PEARSON", "PPCOR", "SCSGL"]                      # the methods whose output has a sign      [2026-11-12: every method has a sign now]
 SIGNED_METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 SIGNED_LABEL = {"t20_all": r"TwINFER $z_{\rho_{\Delta}}$ (signed)", "cross_time": r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ (signed)", "directed": r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ - $|\rho_{s}|$ (signed)"}
 
 
+# %% Functions
 def network_table(plot_data, types, scheme, signed=False, set_name="six_gene_random_networks"):
     """One row per method, network type (group) and network: mean and standard deviation over its 10 simulation replicates."""
     if signed:
@@ -93,10 +91,12 @@ def network_table(plot_data, types, scheme, signed=False, set_name="six_gene_ran
     return out
 
 
+# %% Run
 PAGE_W, PAGE_H = 230.0 / 72.0, 150.0 / 72.0                                    # 230 pt wide; text in real points (6 pt)
 
 
 def folder_of(output, scheme, signed):
+    """Output folder of the sweep plots of a scheme (created if missing)."""
     folder = Path(output) / "sweeps" / ("signed" if signed else {"t20_all": "unsigned_undirected", "cross_time": "cross_time", "directed": "directed"}[scheme])
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -114,6 +114,7 @@ def legend_figure(scheme, output, signed=False):
 
 
 def figure(name, scheme, plot_data, output, signed=False):
+    """Plot of the AUPRC against one sweep factor for a scheme (signed or unsigned): one line per method; saves the values and the figure."""
     spec, methods = FACTORS[name], (SIGNED_METHODS if signed else METHODS[scheme])
     stem = {"t20_all": f"{name}_auprc_x", "directed": f"{name}_directed_auprc_x", "cross_time": f"{name}_cross_time_auprc_x"}[scheme]
     if signed:
@@ -162,10 +163,8 @@ def figure(name, scheme, plot_data, output, signed=False):
     return True
 
 
-# [2026-11-10 replaced by the 230 pt version above (10 x 6.5 in page, 14-18 pt text, legend inside); old function kept in the scratchpad backup plot_sweep_by_factor.before_230pt.py
-
-
 def main():
+    """Command line entry point of the script: aUPRC x base rate of TwINFER and the seven BEELINE methods across one property of the six-gene random networks (network_sweep), one time point (20 h), 6000 clones, undirected pairs."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--factors", nargs="+", default=list(FACTORS), choices=list(FACTORS))
     parser.add_argument("--signed", action="store_true", help="signed scoring (replicates_signed.csv, only the methods that give a sign: TwINFER, SPEARMAN, PPCOR, SCSGL); files <figure>_signed_*")
@@ -180,5 +179,6 @@ def main():
         legend_figure(scheme, args.output, args.signed)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

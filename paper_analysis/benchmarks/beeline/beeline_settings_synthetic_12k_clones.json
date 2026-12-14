@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "[2026-12-02] Copy of beeline_settings.json for the 12,000-clone synthetic set (runs below only; environment, algorithms and groups unchanged).",
+    "Copy of beeline_settings.json for the 12,000-clone synthetic set (runs below only; environment, algorithms and groups unchanged).",
     "Inputs: synthetic_network/analysis_code/run_analysis_12k_clones.py prepare. 24,000 cells per piece (6k set: 12,000).",
     "environment : software installed outside the repository. beeline_python runs BLRunner.py (pandas, pyyaml, tqdm, scipy); arboreto_python = conda env",
     "              with arboreto (GENIE3, GRNBoost2); scsgl_env = conda env of scSGL; julia_depot = Julia packages of PIDC; r_lib = R library of PPCOR and SCODE;",
@@ -13,9 +13,9 @@
     "              (synthetic: synthetic_network/analysis_code/build_beeline_inputs.py; real: as copied from code/Beeline/inputs on 2026-12-01).",
     "tasks       : SLURM array task i = (run, group) pair i of: every run in the order below x every group in the order above (python run_beeline.py list).",
     "only        : restrict the pieces (empty = all): runs, networks, replicates. config_dir: where the per-piece BEELINE yaml files and logs are written.",
-    "seed        : [2026-12-02] random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
-    "[2026-12-02] environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib}).",
-    "[2026-12-02] genie3 workers 1 -> 6 for the 12k set: measured 1.5 min, 17.7 GB and ~4 cores per 10-gene 24,000-cell piece (job 4541218); run on genomics (run_beeline_synthetic_12k_clones_genie3.sbatch)."
+    "seed        : random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
+    "environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib}).",
+    "genie3 workers 1 -> 6 for the 12k set: measured 1.5 min, 17.7 GB and ~4 cores per 10-gene 24,000-cell piece (job 4541218); run on genomics (run_beeline_synthetic_12k_clones_genie3.sbatch)."
   ],
   "environment": {
     "beeline_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/BEELINE/bin/python",

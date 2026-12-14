@@ -37,6 +37,7 @@ METHOD
 
 The join key, the label set, k and the gene count are derived from the data at runtime and asserted.
 """
+# %% Imports
 import json
 import os
 import re
@@ -49,6 +50,7 @@ import pandas as pd
 import scanpy as sc
 import scipy.io as sio
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import RAW, REBUILD               # noqa: E402
@@ -74,18 +76,22 @@ OUT = os.path.join(OUTDIR, f"{_stem}_annotated_k{K}.h5ad")
 REC = os.path.join(OUTDIR, f"annotation_transfer_{_stem}_k{K}.json")
 
 
+# %% Functions
 def log(m):
+    """Print the message and flush the output."""
     print(m, flush=True)
 
 
 # ---------------------------------------------------------------- published labels, by measured key
 def _col(h, name):
+    """Values of the obs column ``name`` of an open h5ad file as strings (categorical codes resolved)."""
     g = h["obs"][name]
     if isinstance(g, h5py.Group):
         return np.asarray(g["categories"]).astype(str)[np.asarray(g["codes"])]
     return np.asarray(g).astype(str)
 
 
+# %% Run
 with h5py.File(REF, "r") as h:
     oi = h["obs"].attrs["_index"]
     ref_names = np.asarray(h["obs"][oi]).astype(str)
@@ -148,6 +154,7 @@ assert A.obs["sample_barcode"].is_unique, \
 A.obs_names = pd.Index(A.obs["sample_barcode"].values)
 assert A.obs_names.is_unique, "obs_names are still not unique after rekeying"
 
+# %% classifier space (never written out)
 # ---------------------------------------------------------------- classifier space (never written out)
 W = A.copy()
 W.X = W.X.astype(np.float32)
@@ -193,6 +200,7 @@ def balanced_fit_indices(y, cap, seed):
     return np.sort(np.concatenate(idx))
 
 
+# %% measured accuracy, before any use
 # ---------------------------------------------------------------- measured accuracy, before any use
 rec = {"source": os.path.basename(SOURCE), "reference": os.path.basename(REF), "k": K,
        "n_hvg": n_hvg, "n_pc": int(P.shape[1]), "n_cells": int(A.n_obs),
@@ -225,6 +233,7 @@ for c in sorted(set(yc)):
 for t in sorted(set(tp_c)):
     log(f"    day {t}: {rec['cv_accuracy_per_timepoint'][str(t)]:.4f}")
 
+# %% transfer
 # ---------------------------------------------------------------- transfer
 final = np.array(["" for _ in range(A.n_obs)], dtype=object)
 final[is_pub] = yp

@@ -7,11 +7,13 @@ Figure   : final_plots/hpsc_data_analysis/tf_network_top15.pdf and .png (Arial, 
 Input    : plot data csv written by analysis_code/tf_network_top15.py; the circle order is the layout below; no analysis happens here.
 Usage    : python plot_tf_network_top15.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, twinfer (package/).      Runtime: seconds."""
+# %% Imports
 import glob, os, sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+# %% Settings
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[3] / "package"))     # REMINDER: replace with the pip-installed twinfer at release
 from twinfer.plotting.network_plots import make_reds_blues_colormap, plot_grn
@@ -26,7 +28,9 @@ SPACING = dict(terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_sep
 PW, GAP, LH, HEAD = 260, 20, 92, 2.5          # panel width, gap and legend height in pt; arrow / bar head size
 
 
+# %% Functions
 def colourbar(lax, x0, y0, w, h, vmax, label):
+    """Draw a horizontal red-white-blue colour bar from -vmax to vmax with its end labels and ``label`` on the left."""
     cmap = make_reds_blues_colormap(-vmax, vmax); xs = np.linspace(x0, x0 + w, 61)
     for u, v in zip(xs[:-1], xs[1:]): lax.add_patch(plt.Rectangle((u, y0), v - u, h, fc=cmap((u - x0) / w), ec="none"))
     lax.add_patch(plt.Rectangle((x0, y0), w, h, fc="none", ec="black", lw=0.5))
@@ -34,6 +38,7 @@ def colourbar(lax, x0, y0, w, h, vmax, label):
     lax.text(x0 - 5, y0 + h / 2, label, ha="right", va="center", fontsize=6)
 
 
+# %% Run
 A = pd.read_csv(CSV)
 K = len(ORDER); assert set(ORDER) == set(A.x) | set(A.y)
 idx = {g: i for i, g in enumerate(ORDER)}; ang = np.linspace(np.pi / 2, np.pi / 2 - 2 * np.pi, K, endpoint=False)

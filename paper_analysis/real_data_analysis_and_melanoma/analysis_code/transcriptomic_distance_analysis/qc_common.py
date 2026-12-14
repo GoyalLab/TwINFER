@@ -3,8 +3,7 @@
 
 FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/qc_common.py; the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
-final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (default
-/gpfs/projects/b1255/hzhang/TwINFER_KA). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
+final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 
 Nothing here trusts the build scripts' summaries: every number is recomputed from the stored count
 matrices and, where raw Cell Ranger output exists, from the raw matrices.
@@ -16,6 +15,8 @@ REGISTRY[name] fields
   mito_prefix: 'MT-' (human) or 'mt-' (mouse); matched case-insensitively
   summary:    preprocessing_summary.json (claims to check) or None
 """
+# %% Imports
+import sys
 import json
 import os
 import re
@@ -26,16 +27,16 @@ import pandas as pd
 import scipy.io as sio
 import scipy.sparse as sp
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE = f"{ROOT}/final_figure_data/real_data_analysis_and_melanoma"
-# [2026-10-16 replaced: FIN = f"{ROOT}/finalized_data"] QCV_FIN / QCV_OUT redirect the verification to the full-sheet / corrected-rescue rebuild
 FIN = os.environ.get("QCV_FIN", f"{FIGURE}/final_data")
-RAW = os.environ.get("FIG5_RAW_DATA", f"{FIGURE}/raw_data")           # links to the raw downloads
+RAW = os.environ.get("FIG5_RAW_DATA", f"{FIGURE}/raw_data")           # the raw downloads (copies in the project)
 RAWFM = f"{RAW}/FateMap_GEO_and_barcode_tables"
-# [2026-10-16 replaced: OUT = f"{ROOT}/analysis_data/dataset_qc_verification"]
 OUT = os.environ.get("QCV_OUT", f"{FIGURE}/analysis_data/transcriptomic_distance_analysis")
 
 
+# %% Functions
 # ----------------------------------------------------------------------------- metrics
 def qc_metrics(X, var_names, prefix="MT-"):
     """total counts, genes with count>0, % counts in genes starting with prefix (case-insensitive)."""
@@ -59,6 +60,7 @@ def read_h5ad_csr(path, group="X"):
 
 
 def read_h5ad_obs_var(path):
+    """Read only obs and var of an h5ad file; returns (obs, var)."""
     import anndata as ad
     with h5py.File(path, "r") as f:
         obs = ad.io.read_elem(f["obs"])
@@ -89,6 +91,7 @@ def load_10x_triplet(prefix, strip=r"-1$"):
 
 
 def load_10x_dir(d, strip=r"-1$"):
+    """Read a 10x folder (matrix.mtx.gz, features.tsv.gz, barcodes.tsv.gz): cells x genes counts, gene names and barcodes (``strip`` removed)."""
     X = sio.mmread(f"{d}/matrix.mtx.gz").T.tocsr()
     feat = pd.read_csv(f"{d}/features.tsv.gz", sep="\t", header=None)
     bc = pd.read_csv(f"{d}/barcodes.tsv.gz", sep="\t", header=None)[0].str.replace(strip, "", regex=True)
@@ -97,6 +100,7 @@ def load_10x_dir(d, strip=r"-1$"):
 
 
 def load_10x_h5_genes_by_cells(path):
+    """Read a 10x HDF5 file: cells x genes counts, gene names and barcodes without the -1 suffix."""
     with h5py.File(path, "r") as f:
         g = f["matrix"]
         mat = sp.csc_matrix((g["data"][:], g["indices"][:], g["indptr"][:]), shape=tuple(g["shape"][:]))
@@ -107,6 +111,7 @@ def load_10x_h5_genes_by_cells(path):
 
 # ----------------------------------------------------------------------------- registry
 def _fm(ds, reps, mito, gmin, gmax, sub=""):
+    """Registry entry of a FateMap dataset: QC folder, count matrix, integrated h5ad, raw replicate readers and the stated QC (mitochondrial fraction, gene limits)."""
     return dict(
         qc_dir=f"{FIN}/{ds}_data/qc_filtered",
         mtx=f"{ds.lower()}_qc_counts.mtx",
@@ -117,12 +122,12 @@ def _fm(ds, reps, mito, gmin, gmax, sub=""):
     )
 
 
+# %% Run
 REGISTRY = {
     "FM01": _fm("FM01", {"A": "GSM7434407_FM01_A_1uMPLX", "B": "GSM7434408_FM01_B_1uMPLX"}, 26.0, 200, 7200),
     "FM06": _fm("FM06", {"A": "GSM7434419_FM06_A_WM989Naive", "B": "GSM7434420_FM06_B_WM989Naive"}, 21.0, 200, 5000),
     "FM08": _fm("FM08", {"A": "GSM7434423_FM08_A_PrimaryMelanocytes", "B": "GSM7434424_FM08_B_PrimaryMelanocytes"},
                 26.0, 200, 7200),
-    # [2026-10-16 commented out: mito 26 -> 30 (paper value, K. Arun)] "FM03": _fm("FM03", {"A": "GSM7434413_FM03_A_DMSO_1uMPLX"}, 26.0, 200, 7200, "GSE233766_RAW_more_data_extracted/"),
     "FM03": _fm("FM03", {"A": "GSM7434413_FM03_A_DMSO_1uMPLX"}, 30.0, 200, 7200, "GSE233766_RAW_more_data_extracted/"),
     "FM05": _fm("FM05", {"A1": "GSM7434417_FM05_A1_250nMPLX", "A2": "GSM7434418_FM05_A2_250nMPLX"},
                 26.0, 200, 7200, "GSE233766_RAW_more_data_extracted/"),
@@ -148,7 +153,7 @@ REGISTRY["Watermelon"] = dict(
     raw={s: (lambda s=s: load_10x_dir(f"{RAW}/Watermelon_cellranger_and_barcodes/{s}", strip=r"-\d+$")) for s in _WM},
     stated={s: (_WM_MITO[s], 2500, _WM_MAX[s]) for s in _WM}, mito_prefix="MT-")
 
-_H5 = "/projects/b1042/GoyalLab/Hanxiao/twinfer_diff/cellranger_out/%s/outs/filtered_feature_bc_matrix.h5"
+_H5 = RAW + "/hPSC_endo_cellranger_and_fastq_Hanxiao/cellranger_out/%s/outs/filtered_feature_bc_matrix.h5"
 REGISTRY["hPSC_20260927"] = dict(
     qc_dir=f"{FIN}/hPSC_20260927_data/qc_filtered", mtx="hPSC_20260927_qc_counts.mtx", transpose=True, h5ad=None,
     raw={s: (lambda s=s: load_10x_h5_genes_by_cells(_H5 % s)) for s in ("endo_T0", "endo_T1")},
@@ -185,11 +190,13 @@ def stated(cfg, s):
 
 
 def split_id(cell_id):
+    """Split a cell id ``<sample>:<barcode>`` at the last colon; returns (sample, barcode)."""
     s, b = cell_id.rsplit(":", 1)
     return s, b
 
 
 def load_summary(name):
+    """Preprocessing summary (json) of a dataset, or None if it has none."""
     p = REGISTRY[name]["qc_dir"] + "/preprocessing_summary.json"
     return json.load(open(p)) if os.path.exists(p) else None
 
@@ -233,6 +240,7 @@ REGISTRY["LARRY"] = dict(
 
 # ----------------------------------------------------------------------------- Michaels et al. (human, 3 hashtag pools)
 def _michaels_raw(pool):
+    """Raw Michaels matrix of one pool with HTO singlets marked (doublets and negatives excluded); returns counts, Ensembl ids, barcodes and the keep mask."""
     prefix = {"PoolA": "GSM7916611_PoolA", "PoolC": "GSM7916612_PoolC", "PoolD": "GSM7916613_PoolD"}[pool]
     d = f"{RAW}/Michaels_GEO"
     X = sio.mmread(f"{d}/{prefix}_matrix.mtx.gz").T.tocsr()
@@ -245,6 +253,7 @@ def _michaels_raw(pool):
 
 
 def _michaels_final():
+    """Final Michaels time-course object after cell and gene QC: counts, cell ids, gene ids, obs and gene symbols."""
     import anndata as ad
     f = f"{RAW}/Michaels_GEO/timecourse_after_cell_gene_qc.h5ad"
     obs, var = read_h5ad_obs_var(f)
@@ -284,6 +293,7 @@ def _spacebar_final():
 
 
 def _celltag3_final():
+    """Final CellTag3 object (celltag_clones_repaired_nopad.h5ad): counts, cell ids, gene ids, obs with the sample day and gene names."""
     f = f"{FIN}/cellTag3_data/celltag_clones_repaired_nopad.h5ad"
     obs, var = read_h5ad_obs_var(f)
     obs = obs.copy()
@@ -292,6 +302,7 @@ def _celltag3_final():
 
 
 def _petrace_final(tag):
+    """Final PeTrace object of one embryo stage (``tag``): counts, cell ids, gene ids, obs with the capture as sample and gene names."""
     f = f"{FIN}/PeTrace/{tag}.h5td"
     obs, var = read_h5ad_obs_var(f)
     obs = obs.copy()
@@ -300,6 +311,7 @@ def _petrace_final(tag):
 
 
 def _dtt_final():
+    """Final DTT mouse object: counts, cells, genes (Ensembl ids mapped through the column table) and the sample of each cell."""
     d = f"{FIN}/DTT_mouse_data"
     z = np.load(f"{d}/counts_samecell_analysis.npz", allow_pickle=True)
     X = sp.csr_matrix((z["data"], z["indices"], z["indptr"]), shape=tuple(z["shape"]))
@@ -319,6 +331,7 @@ for _t in PETRACE:
     REGISTRY[f"PeTrace_{_t}"] = dict(final=(lambda t=_t: _petrace_final(t)), raw=None, h5ad=None, mito_prefix="mt-")
 
 
+# %% PeTrace merged per day (R1+R2+R3)
 # ----------------------------------------------------------------------------- PeTrace merged per day (R1+R2+R3)
 PETRACE_STAGES = ["E7.5", "E8.0", "E8.5", "E9.0", "E9.5"]
 
@@ -351,6 +364,7 @@ YM = f"{FIN}/Michaels_T1T2_counts_yscher"        # link to yscher's michaels_T1_
 
 
 def _michaels_t12_raw(s):
+    """Raw Michaels T1 or T2 counts from the 10x folder: counts, gene symbols and barcodes."""
     g = {"T1": "GSM7916614_T1", "T2": "GSM7916615_T2"}[s]
     X, sym, bc = load_10x_triplet(f"{RAW}/Michaels_GEO/{g}")
     return X, sym, bc

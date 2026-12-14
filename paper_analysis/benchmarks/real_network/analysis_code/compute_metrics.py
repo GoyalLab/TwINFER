@@ -20,6 +20,7 @@ Usage   : source env.sh; python compute_metrics.py
 Requires: numpy, pandas, scikit-learn
 Runtime : seconds
 """
+# %% Imports
 import argparse
 import re
 from itertools import combinations
@@ -31,15 +32,16 @@ from sklearn.metrics import auc, precision_recall_curve
 
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
-DESIGNS = {"same_time": "z_rho_Delta"}               # undirected design: TwINFER score column [2026-11-11 changed: the all-clones cross_time design was removed]
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]      # [2026-11-12: SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline]
+DESIGNS = {"same_time": "z_rho_Delta"}
+BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]  # SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline
 METRICS = ["auprc_x", "topk_f1", "topk_precision", "topk_recall"]
 
 
+# %% Functions
 def strongest_per_pair(ranked):
     """Self-loops dropped, NaN scores = 0, one row per unordered pair (its larger |score|)."""
     ranked = ranked[ranked.Gene1 != ranked.Gene2].copy()
@@ -49,6 +51,7 @@ def strongest_per_pair(ranked):
 
 
 def score(ranked, genes, true_pairs):
+    """Undirected scores of a ranking: AUPRC, top-k precision, recall and F1, each with the chance level."""
     pairs = [frozenset(p) for p in combinations(genes, 2)]
     base = len(true_pairs) / len(pairs)
     pred = strongest_per_pair(ranked)
@@ -89,6 +92,7 @@ def score_directed(table, genes, true_edges, nonneg):
 
 
 def directed(args):
+    """Directed metrics of every network and replicate from the cross-time TwINFER scores (|rho_cross| and |rho_cross| - |rho_s|)."""
     rows = []
     for net in NETWORKS:
         n_genes = len(pd.read_csv(Path(args.simulation_folder) / net / "gene_order.txt", sep="\t"))
@@ -99,11 +103,9 @@ def directed(args):
             rep = int(re.search(r"_rep(\d+)$", score_file.stem).group(1))
             z = pd.read_csv(score_file)
             both = lambda f: pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": f(z.rho_cross_12)}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": f(z.rho_cross_21)})])
-            # minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.rho_cross_12.abs() - z.C.abs()}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.rho_cross_21.abs() - z.C.abs()})])   # [2026-11-18 replaced: direction score = sandwich z_dir when the scores have it (user)]
-            # minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.rho_cross_12.abs() - z.C.abs()}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.rho_cross_21.abs() - z.C.abs()})])   # [2026-11-18 renamed: C -> rho_s]
             minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.rho_cross_12.abs() - z.rho_s.abs()}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.rho_cross_21.abs() - z.rho_s.abs()})])
-            if "z_dir_12" in z:
-                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_dir_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_dir_21})])
+            if "z_rho_dag_minus_rho_s_12" in z:
+                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
             for method, table, nonneg in (("TwINFER", minus, False), ("TwINFER |rho_cross|", both(np.abs), True)):
                 rows.append(dict(design="cross_12000", network=net, rep=rep, method=method, **score_directed(table, genes, true_edges, nonneg)))
             for method in BEELINE:
@@ -127,10 +129,10 @@ def directed(args):
 
 
 def main():
+    """Command line entry point of the script: score the edges inferred by TwINFER and by the BEELINE methods on the real-network rule-model simulations: AUPRC x base rate and top-k F1."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     args = parser.parse_args()
     rows = []
@@ -167,5 +169,6 @@ def main():
         directed(args)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

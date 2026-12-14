@@ -2,6 +2,7 @@
 """Split the combined Watermelon QC'd counts matrix into per-stage qc_filtered folders that look like FM06/FM08's
 (finalized_data/Watermelon_{stage}_data/qc_filtered/{label}_qc_counts.mtx, genes.txt, cells.txt, obs_metadata.csv with
 replicate A/B), which the TwinScore_supplement Wz term / A-B loaders read."""
+# %% Imports
 import os
 import sys
 
@@ -12,6 +13,7 @@ import os
 import pandas as pd
 import scipy.io as sio
 
+# %% Settings
 QC_DIR = f'{REBUILD}/FateMap/Watermelon_data/qc_filtered'
 X = sio.mmread(f"{QC_DIR}/watermelon_qc_counts.mtx").tocsr()
 genes = open(f"{QC_DIR}/genes.txt").read().split()

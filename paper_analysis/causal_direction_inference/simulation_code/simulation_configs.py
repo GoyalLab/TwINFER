@@ -19,6 +19,7 @@ Usage   : from simulation_configs import get_base_configs, OUTPUT_FOLDER
           configs = get_base_configs(path_to_input, path_to_output, num_cores_available)
 """
 
+# %% Settings
 # configuration type -> (connectivity matrix, parameter row used for both genes, output folder name)
 SCENARIOS = {
     "A_rep_B":              ("connectivity_matrix_A_rep_B.txt",                       4, "A_rep_B"),
@@ -29,6 +30,7 @@ SCENARIOS = {
 OUTPUT_FOLDER = {name: spec[2] for name, spec in SCENARIOS.items()}
 
 
+# %% Functions
 def get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells=6000, burn_in=1500, twin_time=48):
     """The four configurations; `path_to_output` holds one sub-folder per configuration (OUTPUT_FOLDER).
     n_cells, burn_in and twin_time are only changed for quick tests."""

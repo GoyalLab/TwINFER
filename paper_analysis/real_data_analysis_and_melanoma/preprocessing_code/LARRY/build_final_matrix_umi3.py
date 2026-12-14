@@ -19,6 +19,7 @@ Earlier variants are kept, not deleted, for comparison:
   qc_filtered_criterion4/                   34,060 cells, knee whitelist, UMI floor 2, criteria 1-4
   qc_filtered_paperfiltered/                + Weinreb rule (ii)/(iii) on top of whatever qc_filtered/ was at build time
 """
+# %% Imports
 import json
 import os
 import sys
@@ -35,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from singletcode_cross_sample_rescue import apply_cross_sample_rescue          # noqa: E402
 from fig5_paths import REBUILD                                                 # noqa: E402
 
+# %% Settings
 # folder with the output of build_larry_matrix.py (matrix, obs_metadata, umi_table.csv); LARRY_PROCESSED overrides it
 PROCESSED = os.environ.get("LARRY_PROCESSED", os.path.join(REBUILD, "LARRY", "processed"))
 OUT_DIR = PROCESSED + "/qc_filtered"  # the production default -- see module docstring
@@ -52,6 +54,7 @@ SAMPLE_GROUPS = {
 LIB_TO_GRP = {lib: s for s, libs in SAMPLE_GROUPS.items() for lib in libs}
 
 
+# %% Functions
 def apply_weinreb_rule_ii_iii(obs_qc, kept_cells):
     """(rule_ii, rule_iii) boolean arrays, aligned to obs_qc/kept_cells row order.
     Same logic as apply_paper_clone_filters.py, applied in-memory instead of re-reading
@@ -94,20 +97,6 @@ def apply_weinreb_rule_ii_iii(obs_qc, kept_cells):
 # tuned to an external target cell count. Kept for reference/comparison only -- see
 # build_diptest_otsu_whitelist.py and compare_diptest_vs_knee_pipeline.py for why the
 # dip-test+Otsu method below replaced it as the production default.
-# K = 0.19349593495847234
-# def knee_threshold(counts):
-#     c = np.sort(counts)[::-1]
-#     c = c[c > 0]
-#     x = np.log10(np.arange(1, len(c) + 1))
-#     y = np.log10(c)
-#     p1, p2 = np.array([x[0], y[0]]), np.array([x[-1], y[-1]])
-#     line = p2 - p1
-#     line_norm = line / np.linalg.norm(line)
-#     vecs = np.stack([x - p1[0], y - p1[1]], axis=1)
-#     proj_len = vecs @ line_norm
-#     proj = np.outer(proj_len, line_norm) + p1
-#     dist = np.linalg.norm(vecs - (proj - p1), axis=1)
-#     return float(c[np.argmax(dist)])
 
 
 def otsu_threshold(values):
@@ -146,6 +135,7 @@ def diptest_otsu_threshold(counts):
 
 
 def main():
+    """Build the final LARRY matrix: combined counts with clone barcodes accepted at >= 3 UMIs, QC filters and the obs table."""
     import os
     os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -284,5 +274,6 @@ def main():
     print(f"[build] wrote {OUT_DIR}/", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -13,7 +13,7 @@ Check    : at 20 h the values must equal the shipped Figure 2 table (final_figur
            twin_covariance_decomposition_z_scores.csv, N = n_twins); the script stops otherwise.
 Inputs   : analysis_code/twin_correlations_over_time_settings.json (replicates, n_twins, processes).
 Output   : final_figure_data/extended_figures/effect_time_twin_correlation/analysis_data/twin_correlations_over_time.csv
-           (scenario, rep, time_step, N, S, rho_s, r_delta, z_rho, z_rho_s, z_rho_Delta)
+           (scenario, rep, time_step, N, rho, rho_s, r_delta, z_rho, z_rho_s, z_rho_Delta)
 Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
 Runtime  : reading the four archives dominates (~10-15 min with 3 processes, one system in memory at a time).
 Usage    : python twin_correlations_over_time.py
@@ -42,7 +42,7 @@ N_CLONES = 6000                                                      # clones of
 CHECK_TIME = 20
 # scenario -> (archives, Figure 2 seed index = position in twin_covariance_decomposition_z_scores.SCENARIOS)
 SCENARIOS = {"A_B (single state)": (["A_B"], 0), "A_to_B (single state)": (["A_to_B"], 1), "A_B (two states)": (["A_B_low_k_on", "A_B_high_k_on"], 2)}
-COLUMNS = ["S", "rho_s", "r_delta", "z_rho", "z_rho_s", "z_rho_Delta"]
+COLUMNS = ["rho", "rho_s", "r_delta", "z_rho", "z_rho_s", "z_rho_Delta"]
 
 
 def systems_of(path, wanted):
@@ -58,6 +58,7 @@ def systems_of(path, wanted):
 
 
 def job(args):
+    """Score one scenario: for every wanted system, the twin statistics at every time point from the archives (two-state scenarios mix the low and high systems as in Figure 2); returns the rows."""
     scenario, wanted, n_twins = args
     archives, index = SCENARIOS[scenario]
     rows = []
@@ -98,5 +99,5 @@ if __name__ == "__main__":
     print(f"check: 20 h = the shipped Figure 2 table ({len(at)} rows, max |difference| {worst:.1e})")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     table.to_csv(OUT, index=False)
-    print(table.groupby(["scenario", "time_step"])[["S", "rho_s", "r_delta"]].median().unstack(0).iloc[[0, 1, 2, 5, 10, 20, 30, 48]].round(3).to_string())
+    print(table.groupby(["scenario", "time_step"])[["rho", "rho_s", "r_delta"]].median().unstack(0).iloc[[0, 1, 2, 5, 10, 20, 30, 48]].round(3).to_string())
     print(f"wrote {OUT}: {len(table)} rows")

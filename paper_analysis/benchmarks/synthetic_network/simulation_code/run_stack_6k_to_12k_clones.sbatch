@@ -16,12 +16,19 @@
 #SBATCH --mem=4G
 #SBATCH --time=01:00:00
 #SBATCH --job-name=stack12k
-#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones/logs/%x_%A_%a.log
 
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+# --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
+#     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones/logs"; mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    exec > "$LOG.log" 2>&1
+fi
 set -euo pipefail
-PY=/home/gzu5140/.conda/envs/twinfer-code/bin/python        # python of an environment with pandas (and the twinfer package for the network list)
-cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/benchmarks/synthetic_network/simulation_code
-export TWINFER_DATA_ROOT=/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data
+PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with pandas (and the twinfer package for the network list)
+cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/benchmarks/synthetic_network/simulation_code
+export TWINFER_DATA_ROOT=$TWINFER_PROJECT_ROOT/analysis_data
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1
 SETTINGS=stacking_settings_12k_clones.json
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

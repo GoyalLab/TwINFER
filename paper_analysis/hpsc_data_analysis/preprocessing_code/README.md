@@ -25,5 +25,5 @@ python chip_atlas_edges.py
 
 ## `original_scripts/`
 
-Unchanged copies of the scripts this folder was ported from, with the collaborators' own paths. `build_endo_dataset.py` (count matrix and first clone columns),
-`endo2_cross_sample_singletcode.py` (clone labels), `chip_candidates.py` (ChIP edges), their job scripts, and `HPSC_REPRODUCTION.md` (notes on the clone-calling recipe).
+Copies of the scripts this folder was ported from, with the paths adjusted to the project folders. `build_endo_dataset.py` (count matrix and first clone columns),
+`endo2_cross_sample_singletcode.py` (clone labels), their job scripts, and `HPSC_REPRODUCTION.md` (notes on the clone-calling recipe).

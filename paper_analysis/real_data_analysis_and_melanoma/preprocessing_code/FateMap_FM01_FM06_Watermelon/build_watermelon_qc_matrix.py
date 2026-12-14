@@ -6,6 +6,7 @@ rescue + per-sample human MT- mito filter and gene-count floor/ceiling.
 RNA barcodes carry a cellranger-aggr suffix (-1..-6 = naive-1, naive-2, lag-1, lag-2, late-1, late-2);
 it is stripped so cell barcodes match the lineage table's 16bp cellID.
 """
+# %% Imports
 import os
 import sys
 
@@ -23,6 +24,7 @@ import scipy.sparse as sp
 
 from fatemap_qc_utils import apply_qc_filters, run_singlet_calling
 
+# %% Settings
 RAW_DIR = WATERMELON_RAW
 BARCODE_CSV = f"{RAW_DIR}/Watermelon_barcode_cellID_UMIcounts.csv"
 OUT_DIR = f'{REBUILD}/FateMap/Watermelon_data/qc_filtered'
@@ -38,6 +40,7 @@ MAX_GENES = {"T47D-naive-1": 7500, "T47D-naive-2": 7500, "T47D-lag-1": 8000, "T4
              "T47D-late-1": 8000, "T47D-late-2": 8000}
 
 
+# %% Functions
 def load_sample(sample):
     """One Cell Ranger triplet -> AnnData (cells x genes), var_names = gene symbol,
     obs_names = 16bp barcode with the -N aggr suffix stripped."""
@@ -55,6 +58,7 @@ def load_sample(sample):
 
 
 def main():
+    """Build the Watermelon QC matrix of the six samples: filter cells and genes, attach the clone barcodes and write the matrix and obs table."""
     os.makedirs(OUT_DIR, exist_ok=True)
     print("[Watermelon] loading 6 samples", flush=True)
     adatas = [load_sample(s) for s in SAMPLES]
@@ -124,5 +128,6 @@ def main():
     print(f"[Watermelon] wrote {OUT_DIR}/", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

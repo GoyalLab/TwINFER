@@ -6,16 +6,20 @@ Inputs   : analysis_data/inference/<dataset>/inputs/expr.npz; dataset = refit (r
 Outputs  : analysis_data/inference/<dataset>/<method>/importance[_partIofN].npz (regulator x target); --combine N sums the N parts into importance.npz.
 Usage    : python run_arboreto.py grnboost2|genie3 [--part I N] [--combine N] [--test-targets K --out FOLDER]
 Requires : arboreto, dask (the pyscenic environment); about 16 GB on 16 cores."""
+# %% Imports
 import argparse, os, time
 from pathlib import Path
 import numpy as np
 
+# %% Settings
 HERE = Path(__file__).resolve()
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[6]))
 INFERENCE = ROOT / "final_figure_data/hpsc_data_analysis/analysis_data/inference"
 
 
+# %% Functions
 def main():
+    """Command line: run GRNBoost2 or GENIE3 (arboreto) on a dataset, optionally one part of the targets, or combine the parts into one importance file."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("method", choices=["grnboost2", "genie3"])
     ap.add_argument("--dataset", choices=["refit", "all_genes"], default="refit")
@@ -53,5 +57,6 @@ def main():
     print(a.method, "genes", len(genes), "targets", len(targets), "links", len(links), f"{time.time() - t0:.0f} s")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

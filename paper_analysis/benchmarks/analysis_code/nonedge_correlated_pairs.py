@@ -12,6 +12,7 @@ Outputs : <plot_data>/nonedge_correlated_pairs_{real,synthetic}.csv  (one row pe
           nonedge_correlated_summary_{real,synthetic}.csv  (counts by class x scenario and by class x method)
 Usage   : source env.sh; python nonedge_correlated_pairs.py [--set synthetic|real|both] [--alpha 0.01]
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -20,14 +21,16 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, runs_real, runs_synthetic      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, runs_real, runs_synthetic
 
+# %% Settings
 METHODS = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 CLASS = {"fan-out": "fan-out", "two steps apart": "cascade"}
 
 
+# %% Functions
 def spearman_p(expr, one_per_clone=False):
+    """Spearman correlation and its two-sided p-value for every gene pair (optionally one cell per clone); returns gene names, correlations and p-values."""
     data = pd.read_csv(expr, header=0, index_col=0)
     if one_per_clone:                                                         # columns are sorted by clone, then sister (build_t20_all_cells*.py): keep the first sister of every clone -> independent cells
         assert data.shape[1] % 2 == 0
@@ -49,6 +52,7 @@ def topk_pairs(score, k):
 
 
 def beeline_score(path):
+    """Score of every undirected pair from a BEELINE ranked-edge file: the largest |EdgeWeight| of its two directions."""
     e = pd.read_csv(path, sep="\t")
     e = e[e.Gene1 != e.Gene2]
     s = {}
@@ -89,11 +93,11 @@ def run_table(groups, key, expr, out, alpha, one_per_clone=False):
 
 
 def main():
+    """Command line entry point of the script: gene pairs WITHOUT a ground-truth edge that are nevertheless correlated (Spearman, p < 0.01): which class are they, which TwINFER scenario do they get, and do the methods rank them in their top-k?"""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--set", default="both", choices=["synthetic", "real", "both"])
     ap.add_argument("--alpha", type=float, default=0.01)
     ap.add_argument("--one_per_clone", action="store_true", help="Spearman on one cell per clone (the first sister): independent cells; outputs get the suffix _oneclone")
-    # [2026-12-03 added] synthetic folders (12k-clone set); defaults = the final 6k-clone folders
     ap.add_argument("--synthetic_inputs", default=None, help="BEELINE inputs <scheme>/<set>/<network>/simrep<k>/ (default as compute_spearman_baseline.py)")
     ap.add_argument("--synthetic_analysis_data", default=None, help="folder with beeline_output/ (default as compute_spearman_baseline.py)")
     ap.add_argument("--synthetic_plot_data", default=None, help="folder of synthetic_pair_groups.csv and the outputs (default <final_figure_data>/benchmarks/synthetic_network/plot_data)")
@@ -102,7 +106,6 @@ def main():
     syn_kw = {k: Path(v) for k, v in (("inputs", args.synthetic_inputs), ("base", args.synthetic_analysis_data)) if v}
     runs_syn = partial(runs_synthetic, **syn_kw) if syn_kw else runs_synthetic
     syn_groups = (Path(args.synthetic_plot_data) if args.synthetic_plot_data else FIGURE / "synthetic_network" / "plot_data") / "synthetic_pair_groups.csv"
-    # for name, runs, groups_csv in (("synthetic", runs_synthetic, FIGURE / "synthetic_network" / "plot_data" / "synthetic_pair_groups.csv"),      [2026-12-03 replaced: synthetic folders as arguments]
     for name, runs, groups_csv in (("synthetic", runs_syn, syn_groups),
                                    ("real", runs_real, FIGURE / "real_network" / "plot_data" / "real_pair_groups_n12000.csv")):
         if args.set not in (name, "both"):
@@ -139,5 +142,6 @@ def main():
         print(pd.DataFrame(tested)[["n_pairs", "n_edges", "n_correlated", "n_correlated_edges", "n_correlated_nonedges"]].sum().to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

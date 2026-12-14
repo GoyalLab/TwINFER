@@ -16,6 +16,7 @@ Random   : every cell has its own seed (replicate, burn-in / sister, cell), so t
 Usage    : source env.sh; NUMBA_NUM_THREADS=16 python simulate_real_networks_rule_model_ssa.py --network mCAD --rep 0 --output_root DIR [--n_cells 12000] [--burn_hours H] [--twin_hours 48]
 Requires : numpy, pandas, numba, twinfer (project root only)
 """
+# %% Imports
 import argparse
 import ast
 import json
@@ -28,14 +29,11 @@ import numba
 import numpy as np
 import pandas as pd
 
-# sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # [2026-11-17 replaced: the model is defined in this file now]
-# import simulate_real_networks_rule_model as base      # the tau-leap script: model definition, rules, K, start state, file helpers
-
-
 # ---------------------------------------------------------------- model (rules, promoter, K, EMT miRNAs, start state, file helpers)
-# [2026-11-17] copied unchanged from the former tau-leap script simulate_real_networks_rule_model.py (archived); only its time stepping was left out
+# copied unchanged from the former tau-leap script simulate_real_networks_rule_model.py (archived); only its time stepping was left out
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
 RULES = FIGURE / "input_folder" / "rules"
@@ -51,6 +49,7 @@ P_ON = PROD_MRNA / DEG_MRNA * PROD_PROTEIN / DEG_PROTEIN * START_ON_K_ON / (STAR
 TOKEN = r"[\w\-\.]+"
 WORDS = {"and": "&", "or": "|", "not": "~"}
 
+# %% EMT with miRNAs
 # EMT with miRNAs
 EMT_GENES = ["Cdh1", "Cldn7", "Foxc2", "Grhl2", "Gsc", "Klf8", "Np63a", "Ovol2", "Snai1", "Snai2", "Tcf3", "Tgfbeta", "Twist1", "Twist2", "Vim", "Zeb1", "Zeb2"]
 EMT_MIRNAS = ["miR9", "miR30c", "miR34a", "miR101", "miR141", "miR200a", "miR200b", "miR200c", "miR205"]
@@ -58,20 +57,25 @@ MIRNA_C, MIRNA_PRODUCTION_FACTOR, MIRNA_HALF_LIFE = 2.0, 5.0, 12.0
 
 
 
+# %% Functions
 class Fuzzy:
     """Continuous logic: the rules are evaluated on Hill values instead of True / False."""
     __slots__ = ("v",)
 
     def __init__(self, v):
+        """Wrap a fuzzy truth value ``v`` between 0 and 1."""
         self.v = v
 
     def __and__(self, other):
+        """Fuzzy AND: product of the two truth values."""
         return Fuzzy(self.v * other.v)
 
     def __or__(self, other):
+        """Fuzzy OR: 1 - (1 - a)(1 - b)."""
         return Fuzzy(1 - (1 - self.v) * (1 - other.v))
 
     def __invert__(self):
+        """Fuzzy NOT: 1 - v."""
         return Fuzzy(1 - self.v)
 
 
@@ -91,6 +95,7 @@ def compile_rules(table):
 
 
 def load_rules(path):
+    """Read a rule table (gene, rule) and compile it; returns gene names, compiled rules and signed edges."""
     table = pd.read_csv(path, sep="\t").iloc[:, :2]
     table.columns = ["gene", "rule"]
     return compile_rules(table)
@@ -121,6 +126,7 @@ class PromoterModel:
     """Turns the Hill values of all regulators into the promoter rate k_on of every gene, and gives the K of every gene."""
 
     def __init__(self, gene_names, code, edges, n_genes=None):
+        """Promoter model of the network: compiled rules, signed edges, activators and repressors of every node, and the unregulated genes."""
         self.gene_names, self.compiled_rules, self.signed_edges = gene_names, code, edges
         self.n_nodes = len(gene_names)
         self.n_genes = n_genes if n_genes is not None else self.n_nodes       # EMT: 17 genes + 9 miRNAs
@@ -166,6 +172,7 @@ def protein_at_k_on(k_on):
 
 
 def hill_values(P, K):
+    """Hill function P^h / (K^h + P^h) with the Hill coefficient HILL."""
     x = (P / K) ** HILL
     return x / (1 + x)
 
@@ -174,6 +181,7 @@ class EMTmiRNA:
     """EMT network with miRNAs: 17 genes (promoter, mRNA, protein) + 9 miRNAs (promoter and RNA)."""
 
     def __init__(self):
+        """EMT model: genes plus miRNAs with their promoter model, sizes and rates."""
         table, mirna_edges = emt_rule_table()
         names, code, edges = compile_rules(table)
         assert names == EMT_GENES + EMT_MIRNAS
@@ -198,6 +206,7 @@ class EMTmiRNA:
         self.K[self.n_gene:] = self.L_mir * on_fraction(k_half[self.n_gene:])
 
     def hill(self, X):
+        """Hill activation of the amounts ``X`` with the thresholds K."""
         x = (X / self.K) ** HILL
         return x / (1 + x)
 
@@ -207,6 +216,7 @@ class EMTmiRNA:
 
 
 def gene_columns(n_genes):
+    """Column names of the output table: A, I, mRNA and protein of every gene."""
     return [f"gene_{g + 1}_{species}" for g in range(n_genes) for species in ("A", "I", "mRNA", "protein")]
 
 
@@ -216,12 +226,14 @@ def emt_columns(n_genes):
 
 
 def gene_values(A, M, P):
+    """Interleave promoter active, inactive, mRNA and protein counts into the column order of ``gene_columns``."""
     out = np.empty((A.shape[0], 4 * A.shape[1]), dtype=np.int64)
     out[:, 0::4], out[:, 1::4], out[:, 2::4], out[:, 3::4] = A, 1 - A, M, P
     return out
 
 
 def emt_values(model, A, M, X):
+    """Output values of the EMT model: genes as in ``gene_values``, miRNAs with active, inactive and miRNA counts."""
     g = model.n_gene
     mir = np.empty((A.shape[0], 3 * len(EMT_MIRNAS)), dtype=np.int64)
     mir[:, 0::3], mir[:, 1::3], mir[:, 2::3] = A[:, g:], 1 - A[:, g:], X[:, g:]
@@ -229,6 +241,7 @@ def emt_values(model, A, M, X):
 
 
 def write_rows(handle, ids, values):
+    """Append rows (cell and time ids followed by the values) to the open output file."""
     np.savetxt(handle, np.column_stack(ids + [values]), fmt="%d", delimiter=",")
 
 
@@ -247,6 +260,7 @@ def start_state_standard(net, genes, n_cells):
 
 
 def write_network_files(folder, gene_names, edges):
+    """Write gene_order.txt and GroundTruthNetwork.csv of a network."""
     pd.DataFrame({"gene": [f"gene_{g + 1}" for g in range(len(gene_names))], "name": gene_names}).to_csv(os.path.join(folder, "gene_order.txt"), sep="\t", index=False)
     pd.DataFrame([(f"gene_{a + 1}", f"gene_{b + 1}", s) for a, b, s in edges], columns=["Gene1", "Gene2", "Type"]).to_csv(os.path.join(folder, "GroundTruthNetwork.csv"), index=False)
 
@@ -257,6 +271,7 @@ def rule_expression(rule, index, constants):
     text = re.sub(TOKEN, lambda m: m.group(0) if m.group(0) in WORDS else f"g{index[m.group(0)]}", rule.strip())
 
     def walk(node):
+        """Translate a node of the rule expression into Python source (``h<i>`` for regulator i, products for AND, complements for OR)."""
         if isinstance(node, ast.Name):
             i = int(node.id[1:])
             return constants.get(i, f"h{i}")
@@ -289,6 +304,7 @@ def compile_k_on(genes, rules, promoter):
     return namespace["kon"]
 
 
+# %% Run
 K_OFF, PROD_MRNA, PROD_PROTEIN, DEG_MRNA, DEG_PROTEIN = float(K_OFF), float(PROD_MRNA), float(PROD_PROTEIN), float(DEG_MRNA), float(DEG_PROTEIN)
 
 
@@ -471,6 +487,7 @@ def write_twin_file(path, n_cells, hours, columns, values):
 
 
 def run_standard(net, rep, n_cells, burn_hours, twin_hours, folder, started):
+    """Standard run of one network replicate: burn in for ``burn_hours``, then simulate the twin cells for ``twin_hours`` and write the tables."""
     rules_path = RULES / f"{net}_rules.txt"
     genes, code, edges = load_rules(rules_path)
     n_genes = len(genes)
@@ -527,6 +544,7 @@ DIVISION = {"EMT": 600}           # division hour used for inference (run_twinfe
 
 
 def main():
+    """Command line entry point of the script: exact Gillespie SSA version of the baseline ('or' promoter) real-network simulation, simulate_real_networks_rule_model.py (tau-leap)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network", required=True, choices=NETWORKS)
     parser.add_argument("--rep", type=int, required=True)
@@ -555,5 +573,6 @@ def main():
     print(f"{net} rep{rep}: done, {time.time() - started:.0f} s", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

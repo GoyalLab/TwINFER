@@ -8,10 +8,12 @@ Linked  : the other tables and the method fits.
 Input   : final_figure_data/hpsc_data_analysis/{preprocessing, analysis_data/inference}
 Output  : final_figure_data/hpsc_data_analysis/input_folder/ (entries are replaced) and input_folder/sources.csv (where every entry came from)
 Usage   : python link_inputs.py      Runtime: a few minutes, < 4 GB."""
+# %% Imports
 import json, os, subprocess, sys
 from pathlib import Path
 import numpy as np, pandas as pd
 
+# %% Settings
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
@@ -20,7 +22,9 @@ N_CHUNKS = json.loads((HERE / "inference/settings.json").read_text())["direction
 sources = {}
 
 
+# %% Functions
 def link(name, source, note=""):
+    """Link the file ``source`` into the input folder as ``name`` and record where it came from."""
     assert Path(source).exists(), source
     new = IN / (name + ".new")
     os.symlink(Path(source).resolve(), new); os.replace(new, IN / name)
@@ -28,6 +32,7 @@ def link(name, source, note=""):
 
 
 def scode_matrix(folder):
+    """Mean A matrix of an SCODE run as float32 .npy (written once from meanA.txt) and its path."""
     n = len((folder / "inputs/scode/genes.txt").read_text().split())
     out = folder / "scode/meanA_float32.npy"
     if not out.exists():
@@ -37,6 +42,7 @@ def scode_matrix(folder):
 
 
 def genie3(dataset, parts):
+    """Path of the GENIE3 importance file of a dataset; combines its parts with run_arboreto.py first if it does not exist."""
     out = INF / dataset / "genie3/importance.npz"
     if not out.exists():
         subprocess.run([sys.executable, str(HERE / "inference/run_arboreto.py"), "genie3", "--dataset", dataset, "--combine", str(parts)], check=True)
@@ -44,6 +50,7 @@ def genie3(dataset, parts):
 
 
 def tf_pairs():
+    """Join the TF pairs with their direction tests (all chunks) and write the combined tables; stops if a pair has no direction test."""
     p = pd.read_csv(INF / "tf_stage1_pairs.csv.gz")
     p = p[(p.h0_x > 0) & (p.h0_y > 0)]
     r = pd.concat([pd.read_csv(INF / f"direction/chunk{i:02d}.csv.gz") for i in range(N_CHUNKS)], ignore_index=True)
@@ -57,9 +64,8 @@ def tf_pairs():
     return INF / "tf_pairs_with_direction.csv.gz"
 
 
+# %% Main
 if __name__ == "__main__":
-    # ap = argparse.ArgumentParser(description=__doc__.split("\n")[0]); ap.add_argument("--old-all-gene", type=Path)
-    # a = ap.parse_args()
     IN.mkdir(parents=True, exist_ok=True)
     link("tf_pairs.csv.gz", tf_pairs())
     link("direction_all_pairs.csv.gz", INF / "direction/direction_all_pairs.csv.gz")
@@ -88,13 +94,5 @@ if __name__ == "__main__":
         if method == "SCODE":
             link(entries[0], scode_matrix(G), "seed 0"); link(entries[1], G / "inputs/scode/genes.txt")
     # replaced 2026-12-04 (all new all-gene fits finished): fallback to an earlier run's fit with --old-all-gene
-    # for method, (marker, entries) in fits.items():
-    #     if marker.exists() or not a.old_all_gene:
-    #         if method == "GRNBoost2": link(entries[0], G / "grnboost2/importance.npz")
-    #         if method == "GENIE3": link(entries[0], genie3("all_genes", 80))
-    #         if method == "SCODE":
-    #             link(entries[0], scode_matrix(G), "seed 0"); link(entries[1], G / "inputs/scode/genes.txt")
-    #     else:
-    #         for name in entries: link(name, (a.old_all_gene / name).resolve(), "EARLIER RUN (new fit not finished)" + (", unseeded" if method == "SCODE" else ""))
     pd.DataFrame([(k, *v) for k, v in sources.items()], columns=["entry", "source", "note"]).to_csv(IN / "sources.csv", index=False)
     print(len(sources), "entries linked in", IN)

@@ -25,6 +25,7 @@ WHAT IS DELIBERATELY NOT HERE
 Counts are computed from the matrix being filtered, never read from obs, and the output path
 carries the rule in its name so a run under a different rule cannot overwrite this one.
 """
+# %% Imports
 import json
 from dataset_paths import dpath  # datasets/ is grouped by arm; this resolves the group
 import os
@@ -32,6 +33,7 @@ import os
 import anndata as ad
 import numpy as np
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 import sys
@@ -52,10 +54,13 @@ assert os.path.exists(SOURCE), f"missing input: {SOURCE}"
 assert os.path.abspath(OUT) != os.path.abspath(SOURCE), "refusing to overwrite the input"
 
 
+# %% Functions
 def log(m):
+    """Print the message and flush the output."""
     print(m, flush=True)
 
 
+# %% Run
 if os.path.exists(OUT):
     chk = ad.read_h5ad(OUT, backed="r")
     log(f"{os.path.basename(OUT)} exists: {chk.n_obs:,} cells; leaving it")

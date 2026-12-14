@@ -9,6 +9,7 @@ usage: michaels_rerun_barcodes.py [--max-reads N]   (N reads per fastq file, for
 Inputs (read-only): raw_data/Michaels_TLB_fastq, raw_data/Michaels_GEO; comparison files (yscher's cell_to_clone.csv in final_data, optionally the lineage h5ad).
 Outputs: <REBUILD>/Michaels_T1T2/michaels_rerun/{cell_to_clone_rerun.csv, steps.json, validation.json, final_cell_barcode_umis.csv.gz}
 """
+# %% Imports
 import collections
 import csv
 import glob
@@ -25,6 +26,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MICHAELS_CLONES, MICHAELS_GEO, MICHAELS_TLB_FASTQ, RAW, REBUILD          # noqa: E402
+# %% Settings
 OUT = os.path.join(REBUILD, "Michaels_T1T2", "michaels_rerun")
 HER_CSV = MICHAELS_CLONES                                # yscher's clone labels the rerun is compared with
 # optional comparison V8 with the authors' combined-singlets lineage h5ad (not available as a link at the moment: V8 is then reported as "not run")
@@ -40,15 +42,19 @@ STEPS, VAL = {}, {}
 T0 = time.time()
 
 
+# %% Functions
 def log(*a):
+    """Print the message with the elapsed time in seconds."""
     print(f"[{time.time() - T0:7.0f}s]", *a, flush=True)
 
 
 def save():
+    """Write the step log and the validation record as json."""
     json.dump(STEPS, open(f"{OUT}/steps.json", "w"), indent=1, default=str)
     json.dump(VAL, open(f"{OUT}/validation.json", "w"), indent=1, default=str)
 
 
+# %% Run
 # ------------------------------------------------------------------ cell whitelist (10x filtered barcodes of T1 and T2)
 WL, WL_S = {}, {}
 for s in ("T1", "T2"):
@@ -68,6 +74,7 @@ for s in ("T2",):
 VAL["V0_whitelist"]["barcodes_in_both_T1_and_T2"] = both
 log("whitelist", len(WL), WL_S, "in both:", both)
 
+# %% STEP 1: extraction from reads
 # ------------------------------------------------------------------ STEP 1: extraction from reads
 counts = collections.Counter()          # (cb, umi, lb) -> reads
 per_file, nread, nhit, n_n, n_short = [], 0, 0, 0, 0
@@ -125,6 +132,7 @@ def lev1(a, b):
     return False
 
 
+# %% STEPS 2: same cell+UMI, several barcodes
 # ------------------------------------------------------------------ STEPS 2: same cell+UMI, several barcodes
 byumi = collections.defaultdict(list)
 for (cb, umi, lb), n in counts.items():
@@ -144,6 +152,7 @@ VAL["V3_umi_reads"] = dict(reads_per_cell_umi_barcode_quantiles=dict(zip(["q50",
 del counts, byumi
 log("step2", STEPS["2_same_UMI_resolution"]); save()
 
+# %% STEP 3: consensus barcodes and rescue of singletons
 # ------------------------------------------------------------------ STEP 3: consensus barcodes and rescue of singletons
 lbcount = collections.Counter(lb for (cb, umi), (lb, n) in kept.items())
 consensus = [lb for lb, c in lbcount.items() if c > 1]
@@ -152,6 +161,7 @@ corder = {lb: i for i, lb in enumerate(consensus)}
 
 
 def rescue_orig(lb):
+    """Original rescue of a read barcode (see michaels_barcodes.py): one substitution at every fourth position, else a consensus barcode within one edit; None if none."""
     for i in range(0, len(lb), 4):
         for c in "ACGT":
             alt = lb[:i] + c + lb[i + 1:]
@@ -176,6 +186,7 @@ def rescue_fast(lb):
 
 
 def n_neighbours(lb):
+    """Number of whitelist barcodes one substitution away from ``lb`` (excluding ``lb``)."""
     return sum(1 for i in range(len(lb)) for c in "ACGT" if lb[:i] + c + lb[i + 1:] in cset and lb[:i] + c + lb[i + 1:] != lb)
 
 
@@ -246,6 +257,7 @@ STEPS["8_graph"] = dict(nodes=G.number_of_nodes(), edges=G.number_of_edges(), co
 
 
 def degree_filter(H):
+    """Keep only the nodes of the graph ``H`` whose degree is above 55 % of the maximum degree (a graph with fewer than two nodes is returned unchanged)."""
     if H.number_of_nodes() < 2: return H
     mx = max(d for _, d in H.degree())
     keep = [n for n, d in H.degree() if d > 0.55 * mx]
@@ -253,6 +265,7 @@ def degree_filter(H):
 
 
 def try_cut(H):
+    """Try to split the graph ``H`` into components with a minimum edge cut, then a minimum node cut; returns the parts if the cut separates it, else None (graphs with fewer than 4 nodes are not cut)."""
     if H.number_of_nodes() < 4: return None
     n0 = H.number_of_nodes()
     for cutter in (nx.minimum_edge_cut, nx.minimum_node_cut):
@@ -293,6 +306,7 @@ with open(f"{OUT}/cell_to_clone_rerun.csv", "w", newline="") as fh:
 STEPS["8_graph"]["multi_time_clones_T1_and_T2"] = sum(1 for c in out if len({WL.get(cb, "") for cb in c}) > 1)
 log("step8", STEPS["8_graph"]); save()
 
+# %% V6: internal consistency of the clone table
 # ------------------------------------------------------------------ V6: internal consistency of the clone table
 cl = pd.DataFrame(rows, columns=["cell_barcode", "sample", "clone_id"])
 bc_to_clones = collections.defaultdict(set)
@@ -314,6 +328,7 @@ a = [mine.get(c, f"__none_{c}") for c in allc]; b = [hs.get(c, f"__none_{c}") fo
 both_c = sorted(set(mine.index) & set(hs.index))
 # partition identity on shared cells (ids differ in numbering): ARI, and identical-partition check via canonical grouping
 def canon(s, cells):
+    """Partition of the cells ``cells`` into clones as a set of sorted tuples, so two clone assignments can be compared regardless of the clone names."""
     g = collections.defaultdict(list)
     for c in cells: g[s[c]].append(c)
     return {tuple(sorted(v)) for v in g.values()}
@@ -324,6 +339,7 @@ VAL["V7_vs_her_cell_to_clone"] = dict(rerun_cells=len(mine), her_cells=len(hs), 
                                       identical_clone_groups_on_shared_cells=len(cm & ch), groups_rerun=len(cm), groups_her=len(ch))
 log("V7", VAL["V7_vs_her_cell_to_clone"])
 
+# %% V8: comparison with the combined-singlets lineage h5ad
 # ------------------------------------------------------------------ V8: comparison with the combined-singlets lineage h5ad
 try:
     import anndata as ad

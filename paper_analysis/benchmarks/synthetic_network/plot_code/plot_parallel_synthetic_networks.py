@@ -18,6 +18,7 @@ Outputs : <plot_data>/synthetic_parallel_<scheme>_<metric>.csv (the plotted valu
 Usage   : source env.sh; python plot_parallel_synthetic_networks.py [--schemes t20_all directed] [--plot_data DIR] [--output DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -31,7 +32,9 @@ from matplotlib import font_manager
 
 import twinfer
 from twinfer.utils.paths import get_data_root
+from paper_analysis.benchmarks.plot_code.benchmark_plots import cross_only
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
@@ -42,26 +45,27 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 20, "xtick.labelsize": 13, "ytick.labelsize": 14, "legend.fontsize": 14,
                      "axes.spines.top": False, "axes.spines.right": False})
 
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-METHODS = {"t20_all": ["TwINFER"] + BEELINE, "cross_time": ["TwINFER"] + BEELINE, "directed": ["TwINFER"] + BEELINE}      # [2026-11-09 the |rho_cross| line is not drawn here any more: it has its own plots (design cross_time)]
-# [2026-11-12: PEARSON -> SPEARMAN in the colour table below (same colour)]
+METHODS = {"t20_all": ["TwINFER"] + BEELINE, "cross_time": ["TwINFER"] + BEELINE, "directed": ["TwINFER"] + BEELINE}  # it has its own plots (design cross_time)
+# PEARSON -> SPEARMAN in the colour table below (same colour)
 COLOR = {"TwINFER": "#2a78d6", "TwINFER |rho_cross|": "#8fbbec", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
          "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
 TWINFER_LABEL = {"t20_all": r"TwINFER $|z_{\rho_{\Delta}}|$", "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\rho_{s}|$"}
-# LABEL = {"TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 SWEEP = {"grn_n6_e5_pos100_density": "6 genes, 5 edges\nAll positive", "grn_n6_e9_pos100_center": "6 genes, 9 edges\nAll positive",
          "grn_n6_e13_pos100_density": "6 genes, 13 edges\nAll positive", "grn_n6_e9_pos0_sign_ratio": "6 genes, 9 edges\nAll negative",
          "grn_n6_e9_pos50_sign_ratio": "6 genes, 9 edges\n50% positive"}
 YLABEL = {"t20_all": {"auprc_x": "AUPRC × base rate", "topk_f1": "top-k F1"}, "cross_time": {"auprc_x": "AUPRC × base rate", "topk_f1": "top-k F1"}, "directed": {"auprc_x": "AUPRC × base rate", "topk_f1": "top-k F1"}}
 
 
+# %% Functions
 def mixed_key(network_type):
+    """Tuple (genes, edges, cycle, autoregulation) read from a mixed network name ``grn_n<g>_e<e>_c<c>_a<a>_pos50``."""
     return tuple(map(int, re.match(r"grn_n(\d+)_e(\d+)_c(\d+)_a(\d+)_pos50", network_type).groups()))
 
 
 def axis_order(summary):
+    """Order and labels of the network axes: the sweep networks first, then the mixed networks sorted by genes, edges, cycle and autoregulation; returns (sweep, mixed, label)."""
     sweep = [t for t in SWEEP if t in set(summary.network_type)]
     mixed = sorted((t for t in set(summary.network_type) if t not in SWEEP), key=mixed_key)
     label = dict(SWEEP)
@@ -71,14 +75,8 @@ def axis_order(summary):
     return sweep, mixed, label
 
 
-def cross_only(summary):
-    """The plain-cross-correlation design of a directed summary: TwINFER = |rho_cross| alone (the subtraction line is dropped)."""
-    s = summary[summary.method != "TwINFER"].copy()
-    s["method"] = s.method.replace({"TwINFER |rho_cross|": "TwINFER"})
-    return s
-
-
 def parallel(summary, scheme, metric, plot_data, output):
+    """Parallel-coordinates plot of one metric: one line per method across the networks; saves the values and the figure."""
     methods = METHODS[scheme]
     sweep, mixed, label = axis_order(summary)
     order = sweep + mixed
@@ -115,6 +113,7 @@ def parallel(summary, scheme, metric, plot_data, output):
 
 
 def main():
+    """Command line entry point of the script: parallel-coordinates plots of TwINFER and the BEELINE methods on the synthetic networks: AUPRC x base rate and top-k F1, for two schemes."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--schemes", nargs="+", default=["t20_all", "cross_time", "directed"], choices=["t20_all", "cross_time", "directed"])
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
@@ -134,5 +133,6 @@ def main():
             parallel(summary, scheme, metric, args.plot_data, args.output)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compare the LARRY final cells under the Table 1 whitelist with the current whitelist (both: corrected rescue, no Weinreb rule), per day."""
+# %% Imports
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import REBUILD                                  # noqa: E402
+# %% Settings
 R = os.path.join(REBUILD, "FateMap")                                    # output of rebuild_corrected_downstream.py (larry and larry_table1 modes)
 A = pd.read_csv(f"{R}/LARRY_data/filtered/obs_metadata.csv", index_col=0)               # dip test + Otsu
 B = pd.read_csv(f"{R}/LARRY_table1_whitelist/filtered/obs_metadata.csv", index_col=0)    # Table 1 minimum UMIs

@@ -13,10 +13,12 @@ Run           : sbatch run_simulate_12k_systems.sbatch; by hand: python simulate
 Steps         : see paper_analysis/run_12k_systems.py.
 Requires      : the twinfer package, numba, pandas.
 """
+# %% Imports
 import functools
 import os
 import sys
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # simulation_configs.py
 sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/run_12k_systems.py (shared runner)
@@ -31,6 +33,7 @@ NAMES = [c["type"] for c in CONFIGS]                                   # archive
 FROM_FIGURE_2 = ["A_B", "A_to_B"]
 
 
+# %% Functions
 def simulate_system(c, k, raw):
     """System k of scenario c: one simulation with n_cells clones, written into the folder raw; returns (file, settings)."""
     from twinfer.simulation.gillespie_simulations import process_param_set
@@ -58,6 +61,7 @@ def link_figure_2_archives():
                 print(f"not linked yet (Figure 2 archive missing): {source}", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     task = int(os.environ["SLURM_ARRAY_TASK_ID"]) if len(sys.argv) < 2 else int(sys.argv[1])
     run_task(task, NAMES, lambda c: functools.partial(simulate_system, c), SETTINGS)

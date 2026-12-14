@@ -13,9 +13,10 @@ Output   : <input_root>/<scheme>/<set>/<network>/{GroundTruthNetwork.csv, simrep
            existing simrep folders are kept, so the script can be rerun.
 Usage    : source env.sh; python build_beeline_inputs.py [--schemes t20_all t1_t20] [--sets six_gene_random_networks cycle_chain_autoreg_networks cycle_networks]
                   [--simulation_folder DIR] [--cycle_simulation_folder DIR] [--input_folder DIR] [--input_root DIR]
-History  : [2026-12-06] the input part of the former run_beeline.py (which also wrote BEELINE yamls and ran BLRunner; archived): the runs are now made by paper_analysis/benchmarks/beeline/run_beeline.py.
+History  : the input part of the former run_beeline.py (which also wrote BEELINE yamls and ran BLRunner; archived): the runs are now made by paper_analysis/benchmarks/beeline/run_beeline.py.
 Requires : numpy, pandas, twinfer (project root only).
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -26,6 +27,7 @@ import pandas as pd
 from twinfer.inference.covariance_decomposition_z_scores import _split_clones
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 SCHEMES = ("t20_all", "t1_t20")
@@ -33,6 +35,7 @@ SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_netwo
 FILE = re.compile(r"^df_(grn_.+?_rep\d+)_rep(\d+)_\d{8}_\d{6}_ncells_\d+_\1_rep\2_[0-9a-fA-F]+\.csv$")
 
 
+# %% Functions
 def ground_truth(matrix_file, out_file):
     """Signed matrix (rows = regulators, columns = targets) -> BEELINE edge list Gene1, Gene2, Type."""
     matrix = pd.read_csv(matrix_file, header=None).to_numpy()
@@ -77,6 +80,7 @@ def simulations_of_set(args, name):
 
 
 def write_inputs(args):
+    """Write the BEELINE inputs (ExpressionData.csv, PseudoTime.csv) of every scheme, set, network and replicate that does not have them yet."""
     for scheme in args.schemes:
         for name in args.sets:
             for network, replicate, path, matrix in simulations_of_set(args, name):
@@ -89,7 +93,7 @@ def write_inputs(args):
                 genes = [f"gene_{i + 1}_mRNA" for i in range(n_genes)]
                 table = pd.read_csv(path, usecols=["cell_id", "time_step", "replicate", "clone_id"] + genes)
                 table = cells_of_scheme(table, scheme, args.t1, args.t2)
-                n_cells = 2 * int(re.search(r"_ncells_(\d+)_", path.name).group(1))      # [2026-12-02] both sisters of every clone (t20_all) or the 1:1:2 split (t1_t20)
+                n_cells = 2 * int(re.search(r"_ncells_(\d+)_", path.name).group(1))  # both sisters of every clone (t20_all) or the 1:1:2 split (t1_t20)
                 assert len(table) == n_cells, f"{path.name}: {len(table)} cells, expected {n_cells}"
                 labels = [f"cell{c}_t{t}" for c, t in zip(table.cell_id, table.time_step)]
                 expression = table[genes].T
@@ -101,6 +105,7 @@ def write_inputs(args):
 
 
 def main():
+    """Command line entry point of the script: bEELINE inputs of the synthetic-network benchmark, from the simulations."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
     parser.add_argument("--cycle_simulation_folder", default=str(FIGURE / "simulation_data"), help="folder with cyclic_g3 ... cyclic_g6 (set cycle_networks)")
@@ -113,5 +118,6 @@ def main():
     write_inputs(parser.parse_args())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

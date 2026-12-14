@@ -1,20 +1,22 @@
+# %% Imports
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # PPCOR runs natively via R (module load R/4.2.3 on Quest) rather than through
 # Docker, which isn't available on this HPC cluster. The ppcor CRAN package is
 # installed into a project-local R library (r_lib/), shared with LEAP.
 _REPO_ROOT     = Path(__file__).resolve().parent.parent
 _PPCOR_SCRIPT  = _REPO_ROOT / "Algorithms" / "PPCOR" / "runPPCOR.R"
-# _R_LIBS_USER   = _REPO_ROOT / "r_lib"
-_R_LIBS_USER   = settings.R_LIBS_USER  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_R_LIBS_USER   = settings.R_LIBS_USER  # path from beeline_settings.json (BLRun/settings.py)
 
 
+# %% Functions
 class PPCORRunner(Runner):
     """Concrete runner for the PPCOR GRN inference algorithm."""
 

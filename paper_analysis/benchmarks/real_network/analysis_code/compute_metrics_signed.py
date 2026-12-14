@@ -12,6 +12,7 @@ Outputs : <plot_data>/replicates_signed.csv, summary_signed_by_network.csv   (de
 Usage   : source env.sh; python compute_metrics_signed.py
 Requires: numpy, pandas, scikit-learn
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -19,21 +20,22 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# from paper_analysis.benchmarks.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
-# BEELINE = ["GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]      # [2026-11-12: SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline]
+BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]  # SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline
 METRICS = ["auprc_x", "topk_f1", "topk_precision", "topk_recall"]
 DESIGNS = {"same_time": dict(scores="same_time", beeline="same_time", directed=False), "directed": dict(scores="cross_12000", beeline="cross_12000", directed=True),
            "cross_time": dict(scores="cross_12000", beeline="cross_12000", directed=True)}      # cross_time: plain |rho_cross| (no |rho_s| subtracted), sign of rho_cross
 
 
+# %% Functions
 def twinfer_items(z, design):
+    """Scores of TwINFER for the signed metrics: {pair or directed pair: (|score|, sign)} for the design (same time, cross time, directed)."""
     if design == "same_time":                                              # undirected: |z_rho_Delta| ranks, its sign is the sign
         return {frozenset((a, b)): (abs(v), 1 if v >= 0 else -1) for a, b, v in zip(z.gene_1, z.gene_2, z.z_rho_Delta) if np.isfinite(v)}
     out = {}
@@ -43,13 +45,12 @@ def twinfer_items(z, design):
                 out[(a, b)] = (abs(r12), 1 if r12 >= 0 else -1)
                 out[(b, a)] = (abs(r21), 1 if r21 >= 0 else -1)
         return out
-    if "z_dir_12" in z:                                                    # [2026-11-18] direction test z_dir ranks ([2026-11-22] exact variance; 'sandwich' until then), sign of rho_cross (user)
-        for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_dir_12, z.z_dir_21):
+    if "z_rho_dag_minus_rho_s_12" in z:  # direction test z_rho_dag_minus_rho_s ranks (exact variance), sign of rho_cross (user)
+        for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
             if np.isfinite(d12) and np.isfinite(d21):
                 out[(a, b)] = (d12, 1 if r12 >= 0 else -1)
                 out[(b, a)] = (d21, 1 if r21 >= 0 else -1)
         return out
-    # for a, b, r12, r21, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.C):   # [2026-11-18 renamed: C -> rho_s]
     for a, b, r12, r21, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.rho_s):
         if np.isfinite(r12) and np.isfinite(c):
             out[(a, b)] = (abs(r12) - abs(c), 1 if r12 >= 0 else -1)
@@ -58,10 +59,10 @@ def twinfer_items(z, design):
 
 
 def main():
+    """Command line entry point of the script: signed scores of TwINFER and the BEELINE methods on the real-network rule-model simulations: signed AUPRC x base rate and signed top-k F1 (see paper_analysis/benchmarks/analysis_code/signed_scoring.py)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     args = parser.parse_args()
     rows = []
@@ -81,7 +82,6 @@ def main():
                 for m in BEELINE:
                     g = Path(args.analysis_data) / "beeline_output" / cfg["beeline"] / net / f"simrep{rep}" / m / "rankedEdges.csv"
                     if g.exists():
-# runs[m] = (beeline_items(pd.read_csv(g, sep="\t"), directed), True)
                         runs[m] = (beeline_items(pd.read_csv(g, sep="\t"), directed, signs=(signs if m in SIGNLESS else None)), True)
                 for method, (items, nonneg) in runs.items():
                     rows.append(dict(design=design, network=net, rep=rep, method=method, **score_signed(items, genes, true_positions, directed, nonneg)))
@@ -95,5 +95,6 @@ def main():
     print(summary.groupby(["design", "method"])[["auprc_x", "topk_f1"]].mean().round(3).to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

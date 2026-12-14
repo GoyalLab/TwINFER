@@ -1,0 +1,17 @@
+{
+  "_comment": [
+    "Settings of run_figure_1_network_inference.py: TwINFER scores and BEELINE inputs of the 14-gene figure-1 network (10 replicates of 12,000 clones).",
+    "simulation_root : output of simulation_code (replicate_<k>/df_rows_..._figure_1_network_rep<k>_<id>.csv).",
+    "matrix          : connectivity matrix (rows = regulators, columns = targets).",
+    "beeline_input   : <beeline_input>/<scheme>/figure_1_network/{GroundTruthNetwork.csv, simrep<k>/{ExpressionData.csv, PseudoTime.csv}} (read by beeline_settings_figure_1_network.json).",
+    "analysis_data   : <analysis_data>/twinfer_scores/<scheme>/figure_1_network_rep<k>.csv (schemes t20_all, t1_t20, directed: as the synthetic benchmark), <analysis_data>/beeline_output/<scheme>/figure_1_network/simrep<k>/<METHOD>/rankedEdges.csv.",
+    "No top-k is applied here: every pair keeps its full score / ranking; k is chosen when the tables are analysed."
+  ],
+  "simulation_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/figure_1_network_12k",
+  "matrix": "/gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/simulation_example_input_data/connectivity_matrix_figure_1_network.txt",
+  "beeline_input": "/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/figure_1_network_12k/beeline_input",
+  "analysis_data": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/figure_1_network/analysis_data",
+  "replicates": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "jobs": 10,
+  "twinfer_data_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data"
+}

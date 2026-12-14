@@ -61,14 +61,10 @@ def get_data_root() -> Path:
             $TWINFER_PROJECT_ROOT/analysis_data if that is set, otherwise
             <repo_root>/../../analysis_data.
     """
-    # override = os.environ.get("TWINFER_DATA_ROOT")      # [2026-12-06 replaced: .resolve() followed symlinks, so a project root made of symlinks
-    # if override:                                         #  (TWINFER_DATA_ROOT=<root>/analysis_data -> real analysis_data) sent every script that uses
-    #     return Path(override).expanduser().resolve()     #  get_data_root().parent back to the REAL project folder; now abspath (symlinks kept)]
-    # return get_repo_root().parent.parent / "analysis_data"
     override = os.environ.get("TWINFER_DATA_ROOT")
     if override:
         return Path(os.path.abspath(Path(override).expanduser()))
-    project = os.environ.get("TWINFER_PROJECT_ROOT")      # [2026-12-06] the project folder named by TWINFER_PROJECT_ROOT (as the figure scripts read it) holds analysis_data
+    project = os.environ.get("TWINFER_PROJECT_ROOT")  # the project folder named by TWINFER_PROJECT_ROOT (as the figure scripts read it) holds analysis_data
     if project:
         return Path(os.path.abspath(Path(project).expanduser())) / "analysis_data"
     return get_repo_root().parent.parent / "analysis_data"
@@ -157,13 +153,15 @@ def get_external_repo_path(name: str) -> Path:
 def get_larry_dataset_dir() -> Path:
     """
     Working directory of the LARRY preprocessing pipeline (raw per-library zips + barcode fastq + processed/ QC outputs).
-    [2026-10-01 added: replaces the literal /scratch/gzu5140/ka_twinfer/larry_dataset in ~25 scripts.]
+
 
     Returns:
-        Path: TWINFER_LARRY_DATASET if set, otherwise /scratch/gzu5140/ka_twinfer/larry_dataset (the location the pipeline was
-            run in; scratch storage is purged, so set TWINFER_LARRY_DATASET to a shared-storage copy to keep results).
+        Path: the folder named by TWINFER_LARRY_DATASET (scratch storage is purged: point it at shared storage to keep results).
+
+    Raises:
+        RuntimeError: If TWINFER_LARRY_DATASET is not set.
     """
     override = os.environ.get("TWINFER_LARRY_DATASET")
     if override:
         return Path(override).expanduser()
-    return Path("/scratch/gzu5140/ka_twinfer/larry_dataset")
+    raise RuntimeError("TWINFER_LARRY_DATASET is not set: export it (or source env.sh) to the LARRY working directory.")

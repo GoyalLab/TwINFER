@@ -22,7 +22,6 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/run_12k_systems.py (shared runner)   (old location)
 sys.path.insert(1, os.path.join(HERE, "..", "..", ".."))               # paper_analysis/run_12k_systems.py (shared runner)
 from run_12k_systems import read_settings, run_task
 

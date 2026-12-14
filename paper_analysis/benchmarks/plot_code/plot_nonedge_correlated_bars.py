@@ -6,6 +6,9 @@ Inputs  : <plot_data>/nonedge_correlated_pooled_pairs_<set>_oneclone.csv   (none
 Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_correlated_bars.pdf ; plot data <plot_data>/<set>_nonedge_correlated_bars.csv
 Usage   : source env.sh; python plot_nonedge_correlated_bars.py
 """
+# %% Imports
+import os
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -15,9 +18,9 @@ import pandas as pd
 from matplotlib import font_manager
 
 import twinfer
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
 
+# %% Settings
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
@@ -25,12 +28,13 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": ["Arial"]})
 
 METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# LABEL = {"GRNBOOST2": "GRNBoost2", "TwINFER23": "TwINFER\nscenario 2/3"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER23": "TwINFER\nscenario 2/3"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER23": "TwINFER\nscenario 2/3"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 COL = {"true": "#4FA56B", "corr": "#C97B2E", "other": "#C8C8C8"}
 
 
+# %% Functions
 def table(p):
+    """Per method: true edges, correlated and other false positives among its top-k pairs (TwINFER23 = TwINFER top-k in scenarios 2 and 3)."""
     rows = []
     for m in ["TwINFER", "TwINFER23"] + METHODS[1:]:
         t = p[p.topk_TwINFER & p.scenario.isin([2, 3])] if m == "TwINFER23" else p[p[f"topk_{m}"]]
@@ -39,6 +43,7 @@ def table(p):
 
 
 def main():
+    """Command line entry point of the script: bar plot of the calls of every method in its top-k: true edges, correlated non-edges (Spearman p < 0.01, one cell per clone) and other false positives; one plot for the synthetic and one for the real networks."""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         p = pd.read_csv(FIGURE / folder / "plot_data" / f"nonedge_correlated_pooled_pairs_{name}_oneclone.csv")
         t = table(p)
@@ -64,9 +69,10 @@ def main():
             if hasattr(a, "set_clip_on"):
                 a.set_clip_on(False)
         fig.savefig(out / f"{name}_nonedge_correlated_bars.pdf", format="pdf", facecolor="none", edgecolor="none", transparent=True)
-        fig.savefig(Path("/gpfs/home/gzu5140/.claude-tmp/claude-2000104/-gpfs-projects-b1255-hzhang-TwINFER-KA/287ee1a0-4f0f-40d0-bcc6-e08ccaee0d3c/scratchpad") / f"{name}_bars_check.png", dpi=200, facecolor="white")
+        fig.savefig(Path(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")) / "test_plots" / f"{name}_bars_check.png", dpi=200, facecolor="white")
         print(t.to_string(index=False))
 
 
+# %% Main
 if __name__ == "__main__":
     main()

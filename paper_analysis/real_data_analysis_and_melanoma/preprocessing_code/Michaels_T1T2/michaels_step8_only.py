@@ -2,10 +2,12 @@
 """Step 8 (graph -> clones) of yscher's michaels_barcodes.py, verbatim, run on the cell-barcode table saved by michaels_rerun_barcodes.py
 (final_cell_barcode_umis.csv.gz = after filters 4, 6, 5). Step 7 (>= 50% of the cell's top barcode) is redone here verbatim.
 Writes clones to argv[1] and prints whether the result is identical to yscher's cell_to_clone.csv (row by row, including clone ids)."""
+# %% Imports
 import csv, collections, gzip, glob, os, sys
 import networkx as nx
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MICHAELS_CLONES, MICHAELS_GEO, REBUILD      # noqa: E402
+# %% Settings
 IN = os.path.join(REBUILD, "Michaels_T1T2", "michaels_rerun", "final_cell_barcode_umis.csv.gz")      # saved by michaels_rerun_barcodes.py
 WL = {}
 for s in ("T1", "T2"):
@@ -29,12 +31,15 @@ for lb, cells in edges.items():
         G.add_node(cs[i])
         for j in range(i + 1, len(cs)): G.add_edge(cs[i], cs[j])
 raw = [c for c in nx.connected_components(G)]
+# %% Functions
 def degree_filter(H):
+    """Keep only the nodes of the graph ``H`` whose degree is above 55 % of the maximum degree (a graph with fewer than two nodes is returned unchanged)."""
     if H.number_of_nodes() < 2: return H
     mx = max(d for _, d in H.degree())
     keep = [n for n, d in H.degree() if d > 0.55 * mx]
     return H.subgraph(keep).copy()
 def try_cut(H):
+    """Try to split the graph ``H`` into components with a minimum edge cut, then a minimum node cut; returns the parts if the cut separates it, else None (graphs with fewer than 4 nodes are not cut)."""
     if H.number_of_nodes() < 4: return None
     n0 = H.number_of_nodes()
     for cutter in (nx.minimum_edge_cut, nx.minimum_node_cut):
@@ -47,6 +52,7 @@ def try_cut(H):
         if len(parts) > 1 and all(p.number_of_nodes() >= 2 and p.number_of_nodes() >= 0.25 * n0 for p in parts):
             return parts
     return None
+# %% Run
 out = []; stack = [G.subgraph(c).copy() for c in raw]
 while stack:
     H = stack.pop()

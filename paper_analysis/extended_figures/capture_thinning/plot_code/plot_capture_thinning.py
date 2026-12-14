@@ -7,7 +7,7 @@ Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x =
                    cell_raw  : none, cell factor (CV 0.3), cell factor + p 0.9 / 0.8 / 0.5 (raw counts)
                    cell_norm : the same, counts divided by the cell factor (the best library-size normalisation)
            Figure 2: N = 3,000 twin pairs (the final setting), statistics z_rho, z_rho_s, z_rho_Delta.
-           Figures 3, 4: z_rho_tb, z_rho_s_tb, z_rho_Delta_tb (twin pairs at 20 h), z_dag_xy, z_dag_yx (cross pairs), z_dir_xy, z_dir_yx
+           Figures 3, 4: z_rho_tb, z_rho_s_tb, z_rho_Delta_tb (twin pairs at 20 h), z_dag_xy, z_dag_yx (cross pairs), z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx
            (direction test).
 Tables   : <out-dir>/plot_data/<figure>_<series>_plot_data.csv (the plotted values: group, condition, statistic, value) and
            <out-dir>/summary_<figure>.csv: per group, condition and statistic the median z and the fraction with |z| > 1.96, plus the
@@ -15,6 +15,7 @@ Tables   : <out-dir>/plot_data/<figure>_<series>_plot_data.csv (the plotted valu
 Usage    : python plot_capture_thinning.py [--data-dir DIR] [--out-dir DIR]
 Requires : numpy, pandas, matplotlib.
 """
+import sys
 import argparse
 import glob
 import os
@@ -26,7 +27,6 @@ import numpy as np                                                      # noqa: 
 import pandas as pd                                                     # noqa: E402
 from matplotlib import font_manager                                     # noqa: E402
 
-# FONTS = "/gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/package/twinfer/plotting/assets/fonts"      [2026-12-06 replaced: relative to this file (repository root = parents[4])]
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "package", "twinfer", "plotting", "assets", "fonts")
 for f in glob.glob(os.path.join(FONTS, "*.ttf")):
     font_manager.fontManager.addfont(f)
@@ -50,19 +50,19 @@ for _pre, _lab in (("cell_cv0.3", "cell"), ("both_p0.5_cv0.3", "cell + p 0.5")):
                                                                         # from the plots: it squeezed the axes; still in summary_fig<F>.csv
     LABEL[f"{_pre}_norm"] = f"{_lab}, /s (ideal)"
     LABEL[f"{_pre}_libnet"] = f"{_lab}, CP10k network genes only"
-    # LABEL.update({f"{_pre}_lib{m}": f"{_lab}, CP10k M {m}" for m in (200, 1000, 5000)})
     # M = background UMIs per cell (all other genes; expected count at s = 1, p = 1) used in the library size
     LABEL.update({f"{_pre}_lib{m}": f"{_lab}, CP10k, library {m} UMIs" for m in (200, 1000, 5000)})
 LABEL["cell_cv0.3"] = "cell CV 0.3 (raw)"
 LABEL.update({f"both_p{p}_cv0.3_norm": f"cell + p {p}, /s (ideal)" for p in ("0.9", "0.8")})
 STATS = {2: ["z_rho", "z_rho_s", "z_rho_Delta"],
-         3: ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx", "z_dir_xy", "z_dir_yx"]}
+         3: ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]}
 STATS[4] = STATS[3]
 GROUP_ORDER = {2: ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"],
                3: ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]}
 
 
 def load(data_dir, figure):
+    """Read the z-score tables of one figure (fig<N>_*.csv, not the directed ones) and add the ``group`` column (scenario, or motif : gene pair); Figure 2 keeps N = 3000."""
     frames = [pd.read_csv(f) for f in sorted(glob.glob(os.path.join(data_dir, f"fig{figure}_*.csv"))) if "_directed_" not in f]
     t = pd.concat(frames, ignore_index=True)
     if figure == 2:
@@ -76,6 +76,7 @@ def load(data_dir, figure):
 
 
 def group_order(figure, t):
+    """Order of the groups on the x axis: the fixed order of the figure, else motif by motif (fan out, feed forward, mutual regulation)."""
     if figure in GROUP_ORDER:
         return [g for g in GROUP_ORDER[figure] if g in set(t.group)]
     order = []
@@ -85,6 +86,7 @@ def group_order(figure, t):
 
 
 def plot_series(t, figure, series, conds, out_dir):
+    """Box plots of the z-scores of one figure, one row per statistic, one box per capture condition within each group; saves the plot and returns the plotted values."""
     groups, stats = group_order(figure, t), STATS[figure]
     colours = plt.cm.Greys(np.linspace(0.15, 0.85, len(conds)))
     width = 0.8 / len(conds)
@@ -104,7 +106,7 @@ def plot_series(t, figure, series, conds, out_dir):
         for y in (-1.96, 1.96):
             ax.axhline(y, linestyle="--", linewidth=0.5, color="black")
         ax.axhline(0, linewidth=0.3, color="grey")
-        ax.set_ylabel(stat, fontsize=7)
+        ax.set_ylabel(stat.replace("_minus_", "\n_minus_"), fontsize=7)   # the long name z_rho_dag_minus_rho_s_xy on two lines so that it fits the panel height
         ax.set_xticks(np.arange(len(groups)))
         ax.set_xticklabels(groups if ax is axes[-1, 0] else [], rotation=30, ha="right", fontsize=6)
         ax.set_xlim(-0.6, len(groups) - 0.4)
@@ -122,6 +124,7 @@ def plot_series(t, figure, series, conds, out_dir):
 
 
 def summary(t, figure, out_dir):
+    """Median z and fraction with |z| > 1.96 per group, condition and statistic, with the change against the condition ``none``; written to ``summary_fig<N>.csv``."""
     rows = []
     for (g, cond), d in t.groupby(["group", "condition"]):
         for stat in STATS[figure]:
@@ -136,8 +139,7 @@ def summary(t, figure, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    # ap.add_argument("--data-dir", default="/gpfs/projects/b1255/hzhang/TwINFER_KA/analysis_data/capture_thinning_20261129")      [2026-12-06 replaced: TWINFER_PROJECT_ROOT]
-    ap.add_argument("--data-dir", default=os.path.join(os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA"), "analysis_data", "capture_thinning_20261129"))
+    ap.add_argument("--data-dir", default=os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "analysis_data", "capture_thinning_20261129"))
     ap.add_argument("--out-dir", default=None, help="default <data-dir>/plots")
     a = ap.parse_args()
     out = a.out_dir or os.path.join(a.data_dir, "plots")

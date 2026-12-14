@@ -1,0 +1,117 @@
+{
+  "_comment": [
+    "Settings of the BEELINE runs of the 14-gene figure-1 network (10 replicates x 12,000 clones = 24,000 cells per piece): schemes t20_all and t1_t20 x groups main / grnboost2 / genie3 = 6 tasks (python benchmarks/beeline/run_beeline.py <this file> list).",
+    "Copy of beeline_settings_synthetic_12k_clones.json (environment, seed 0, algorithms, groups unchanged except genie3 workers 6 -> 2: 14 genes need more memory per GENIE3 process than the measured 17.7 GB of 10 genes).",
+    "Inputs: figure_1_network/analysis_code/run_figure_1_network_inference.py beeline_inputs. Launcher: figure_1_network/analysis_code/run_beeline_figure_1_network.sbatch."
+  ],
+  "environment": {
+    "beeline_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/BEELINE/bin/python",
+    "arboreto_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/grnboost310/bin/python",
+    "scsgl_env": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/scsgl",
+    "julia_depot": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/julia_depot",
+    "r_lib": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/r_lib",
+    "modules": [
+      "julia/1.10.2",
+      "R/4.2.3",
+      "ruby/3.1.0-gcc-4.8.5"
+    ]
+  },
+  "seed": 0,
+  "algorithms": [
+    {
+      "algorithm_id": "PIDC",
+      "image": "grnbeeline/pidc:base"
+    },
+    {
+      "algorithm_id": "GENIE3",
+      "image": "grnbeeline/arboreto:base"
+    },
+    {
+      "algorithm_id": "GRNBOOST2",
+      "image": "grnbeeline/arboreto:base"
+    },
+    {
+      "algorithm_id": "PPCOR",
+      "image": "grnbeeline/ppcor:base",
+      "params": {
+        "pVal": [
+          0.01
+        ]
+      }
+    },
+    {
+      "algorithm_id": "SCODE",
+      "image": "grnbeeline/scode:base",
+      "params": {
+        "z": [
+          4
+        ],
+        "nIter": [
+          200
+        ],
+        "nRep": [
+          2
+        ]
+      }
+    },
+    {
+      "algorithm_id": "SCSGL",
+      "image": "grnbeeline/scsgl:base",
+      "params": {
+        "pos_density": [
+          0.45
+        ],
+        "neg_density": [
+          0.45
+        ],
+        "assoc": [
+          "correlation"
+        ]
+      }
+    },
+    {
+      "algorithm_id": "PEARSON",
+      "image": "local"
+    }
+  ],
+  "groups": {
+    "main": {
+      "methods": [
+        "PIDC",
+        "PPCOR",
+        "SCODE",
+        "SCSGL",
+        "PEARSON"
+      ],
+      "workers": null
+    },
+    "grnboost2": {
+      "methods": [
+        "GRNBOOST2"
+      ],
+      "workers": null
+    },
+    "genie3": {
+      "methods": [
+        "GENIE3"
+      ],
+      "workers": 2
+    }
+  },
+  "runs": {
+    "figure_1_network_t20_all": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/figure_1_network_12k/beeline_input/t20_all",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/figure_1_network/analysis_data/beeline_output/t20_all"
+    },
+    "figure_1_network_t1_t20": {
+      "input_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/figure_1_network_12k/beeline_input/t1_t20",
+      "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/figure_1_network/analysis_data/beeline_output/t1_t20"
+    }
+  },
+  "only": {
+    "runs": [],
+    "networks": [],
+    "replicates": []
+  },
+  "config_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/figure_1_network/analysis_data/beeline_configs"
+}

@@ -42,6 +42,7 @@ straight where it needs to end up, with no path to mistype. Pass a second argume
 
 Requires only python3 + pandas. Safe to interrupt and re-run: files already written are skipped.
 """
+# %% Imports
 import argparse
 import glob
 import os
@@ -49,6 +50,7 @@ import sys
 
 import pandas as pd
 
+# %% Settings
 KEEP = ["clone_id", "replicate", "time_step",
         "gene_1_mRNA", "gene_2_mRNA", "gene_1_protein", "gene_2_protein"]
 
@@ -58,6 +60,7 @@ KEEP = ["clone_id", "replicate", "time_step",
 TOPOLOGIES = ["A_and_B", "A_rep_B", "A_to_B", "A_B"]
 
 
+# %% Functions
 def topology_from_filenames(files):
     """Read the topology out of the filenames, which embed it as
     df_row_<r1>_<r2>_<stamp>_ncells_<n>_<TYPE>_<id>.csv. The input DIRECTORY name is not trusted --
@@ -142,6 +145,7 @@ def check(input_dir, timepoints):
 
 
 def main():
+    """Command line: write, for every twin table of ``input_dir``, a small gzipped CSV with only the rows and columns the parameter-scan analysis reads (``--check`` inspects one file and writes nothing)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("input_dir")
     ap.add_argument("output_dir", nargs="?", default=None,
@@ -224,5 +228,6 @@ def main():
         print(f"\nnothing to do: {skipped:,} already present")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

@@ -16,6 +16,8 @@ Output   : input_folder/chipatlas_cache/<genome>_<class>_<cell-type hash>_score<
 Usage    : python download_chipatlas_targets.py --unit LARRY_day2 [--min-score 100] [--max-tfs N]
 Requires : requests, pandas (twinfer-code environment); outbound access to https://chip-atlas.dbcls.jp.
 """
+# %% Imports
+import sys
 import argparse
 import hashlib
 import io
@@ -26,11 +28,13 @@ import time
 import pandas as pd
 import requests
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 INPUT = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma", "input_folder")
 URL = "https://chip-atlas.dbcls.jp/data/{genome}/target/{tf}.5.tsv"          # ".5" = +-5 kb of the TSS
 
 
+# %% Functions
 def cache_path(genome, chip_class, celltypes, min_score, input_dir=INPUT):
     """Cache file shared by all units with the same genome, class, cell types and score threshold."""
     digest = hashlib.md5(";".join(sorted(celltypes)).encode()).hexdigest()[:8] if celltypes else "allcelltypes"
@@ -51,6 +55,7 @@ def selected_experiments(genome, chip_class, celltypes, input_dir=INPUT):
     return by_tf
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--unit", required=True)

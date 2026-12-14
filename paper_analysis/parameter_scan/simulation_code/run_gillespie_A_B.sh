@@ -6,8 +6,6 @@
 #SBATCH --mem=10GB
 #SBATCH --time=48:00:00
 #SBATCH --job-name=scan_A_B
-#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/parameter_scan_A_B_%A_%a.out
-#SBATCH --error=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/parameter_scan_A_B_%A_%a.err
 #SBATCH --array=0-41
 
 # Parameter-scan simulations, topology A_B (no regulation, matrix 0,0;0,0).
@@ -25,9 +23,17 @@
 #                                  (use it to re-simulate chosen sets, e.g.  SET_LIST_FILE=ids.txt sbatch --array=0-13 run_gillespie_A_B.sh)
 # Usage       : source code/TwINFER/env.sh          # sets TWINFER_PROJECT_ROOT, TWINFER_PYTHON
 #               sbatch run_gillespie_A_B.sh
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+# --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
+#     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    LOG_DIR="$TWINFER_PROJECT_ROOT/simulation_data/logs"; mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/parameter_scan_A_B_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    exec > "$LOG.out" 2> "$LOG.err"
+fi
 set -euo pipefail
 : "${TWINFER_PROJECT_ROOT:?source code/TwINFER/env.sh before submitting}"
-PY="${TWINFER_PYTHON:-/home/gzu5140/.conda/envs/twinfer-code/bin/python}"
+PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 
 DATA="$TWINFER_PROJECT_ROOT/final_figure_data/parameter_scan"
 INPUT="$DATA/input_folder"

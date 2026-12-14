@@ -1,6 +1,6 @@
 """Make 12,000-clone systems by stacking two independent 6,000-clone simulations of the same network (replicates 5-9 of the 12k set).
 
-[2026-12-01] New script. Why: the 6k benchmark simulations have 10 replicates per network with the 6000 h burn-in; two of them stacked are
+New script. Why: the 6k benchmark simulations have 10 replicates per network with the 6000 h burn-in; two of them stacked are
 one 12,000-clone system (the clones never interact and the replicates are independent draws: same-row Spearman ~0, exact-match rate equal
 to chance, checked on grn_n10_e20_c8_a5_pos50_rep0 reps 0 and 1). Replicates 0-4 of the 12k set are new 12k simulations
 (simulate_network_configurations_12k_clones.py); these stacked systems are replicates 5-9.
@@ -21,6 +21,7 @@ Run     : sbatch run_stack_6k_to_12k_clones.sbatch   (array 0-(n_tasks - 1)); by
           python stack_6k_to_12k_clones.py [settings.json] list    (system, sources, done). Resumable: an existing output is skipped.
 Requires: numpy, pandas
 """
+# %% Imports
 import glob
 import hashlib
 import json
@@ -32,6 +33,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # the 6k script sits next to this one (also with python -I)
 from simulate_network_configurations_6k_clones import networks_of_set  # noqa: E402
@@ -39,7 +41,9 @@ from simulate_network_configurations_6k_clones import networks_of_set  # noqa: E
 SETTING_KEYS = ["sources", "output_root", "pairs", "first_stacked_replicate", "n_clones_per_source", "n_tasks"]
 
 
+# %% Functions
 def read_settings(path):
+    """Read the settings json and stop with a message if a required key is missing."""
     with open(path) as handle:
         settings = json.load(handle)
     missing = [k for k in SETTING_KEYS if k not in settings]
@@ -79,6 +83,7 @@ def system_list(settings):
 
 
 def done(system):
+    """True if the system's folder already holds its stacked table."""
     return bool(glob.glob(os.path.join(system["folder"], f"df_*{system['label']}_*.csv")))
 
 
@@ -136,6 +141,7 @@ def stack(system, settings):
 
 
 def main():
+    """Command line entry point of the script: make 12,000-clone systems by stacking two independent 6,000-clone simulations of the same network (replicates 5-9 of the 12k set)."""
     args = sys.argv[1:]
     settings_file = next((a for a in args if a.endswith(".json")), os.path.join(HERE, "stacking_settings_12k_clones.json"))
     settings = read_settings(settings_file if os.path.isabs(settings_file) else os.path.join(os.getcwd(), settings_file))
@@ -155,5 +161,6 @@ def main():
         stack(s, settings)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

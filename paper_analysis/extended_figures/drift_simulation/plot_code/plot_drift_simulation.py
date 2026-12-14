@@ -5,6 +5,15 @@ Produces : final_plots/extended_figures/drift_simulation/
              trajectory_mRNA_y_<network>.pdf, trajectory_mRNA_x_<network>.pdf  mean +- SD of Y (X) mRNA per state over 0-48 h, system 0
                  (state alpha = the low k_on branch, state beta = the high branch; dashed line t1 = 1 h, dash-dot t2 = 20 h), as the
                  earlier drift figure (archived plot.ipynb, plot_state_dynamics)
+             z_rho_drift.pdf  z-score of the gene co-expression rho (twin pairs at t2 = 20 h, N = 3000): the Figure 2 two-state scenarios
+                 (X,Y and X->Y, Figure 2 colours, from the Figure 2 table) next to the two drift systems (X,Y teal, X->Y olive); 250 x 125 pt
+             z_rho_Delta_drift.pdf  the same for the z-score of the twin-difference correlation rho_Delta (column z_rho_Delta / z_rho_Delta_tb)
+             z_adjusted_cross_drift.pdf + legend_z_adjusted_cross_drift.pdf  z-score of the persistence-adjusted cross-correlation of the
+                 two-state and drift systems (column z_L_<d>_shuffle; the abbreviation L is not used in the figure): per network two boxes,
+                 x(t1)->y(t2): rho_dag(x->y) - k_y rho_dag(y->y) (solid) and y(t1)->x(t2): rho_dag(y->x) - k_x rho_dag(x->x) (dashed).
+                 k_y = rho_s(t1) / h_y(t1) if Y is heritable at t1 (one-sided test of h_y, BH over the two genes), else 0 (k_x likewise).
+                 z = sign(rho(t2)) (value - mean of null) / SD of null over 10,000 re-pairings of the t2 cells against the t1 cells (k fixed).
+                 Two-state scenarios (Figure 2 colours; 6,000 + 6,000 clones of the low / high k_on simulations, analysis_code/two_state_zL_analysis.py) next to the drift systems (teal, olive).
              z_scores_drift.pdf  box plots over the 100 systems per network: z_rho and z_rho_Delta (twin pairs at t2 = 20 h),
                  z_dag X(t1) -> Y(t2) and Y(t1) -> X(t2), and the hPSC direction score z_L (both directions; shuffle z of 10,000
                  re-pairings); dashed lines at +-1.96 (p = 0.05 two-sided)
@@ -23,6 +32,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib import font_manager as fm
 from matplotlib.patches import Patch
+from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
@@ -59,6 +69,7 @@ Z_W = 2 * PANEL_W
 
 
 def finish(fig, path):
+    """Save ``fig`` as a transparent PDF without clip paths (Illustrator) and close it."""
     for artist in fig.findobj():                              # no clips/masks (Illustrator)
         if hasattr(artist, "set_clip_on"):
             artist.set_clip_on(False)
@@ -67,7 +78,52 @@ def finish(fig, path):
     print(path)
 
 
+FIG2_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_covariance_decomposition_z_scores.csv")
+FIG2_N = 3000                                                  # twin pairs of the Figure 2 two-state scenarios (= N_b of the drift systems)
+DRIFT_COLOURS = {"drift_A_B": "#1aa6a6", "drift_A_to_B": "#9a9a1f"}     # drift: own colours (X,Y teal, X->Y olive), none of the Figure 2 / sign colours; the two-state scenarios keep their Figure 2 colours
+# z_rho plot groups: (x tick label, colour, scenario of the Figure 2 table or the drift network)
+Z_RHO_GROUPS = [("X, Y\n2 states", "#ee8d39", "A_B (two states)"), (r"X$\!\rightarrow\!$Y" + "\n2 states", "#006838", "A_to_B (two states)"),
+                ("X, Y\ndrift", DRIFT_COLOURS["drift_A_B"], "drift_A_B"), (r"X$\!\rightarrow\!$Y" + "\ndrift", DRIFT_COLOURS["drift_A_to_B"], "drift_A_to_B")]
+# z_L plot: the exact quantity is defined in the legend (no abbreviation L in the figure)
+RHO_XY, RHO_YX = r"\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}", r"\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}"
+RHO_YY, RHO_XX = r"\hat{\rho}^{\dagger}_{y(t_1) \rightarrow y(t_2)}", r"\hat{\rho}^{\dagger}_{x(t_1) \rightarrow x(t_2)}"
+Z_ADJ_SERIES = [("z_L_xy_shuffle", "-", f"x$\\!\\rightarrow\\!$y: ${RHO_XY} - k_y {RHO_YY}$"),
+                ("z_L_yx_shuffle", (0, (3, 2)), f"y$\\!\\rightarrow\\!$x: ${RHO_YX} - k_x {RHO_XX}$")]
+Z_ADJ_YLABEL = "z-score of cross-correlation\nadjusted for persistence"
+
+
+# twin z-score plots of the two-state and drift groups: (column of the Figure 2 table, column of the drift table, y label, pdf); labels as Figure 2
+TWIN_PLOTS = [("z_rho", "z_rho_tb", "z-score of gene\nco-expression $z_\\rho$", "z_rho_drift.pdf"),
+              ("z_rho_Delta", "z_rho_Delta_tb", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_drift.pdf")]
+
+
+def separate_plot(groups, path, ylabel, styles):
+    """One unfilled-box plot (250 x 125 pt): per group (tick label, colour, list of value arrays) one box per array (line style from ``styles``)."""
+    w, h = 250.0, 125.0                                            # 250 x 125 pt (user 2026-12-09)
+    fig = plt.figure(figsize=(w / 72, h / 72))
+    fig.patch.set_alpha(0)
+    ax = fig.add_axes([40.0 / w, 28.0 / h, (w - 40.0 - 4.0) / w, (h - 28.0 - 6.0) / h])
+    ax.set_facecolor("none")
+    for y in (THRESHOLD, -THRESHOLD):
+        ax.axhline(y, color="#808080", lw=0.5, ls=(0, (6, 2)))
+    for i, (_, colour, arrays) in enumerate(groups):
+        width = 0.8 / max(len(arrays), 2)
+        for j, values in enumerate(arrays):
+            box = ax.boxplot(values, positions=[i + 1 + (j - (len(arrays) - 1) / 2) * width], widths=width * 0.8, patch_artist=True,
+                             showfliers=True, manage_ticks=False,
+                             flierprops=dict(marker="o", markersize=1.5, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=0.5))
+            box["boxes"][0].set(facecolor="none", edgecolor=colour, linewidth=0.5, linestyle=styles[j])
+            for line in box["whiskers"] + box["caps"] + box["medians"]:
+                line.set(color=colour, linewidth=0.5, linestyle=styles[j])
+    ax.set_xticks(range(1, len(groups) + 1), [g[0] for g in groups])
+    ax.tick_params(axis="x", length=0, pad=2)
+    ax.set_xlim(0.4, len(groups) + 0.6)
+    ax.set_ylabel(ylabel, labelpad=1.5)
+    finish(fig, path)
+
+
 def main():
+    """Save the plot data and draw the trajectory panels (one per network and gene) and the z-score panels."""
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(PLOT_DATA_DIR, exist_ok=True)
     traj = pd.concat([pd.read_csv(os.path.join(ANALYSIS_DIR, f"trajectory_{n}.csv")) for n in NETWORKS], ignore_index=True)
@@ -76,6 +132,29 @@ def main():
     z = pd.concat([pd.read_csv(os.path.join(ANALYSIS_DIR, f"z_scores_{n}.csv")) for n in NETWORKS], ignore_index=True)
     z_long = z.melt(id_vars=["network", "system"], value_vars=[c for c, _ in Z_COLUMNS], var_name="statistic", value_name="z")
     z_long.to_csv(os.path.join(PLOT_DATA_DIR, "z_scores_plot_data.csv"), index=False)
+
+    # separate z_rho and z_L plots: z_rho of the Figure 2 two-state scenarios (N = 3000) and the drift systems; z_L of the drift systems
+    fig2 = pd.read_csv(FIG2_TABLE)
+    fig2 = fig2[fig2.N == FIG2_N]
+    def twin_values(scenario, fig2_column, drift_column):
+        """Per-system values of one twin statistic: Figure 2 table for the two-state scenarios, drift analysis table for the drift systems."""
+        if scenario in set(fig2.scenario):
+            return fig2[fig2.scenario == scenario][fig2_column].dropna().to_numpy()
+        return z_long[(z_long.statistic == drift_column) & (z_long.network == scenario)].z.dropna().to_numpy()
+    for fig2_column, drift_column, ylabel, pdf in TWIN_PLOTS:
+        groups = [(label, colour, [twin_values(scenario, fig2_column, drift_column)]) for label, colour, scenario in Z_RHO_GROUPS]
+        separate_plot(groups, os.path.join(OUT_DIR, pdf), ylabel, ["-"])
+        pd.DataFrame([dict(scenario=sc, system=i, **{fig2_column: v}) for (_, _, sc), (_, _, (vals,)) in zip(Z_RHO_GROUPS, groups) for i, v in enumerate(vals)]
+                     ).to_csv(os.path.join(PLOT_DATA_DIR, pdf.replace(".pdf", "_plot_data.csv")), index=False)
+    two = pd.concat([pd.read_csv(os.path.join(ANALYSIS_DIR, f"z_scores_two_states_{n}.csv")) for n in ("A_B", "A_to_B")], ignore_index=True)
+    two_long = two.melt(id_vars=["network", "system"], value_vars=[c for c, _, _ in Z_ADJ_SERIES], var_name="statistic", value_name="z")
+    adj_long = pd.concat([z_long[z_long.statistic.isin([c for c, _, _ in Z_ADJ_SERIES])], two_long], ignore_index=True)
+    groups = [(label, colour, [adj_long[(adj_long.statistic == c) & (adj_long.network == (scenario if scenario.startswith("drift") else "two_states_" + scenario.split(" ")[0]))].z.dropna().to_numpy()
+                               for c, _, _ in Z_ADJ_SERIES]) for label, colour, scenario in Z_RHO_GROUPS]
+    adj_long.to_csv(os.path.join(PLOT_DATA_DIR, "z_adjusted_cross_drift_plot_data.csv"), index=False)
+    separate_plot(groups, os.path.join(OUT_DIR, "z_adjusted_cross_drift.pdf"), Z_ADJ_YLABEL, [st for _, st, _ in Z_ADJ_SERIES])
+    fs.save_legend_row([plt.Line2D([], [], color="black", lw=0.5, ls=st, label=lab) for _, st, lab in Z_ADJ_SERIES],
+                       os.path.join(OUT_DIR, "legend_z_adjusted_cross_drift.pdf"), 2 * PANEL_W / 72, 16.0 / 72, len(Z_ADJ_SERIES))
 
     # trajectories: one panel per network and gene
     for network in NETWORKS:

@@ -24,7 +24,9 @@ clone_id = -1, the value the notebook filters out.
   CT_SOURCE   cell-level counts matrix (default: the quality-controlled no-singlet set)
   OUT_STEM    output stem under datasets/ (default: celltag_clones_published)
 """
+# %% Imports
 import os
+import sys
 from dataset_paths import dpath  # datasets/ is grouped by arm; this resolves the group
 import re
 import numpy as np
@@ -32,20 +34,27 @@ import pandas as pd
 import anndata as ad
 import scipy.sparse as sp
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DS = os.environ.get("CT_SOURCE", dpath("celltag", "celltag_nosinglet_counts_mito20_min200genes.h5ad"))
-TABLE = os.path.join(HERE, "CellTag-multi-2023", "clone_tables", "hsc.rna&atac.r1&2_master_v2.csv")
+# TABLE = os.path.join(HERE, "CellTag-multi-2023", "clone_tables", "hsc.rna&atac.r1&2_master_v2.csv")   # old place (a folder that is not in this repository)
+sys.path.insert(0, os.path.join(HERE, ".."))      # fig5_paths.py lives in preprocessing_code/
+from fig5_paths import CELLTAG_GEO      # noqa: E402
+TABLE = os.path.join(CELLTAG_GEO, "hsc.rna&atac.r1&2_master_v2.csv")      # the authors' master clone table (raw_data/CellTag3_GEO_yscher_copy; md5-identical to the old copy)
 STEM = os.environ.get("OUT_STEM", "celltag_clones_published")
 OUT_S = dpath(f"{STEM}.h5ad")
 OUT_C = dpath(f"{STEM}_counts.h5ad")
 CLONE_COL = "published_clone"
 
 
+# %% Functions
 def log(*a):
+    """Print the message and flush the output."""
     print(*a, flush=True)
 
 
+# %% Run
 assert os.path.exists(DS), f"missing input: {DS}"
 assert os.path.exists(TABLE), f"missing clone table: {TABLE}"
 
@@ -54,6 +63,7 @@ log(f"source {os.path.basename(DS)}: {A.shape[0]} cells x {A.shape[1]} genes")
 log(f"obs columns: {list(A.obs.columns)}")
 assert A.obs_names.is_unique, "the source matrix has duplicate cell ids"
 
+# %% the clone table, RNA rows only
 # ---- the clone table, RNA rows only -------------------------------------------------------------
 ct = pd.read_csv(TABLE)
 rna = ct[ct["assay"].astype(str).str.lower() == "rna"].copy()
@@ -65,6 +75,7 @@ assert all(len(v) == 1 for v in day_of_lib.values()), f"a library spans days: {d
 day_of_lib = {k: v[0] for k, v in day_of_lib.items()}
 log(f"clone table RNA: {len(rna)} rows, {rna['clone.id'].nunique()} clones, libraries {day_of_lib}")
 
+# %% the matrix side: timepoint, row prefix, bare barcode
 # ---- the matrix side: timepoint, row prefix, bare barcode ---------------------------------------
 tp_col = next((c for c in A.obs.columns if c.lower() in ("time point", "timepoint", "time_point")), None)
 assert tp_col is not None, f"no timepoint column in {list(A.obs.columns)}"
@@ -142,6 +153,7 @@ LYMPH = {"Lym", "Ccr7_DC"}
 
 
 def map_ct(t, s):
+    """Cell-type label of a cell for the schema: day 2 cells are 'Undifferentiated', lymphoid types are pooled to 'Lymphoid', missing types are 'Unknown'."""
     if t == "day2":
         return "Undifferentiated"
     if pd.isna(s):
@@ -164,6 +176,7 @@ late = [v for v in levels if v != early][0]
 log(f"timepoint encoding: {early} -> 2, {late} -> 4")
 is_early = tp_raw == early
 
+# %% assemble the schema: ONE ROW PER CELL
 # ---- assemble the schema: ONE ROW PER CELL ------------------------------------------------------
 S = pd.DataFrame(index=A.obs_names.copy())
 S["Time point"] = np.where(is_early, 2, 4)

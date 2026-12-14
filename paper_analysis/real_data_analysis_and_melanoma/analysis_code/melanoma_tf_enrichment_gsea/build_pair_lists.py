@@ -25,6 +25,8 @@ Outputs  : analysis_data/melanoma_tf_enrichment_gsea/   pair_counts.csv, top1000
 Usage    : python build_pair_lists.py      (login node: ~3 GB memory, a few minutes)
 Requires : numpy, pandas, scipy.
 """
+# %% Imports
+import sys
 import argparse
 import json
 import os
@@ -34,7 +36,8 @@ import pandas as pd
 import scipy.io as sio
 from scipy.stats import false_discovery_control, norm
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 ANALYSIS = os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_enrichment_gsea")
 DATASETS = ("FM01", "FM06")
@@ -46,6 +49,7 @@ N_TOP, N_BINS, DRAWS, MIN_K, MIN_OBSERVED, N_SHOWN = 1000, 10, 10000, 30, 5, 10
 SEED = 20261123
 
 
+# %% Functions
 def twin_detection(dataset):
     """Fraction of cells of clones with >= 2 cells (barcoded cells only) in which each gene has >= 1 count."""
     folder, matrix = DATA[dataset]
@@ -98,6 +102,7 @@ def enrichment(L, top, detection, rng):
 
 
 def main():
+    """Command line: build the pair lists of both datasets (Stage I, Lambert regulators, gene filter, top lists), the Venn regions, the detection-matched TF enrichment and the per-target scores, and save them with their plot data."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--z-file", nargs=2, metavar=("FM01_FILE", "FM06_FILE"),
                     help="z-score tables to use instead of analysis_data/.../<DS>/tf_target_pair_z_scores.csv.gz (columns TF, gene, z_rho, z_rho_s, z_rho_Delta)")
@@ -131,8 +136,6 @@ def main():
         detection = twin_detection(ds)
         member = {}
         for j, (name, col) in enumerate(LISTS):
-            # top = np.argsort(-L[col].abs().to_numpy(), kind="stable")[:N_TOP]   # [2026-11-29: ties (reciprocal TF-TF pairs have equal |z|) were
-            #   broken by the last floating-point digits; now |z| rounded to 9 decimals, then TF, then gene name]
             top = np.lexsort((L.gene.to_numpy(), L.TF.to_numpy(), -L[col].abs().round(9).to_numpy()))[:N_TOP]
             tops.append(L.iloc[top][["TF", "gene", "z_rho", "z_rho_s", "z_rho_Delta"]].assign(dataset=ds, list=name, rank=np.arange(1, N_TOP + 1)))
             member[name] = set(top)
@@ -174,5 +177,6 @@ def main():
     print("wrote", a.analysis_dir, "and", a.plot_data_dir, flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

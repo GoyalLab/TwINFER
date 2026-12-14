@@ -10,24 +10,29 @@ Inputs  : final_figure_data/hpsc_data_analysis/input_folder (made by link_inputs
 Output  : plot_data/tf_network_top15_plot_data.csv
 Usage   : python tf_network_top15.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas, scipy.      Runtime: seconds."""
+# %% Imports
 import os
 from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import norm
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 DATA = ROOT / "final_figure_data/hpsc_data_analysis"
 IN = DATA / "input_folder"
 Z_DELTA, Q_SHARED, P_DIR = 1.96, 0.05, 0.05
 
 
+# %% Functions
 def bh(p):
+    """Benjamini-Hochberg adjusted p-values (q-values) of ``p``."""
     p = np.asarray(p, float); n = len(p); o = np.argsort(p)
     r = p[o] * n / np.arange(1, n + 1); r = np.minimum.accumulate(r[::-1])[::-1]
     q = np.empty(n); q[o] = np.minimum(r, 1)
     return q
 
 
+# %% Main
 if __name__ == "__main__":
     tfs = pd.read_csv(IN / "tf_top15_list.csv").tf.tolist()
     a = pd.read_csv(IN / "tf_top15_pairs_statistics.csv.gz")

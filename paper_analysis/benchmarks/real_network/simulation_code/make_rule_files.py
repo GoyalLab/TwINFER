@@ -27,6 +27,7 @@ Usage   : source env.sh; python make_rule_files.py [--input_folder DIR] [--boolo
 Requires: numpy, pandas, twinfer (for the project root only)
 Runtime : seconds
 """
+# %% Imports
 import argparse
 import re
 import shutil
@@ -37,11 +38,13 @@ import pandas as pd
 
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 BOOLODE_NETWORKS = ["mCAD", "VSC", "HSC", "GSD"]
 BOOLODE_INITIAL_CONDITIONS = ["GSD", "HSC", "mCAD"]
 
 
+# %% Functions
 def sanitize(name):
     """Valid Python identifier: characters outside [A-Za-z0-9_] become '_', a leading digit gets a '_' in front."""
     name = re.sub(r"[^A-Za-z0-9_]", "_", name)
@@ -49,6 +52,7 @@ def sanitize(name):
 
 
 def read_names(path):
+    """Non-empty stripped lines of a text file."""
     return [line.strip() for line in open(path) if line.strip()]
 
 
@@ -60,11 +64,13 @@ def matrix_edges(matrix_path, genes):
 
 
 def rule_text(activators, repressors, gene):
+    """Rule of a gene from its activators and repressors: (A or ...) and not (R or ...), or the gene itself if it has none."""
     act = "(" + " or ".join(activators) + ")" if activators else ""
     rep = "not (" + " or ".join(repressors) + ")" if repressors else ""
     return f"{act} and {rep}" if act and rep else act or rep or gene
 
 
+# %% Run
 # B cell: the operand order of two rules differs from the order of the matrix scan. The simulations use this order; the order matters for a rule with three or more operands
 # because the continuous OR 1 - (1 - a)(1 - b)(1 - c) is rounded in the order of the operands.
 OPERAND_ORDER = {"B_cell_activation": {"EBF": {"+": ["PU_1", "E2A", "IL_7R"]}, "E2A": {"-": ["Notch_1", "C_EBPa"]}}}
@@ -93,6 +99,7 @@ def rules_from_edges(edges, genes, order=None, operand_order=None):
 
 
 def write_rules(path, rows):
+    """Write the table of gene rules (columns Gene, Rule) to ``path``."""
     with open(path, "w") as out:
         out.write("Gene\tRule\n")
         for gene, rule in rows:
@@ -113,6 +120,7 @@ def compare(written, reference):
 
 
 def main():
+    """Command line entry point of the script: build the Boolean rule files (BoolODE format, columns Gene<TAB>Rule) read by simulate_real_networks_rule_model_ssa.py."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_folder", default=str(ROOT / "final_figure_data/benchmarks/real_network/input_folder"))
     parser.add_argument("--boolode_data", default=str(ROOT / "code/BoolODE/data"))
@@ -148,5 +156,6 @@ def main():
         print(f"{path.name:28s}" + (compare(path, Path(args.reference) / path.name) if args.reference else "written"))
 
 
+# %% Main
 if __name__ == "__main__":
     main()

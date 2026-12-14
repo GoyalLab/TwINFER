@@ -20,11 +20,18 @@
 #SBATCH --mem=64G
 #SBATCH --time=06:00:00
 #SBATCH --job-name=fig4_sim12k
-#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/logs/fig4_sim12k_%A_%a.log
 
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+# --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
+#     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    LOG_DIR="$TWINFER_PROJECT_ROOT/simulation_data/logs"; mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/fig4_sim12k_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    exec > "$LOG.log" 2>&1
+fi
 set -euo pipefail
-PY=/home/gzu5140/.conda/envs/twinfer-code/bin/python        # python of an environment with the twinfer package
-cd /gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/identifying_motifs/simulation_code
+PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with the twinfer package
+cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/identifying_motifs/simulation_code
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig4_12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

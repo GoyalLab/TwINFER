@@ -4,6 +4,7 @@ pre-filter) + human MT- mito filter (<=21%) + gene-count floor/ceiling
 (200-5000). Mirrors larry_pipeline/filtering/build_final_matrix_umi3.py, minus
 the whitelisting step (FM06's 10x matrices are already Cell Ranger filtered).
 """
+# %% Imports
 import os
 import sys
 
@@ -25,6 +26,7 @@ from fatemap_qc_utils import (
     run_singlet_calling,
 )
 
+# %% Settings
 STARCODE_PATH = (
     f"{RAW_DIR}/Processed_FM01_FM03_FM04_FM05_FM06_FM08_FM09_FM10/FM06/"
     "stepThreeStarcodeShavedReads.txt"
@@ -39,7 +41,9 @@ MAX_GENES = 5000
 MIN_UMI_CUTOFF = 3
 
 
+# %% Functions
 def main():
+    """Build the FM06 QC matrix: read the 10x replicates, filter cells and genes, attach the FateMap clone barcodes (singletCode with cross-sample rescue) and write the matrix and obs table."""
     os.makedirs(OUT_DIR, exist_ok=True)
 
     print("[FM06] loading 10x replicates", flush=True)
@@ -133,5 +137,6 @@ def main():
     print(f"[FM06] wrote {OUT_DIR}/", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

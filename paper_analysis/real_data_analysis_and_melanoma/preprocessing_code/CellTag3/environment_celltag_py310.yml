@@ -1,0 +1,27 @@
+# Python environment of the CellTag3 build (preprocessing_code/CellTag3, steps 1-7).
+# Recorded 2026-12-07 from the interpreter the build ran under (python 3.10.14 of the shared mamba, /hpc/software/mamba/24.3.0).
+# igraph must stay BELOW 0.10: the authors' clone-repair helper (sf_utils_morris.py) uses the 0.9 API.
+# cassiopeia is NOT needed: celltag_clones_repaired.py replaces its imports with stubs.
+# Create:   conda env create -f environment_celltag_py310.yml     then   export CELLTAG_PYTHON=$(conda run -n twinfer_celltag_py310 which python)
+# The complete pinned list of the original interpreter is in requirements_celltag_py310_freeze.txt.
+name: twinfer_celltag_py310
+channels: [conda-forge]
+dependencies:
+  - python=3.10.14
+  - pip
+  - pip:
+      - numpy==2.2.6
+      - pandas==2.3.3
+      - scipy==1.15.3
+      - h5py==3.16.0
+      - anndata==0.11.4
+      - scanpy==1.11.5
+      - igraph==0.9.11
+      - networkx==3.4.2
+      - scikit-learn==1.7.2
+      - statsmodels==0.14.6
+      - matplotlib==3.10.9
+      - seaborn==0.13.2
+      - shap==0.49.1
+      - upsetplot==0.9.0
+      - adjustText==1.4.0

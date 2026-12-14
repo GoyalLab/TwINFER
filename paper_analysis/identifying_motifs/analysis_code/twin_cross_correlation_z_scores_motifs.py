@@ -10,7 +10,7 @@ Input    : raw simulations, 100 replicates per motif (6000 clones, 48 h twins, m
              fan_out           final_figure_data/identifying_motifs/simulation_data/fan_out_6k   (Fan_out_0; no gene has two regulators of one sign, so it was not re-run)
              feed_forward      final_figure_data/identifying_motifs/simulation_data/feed_forward_mutual_regulation_6k   (Feed_forward_1; re-simulated with the corrected k_on_eff, supplement E5-E7)
              mutual_regulation final_figure_data/identifying_motifs/simulation_data/feed_forward_mutual_regulation_6k   (Mutual_regulation_2; same)
-             [2026-11-17] moved there from simulation_data/figure_4/1k_per_motif_v2 and simulation_data/e7_rerun/motifs (those paths are now links)
+             moved there from simulation_data/figure_4/1k_per_motif_v2 and simulation_data/e7_rerun/motifs (those paths are now links)
            Columns used: time_step, clone_id, replicate, gene_1_mRNA, gene_2_mRNA, gene_3_mRNA.
 Output   : analysis_data/twin_cross_correlation_z_scores_motifs.csv, one row per motif x replicate x gene pair
            (columns of twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer for two time points, plus motif, rep).
@@ -24,6 +24,8 @@ All clones: --time-points 20 scores all 6000 twin pairs at t2 (single time point
 Requires : the twinfer-code environment (source env.sh).
 Usage    : python twin_cross_correlation_z_scores_motifs.py [--reps 0-99] [--jobs 16] [--motifs ...] [--out CSV]
 """
+# %% Imports
+import sys
 import argparse
 import multiprocessing as mp
 import os
@@ -33,22 +35,16 @@ import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 
+# %% Settings
 GENES = ["gene_1_mRNA", "gene_2_mRNA", "gene_3_mRNA"]
 COLUMNS = ["time_step", "clone_id", "replicate"] + GENES
 N_CLONES = 6000
 
 # motif -> (folder relative to the project root, type string in the file names)
-# [2026-11-11] the corrected Feed_forward / Mutual_regulation folder is looked up once: the final name benchmark_networks/motifs when it exists,
+# the corrected Feed_forward / Mutual_regulation folder is looked up once: the final name benchmark_networks/motifs when it exists,
 # otherwise the current e7_rerun/motifs, so renaming simulation_data/e7_rerun does not break this script.
-_PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
-# [2026-11-17 replaced: the simulations were moved to final_figure_data/identifying_motifs/simulation_data (the old folders are links to them)]
-# CORRECTED_MOTIF_DIR = next((d for d in ("simulation_data/benchmark_networks/motifs", "simulation_data/e7_rerun/motifs")
+_PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 #                             if os.path.isdir(os.path.join(_PROJECT, d))), "simulation_data/e7_rerun/motifs")
-# MOTIFS = {
-#     "fan_out":           ("simulation_data/figure_4/1k_per_motif_v2", "Fan_out_0"),
-#     "feed_forward":      (CORRECTED_MOTIF_DIR, "Feed_forward_1"),
-#     "mutual_regulation": (CORRECTED_MOTIF_DIR, "Mutual_regulation_2"),
-# }
 SIMULATION_DIR = "final_figure_data/identifying_motifs/simulation_data"
 CORRECTED_MOTIF_DIR = f"{SIMULATION_DIR}/feed_forward_mutual_regulation_6k"     # was simulation_data/e7_rerun/motifs (corrected model)
 MOTIFS = {
@@ -58,6 +54,7 @@ MOTIFS = {
 }
 
 
+# %% Functions
 def find_file(project, motif, rep):
     """Newest simulation file of this motif and replicate."""
     folder, kind = MOTIFS[motif]
@@ -70,6 +67,7 @@ def find_file(project, motif, rep):
 
 
 def analyse(job):
+    """Score one (motif, replicate) with ``infer_with_twinfer`` at the two time points; returns the table with motif and replicate columns."""
     project, motif, rep, time_points, split = job
     table = pd.read_csv(find_file(project, motif, rep), usecols=COLUMNS)
     table = table[table["time_step"].isin(time_points)]
@@ -79,8 +77,9 @@ def analyse(job):
     return result
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", default="0-99", help="replicate range, e.g. 0-99 or 5")
     ap.add_argument("--jobs", type=int, default=16)

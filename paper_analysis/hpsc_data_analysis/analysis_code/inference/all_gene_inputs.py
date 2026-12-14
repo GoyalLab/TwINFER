@@ -7,19 +7,24 @@ SCODE    : (--scode) time = min(diffusion pseudotime, 0.3) / 0.3, from pseudotim
 Inputs   : h5ad, preprocessing/clone_labels.csv; with --scode analysis_data/inference/pseudotime.csv.
 Outputs  : analysis_data/inference/all_genes/inputs/{genes.txt, expr.npz} and, with --scode, inputs/scode/{expr.tsv, time.tsv, genes.txt}
 Usage    : python all_gene_inputs.py [--scode]      Runtime: a few minutes, < 4 GB."""
+# %% Imports
 import argparse
 import numpy as np, pandas as pd
 from common import OUT, Data, excluded_genes, tf_names
 from refit_inputs import PSEUDOTIME_CLIP, expression
 
+# %% Settings
 FOLDER = OUT / "all_genes/inputs"
 
 
+# %% Functions
 def all_genes():
+    """All genes of the dataset that are TFs or not on the exclusion list, sorted."""
     d = Data(); tfs, excluded = tf_names(), excluded_genes()
     return sorted(g for g in d.genes if g.upper() in tfs or g not in excluded)
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0]); ap.add_argument("--scode", action="store_true")
     a = ap.parse_args()

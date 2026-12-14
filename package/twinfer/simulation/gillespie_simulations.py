@@ -102,8 +102,6 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
                 param_dict[f"{{{k}_{gene}}}"] = float(v)  # Gene-specific parameter
     return param_dict
 
-# [2026-10-31 replaced: k_on_eff now has a single definition, _k_on_eff_expression]
-# def _add_additive_per_edge_reaction(reactions, connectivity_matrix, gene_list, j, curr_gene, kon_term):
 #     """
 #     Per-edge additive regulation for opposing-sign 2-regulator or >2-regulator
 #     genes. k_on and every regulator's signed Hill term are summed together
@@ -115,26 +113,6 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
 #     (supplement eq. E7), so all activators together reach at most k_add(+) and
 #     all repressors together at most k_add(-).
 #     """
-#     regulators_index = np.where(connectivity_matrix[:, j] != 0)[0]
-#     n_activators = int((connectivity_matrix[regulators_index, j] > 0).sum())
-#     n_repressors = int((connectivity_matrix[regulators_index, j] < 0).sum())
-#     terms = []
-#     for i in regulators_index:
-#         regulator = gene_list[i]
-#         sign = int(np.sign(connectivity_matrix[i, j]))
-#         edge = f"{regulator}_to_{curr_gene}"
-#         n_same_sign = n_activators if sign > 0 else n_repressors
-#         term = (
-#             # f"({sign}*{{k_add_{edge}}}"   # [2026-10-31 replaced: plain sum, not divided by the regulator count as in eq. E7]
-#             f"({sign}*{{k_add_{edge}}}/{n_same_sign}"
-#             f"*({regulator}_protein**{{n_{edge}}})"
-#             f"/({{K_{edge}}}**{{n_{edge}}}+{regulator}_protein**{{n_{edge}}}))"
-#         )
-#         terms.append(term)
-#     reg_sum = " + ".join(terms)
-#     expr = f"max(0.0, {kon_term} + ({reg_sum})) * {curr_gene}_I"
-#     reactions.append({"species1": f"{curr_gene}_A", "change1": 1,
-#                       "species2": f"{curr_gene}_I", "change2": -1,
 #                       "propensity": expr, "time": "-"})
 
 
@@ -180,14 +158,11 @@ def _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_intera
         sign1 = int(np.sign(connectivity_matrix[i1, j]))
         sign2 = int(np.sign(connectivity_matrix[i2, j]))
         mode = combinatorial_interaction_type.lower()
-        # if sign1 == sign2:   # [2026-10-31 replaced: additive same-sign pairs now use the per-edge sum below, so they can carry weights like 3+ regulators]
         if sign1 == sign2 and mode != "additive":
             if mode == "or":
                 r1, r2, r12, pre_factor = "1", "1", "1", "(0.5*4.0/3.0)"
             elif mode == "and":
                 r1, r2, r12, pre_factor = "0", "0", "1", "(0.5*4.0)"
-            # elif mode == "additive":   # [2026-10-31 replaced: equals the per-edge sum below when both k_add are equal]
-            #     r1, r2, r12, pre_factor = "1", "1", "2", "(0.5*1.0)"
             else:
                 raise ValueError(f"Unknown combinatorial_interaction_type: {combinatorial_interaction_type}")
             reg1, reg2 = gene_list[i1], gene_list[i2]
@@ -235,6 +210,7 @@ def _compile_k_on_eff(expression, param_dict, overrides=None):
     overrides = overrides or {}
 
     def value(match):
+        """Value that replaces one ``{name}`` of the rate expression: an override with a matching prefix, else the entry of ``param_dict``, else a default with a matching prefix; KeyError if none applies."""
         key = match.group(0)
         for prefix, number in overrides.items():
             if key.startswith(prefix):
@@ -322,70 +298,8 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray,
                             "species2": "-", "change2": "-",
                             "propensity": expr, "time": "-"})
 
-        # [2026-10-31 replaced: k_on_eff now has a single definition, _k_on_eff_expression]
-        # regulators_index = np.where(connectivity_matrix[:, j] != 0)[0]
-
-        # if len(regulators_index) == 0:
         #     # no regulation -- k_on alone is always > 0, no floor needed
-        #     expr = f"{kon_term}*{curr_gene}_I"
-        #     reactions.append({"species1": f"{curr_gene}_A", "change1": 1,
-        #                     "species2": f"{curr_gene}_I", "change2": -1,
-        #                     "propensity": expr, "time": "-"})
 
-        # elif len(regulators_index) == 1:
-        #     i = regulators_index[0]
-        #     regulator = gene_list[i]
-        #     sign = int(np.sign(connectivity_matrix[i, j]))
-        #     edge = f"{regulator}_to_{curr_gene}"
-        #     reg_term = (f"({sign}*{{k_add_{curr_gene}}})*({regulator}_protein**{{n_{edge}}})"
-        #             f"/({{K_{edge}}}**{{n_{edge}}}+{regulator}_protein**{{n_{edge}}})")
-        #     expr = f"max(0.0, {kon_term} + ({reg_term})) * {curr_gene}_I"
-        #     reactions.append({"species1": f"{curr_gene}_A", "change1": 1,
-        #                     "species2": f"{curr_gene}_I", "change2": -1,
-        #                     "propensity": expr, "time": "-"})
-
-        # elif len(regulators_index) == 2:
-        #     i1, i2 = regulators_index
-        #     sign1 = int(np.sign(connectivity_matrix[i1, j]))
-        #     sign2 = int(np.sign(connectivity_matrix[i2, j]))
-
-        #     if sign1 == sign2:
-        #         # (r1, r2, r12, pre_factor selection from combinatorial_interaction_type -- unchanged)
-        #         # pre_factor = 0.5*xi (supplement eq. E5), xi = 4/3 (OR), 4 (AND), 1 (additive): every mode gives 0.5*k_add at H1 = H2 = 0.5
-        #         if combinatorial_interaction_type == "OR":
-        #             # r1, r2, r12, pre_factor = "1", "1", "1", "(2.0/3.0)"   # [2026-10-31 replaced: same value, now written as 0.5*xi]
-        #             r1, r2, r12, pre_factor = "1", "1", "1", "(0.5*4.0/3.0)"
-        #         elif combinatorial_interaction_type == "AND":
-        #             # r1, r2, r12, pre_factor = "0", "0", "1", "(2.0)"   # [2026-10-31 replaced: same value, now written as 0.5*xi]
-        #             r1, r2, r12, pre_factor = "0", "0", "1", "(0.5*4.0)"
-        #         elif combinatorial_interaction_type == "additive":
-        #             # r1, r2, r12, pre_factor = "1", "1", "2", "(1.0)"   # [2026-10-31 replaced: gave k_add*(H1+H2), twice eq. E5/E6 and inconsistent with the K calculation]
-        #             r1, r2, r12, pre_factor = "1", "1", "2", "(0.5*1.0)"
-
-        #         reg1, reg2 = gene_list[i1], gene_list[i2]
-        #         edge1, edge2 = f"{reg1}_to_{curr_gene}", f"{reg2}_to_{curr_gene}"
-        #         comb_term = (
-        #             f"(({sign1}*{{k_add_{curr_gene}}}*{pre_factor}) * ("
-        #             f"{r1} * ({reg1}_protein**{{n_{edge1}}}) / ({{K_{edge1}}}**{{n_{edge1}}})"
-        #             f"+ {r2} * ({reg2}_protein**{{n_{edge2}}}) / ({{K_{edge2}}}**{{n_{edge2}}})"
-        #             f"+ {r12} * (({reg1}_protein**{{n_{edge1}}}) * ({reg2}_protein**{{n_{edge2}}})) "
-        #             f"/ (({{K_{edge1}}}**{{n_{edge1}}}) * ({{K_{edge2}}}**{{n_{edge2}}}))"
-        #             f")) / ("
-        #             f"1 + ({reg1}_protein**{{n_{edge1}}}) / ({{K_{edge1}}}**{{n_{edge1}}})"
-        #             f"+ ({reg2}_protein**{{n_{edge2}}}) / ({{K_{edge2}}}**{{n_{edge2}}})"
-        #             f"+ (({reg1}_protein**{{n_{edge1}}}) * ({reg2}_protein**{{n_{edge2}}})) "
-        #             f"/ (({{K_{edge1}}}**{{n_{edge1}}}) * ({{K_{edge2}}}**{{n_{edge2}}}))"
-        #             f")"
-        #         )
-        #         expr = f"max(0.0, {kon_term} + ({comb_term})) * {curr_gene}_I"
-        #         reactions.append({"species1": f"{curr_gene}_A", "change1": 1,
-        #                         "species2": f"{curr_gene}_I", "change2": -1,
-        #                         "propensity": expr, "time": "-"})
-        #     else:
-        #         _add_additive_per_edge_reaction(reactions, connectivity_matrix, gene_list, j, curr_gene, kon_term)
-        # else:
-        #     _add_additive_per_edge_reaction(reactions, connectivity_matrix, gene_list, j, curr_gene, kon_term)   
-                    
         regulators_index = np.where(connectivity_matrix[:, j] != 0)[0]
         k_on_eff = _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_interaction_type)
         expr = f"{k_on_eff}*{curr_gene}_I" if len(regulators_index) == 0 else f"{k_on_eff} * {curr_gene}_I"
@@ -533,49 +447,12 @@ def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
         k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
         k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
 
-        # [2026-10-31 replaced: k_on_eff now has a single definition, _k_on_eff_expression]
-        # regulators = np.where(connectivity_matrix[:, i] != 0)[0]
-        # n_regs = len(regulators)
-
-        # if n_regs == 0:
-        #     k_on_eff = k_on
-
-        # elif n_regs == 1:
         #     # original per-gene k_add path
-        #     k_add    = param_dict.get(f"{{k_add_{gene}}}", 0.0)
-        #     sign     = int(np.sign(connectivity_matrix[regulators[0], i]))
-        #     k_on_eff = k_on + sign * k_add * target_hill
 
-        # elif n_regs == 2:
-        #     sign1 = int(np.sign(connectivity_matrix[regulators[0], i]))
-        #     sign2 = int(np.sign(connectivity_matrix[regulators[1], i]))
-
-        #     if sign1 == sign2:
         #         # original per-gene k_add path
-        #         k_add    = param_dict.get(f"{{k_add_{gene}}}", 0.0)
-        #         k_on_eff = k_on + sign1 * k_add * target_hill
-        #     else:
         #         # new per-edge path — opposing signs
-        #         reg_eff = 0.0
-        #         for r in regulators:
-        #             edge       = f"{gene_list[r]}_to_{gene}"
-        #             k_add_edge = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-        #             sign_r     = int(np.sign(connectivity_matrix[r, i]))
-        #             reg_eff   += sign_r * k_add_edge * target_hill
-        #         k_on_eff = k_on + reg_eff
 
-        # else:
         #     # new per-edge path — >2 regulators
-        #     reg_eff = 0.0
-        #     n_activators = int((connectivity_matrix[regulators, i] > 0).sum())
-        #     n_repressors = int((connectivity_matrix[regulators, i] < 0).sum())
-        #     for r in regulators:
-        #         edge       = f"{gene_list[r]}_to_{gene}"
-        #         k_add_edge = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-        #         sign_r     = int(np.sign(connectivity_matrix[r, i]))
-        #         # reg_eff   += sign_r * k_add_edge * target_hill   # [2026-10-31 replaced: eq. E7 divides by the number of regulators of the same sign]
-        #         reg_eff   += sign_r * k_add_edge / (n_activators if sign_r > 0 else n_repressors) * target_hill
-        #     k_on_eff = k_on + reg_eff
 
         # k_on_eff with every Hill term at target_hill: a Hill term depends only on (protein/K)**n,
         # so K = 1, n = 1 and protein = target_hill/(1 - target_hill) give exactly that value.
@@ -652,10 +529,8 @@ def generate_k_from_max_expression(param_dict, connectivity_matrix, gene_list,
             k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
             sign = connectivity_matrix[r,i]
             reg_eff += target_hill * k_add * sign
-            # print(f"  {edge} — sign: {sign}, k_add: {k_add}")
         
         k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        # print(gene, k_on, reg_eff)
         burst_prob = k_on_eff/(k_on_eff+k_off)
         m = k_prod_mRNA * burst_prob / k_deg_mRNA
         protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
@@ -782,7 +657,6 @@ def resolve_all_k_add(param_dict, connectivity_matrix, gene_list,
             np.sign(connectivity_matrix[regulators[1], j])
         )
         additive_same_sign_pair = same_sign_pair and combinatorial_interaction_type.lower() == "additive"
-        # same_sign_or_single = (n_regs == 1 or same_sign_pair)   # [2026-10-31 replaced: additive same-sign pairs are now per-edge]
         same_sign_or_single = n_regs == 1 or (same_sign_pair and not additive_same_sign_pair)
 
         if same_sign_or_single:
@@ -796,13 +670,9 @@ def resolve_all_k_add(param_dict, connectivity_matrix, gene_list,
             elif use_csv_k_add and key in param_dict:
                 value, source = param_dict[key], "CSV (direct)"
             else:
-                # csv_edge_values = (
                 #     [v for k, v in param_dict.items()
                 #      if k.startswith("{k_add_") and k.endswith(f"_to_{curr_gene}}}")]
                 #     if use_csv_k_add else []
-                # )
-                # [2026-10-24 replaced: averaged every CSV column ending in _to_<gene>, including edges
-                #  from genes absent from the network (A_to_B averaged gene_3_to_gene_2 into gene_2's k_add)]
                 csv_edge_values = (
                     [param_dict[f"{{k_add_{gene_list[i]}_to_{curr_gene}}}"] for i in regulators
                      if f"{{k_add_{gene_list[i]}_to_{curr_gene}}}" in param_dict]
@@ -985,7 +855,6 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
         src.append("    " + L)
     ns = "\n".join(src)
     loc = {}
-    # print(ns)
     exec(ns, {'numba':numba}, loc)
     return pop0, np.array(update_matrix, dtype=np.int64), loc['update_propensities'], species_index
 
@@ -1023,6 +892,20 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
 def gillespie_simulation_all_cells(update_propensities, update_matrix,
                                    pop0_mat, time_points, verbose_flags):
     
+    """Gillespie simulation of every cell (numba, parallel over cells): at each of ``time_points`` the molecule counts of the cell are stored.
+
+    Parameters
+    ----------
+    update_propensities : numba function ``(prop, pop, t)`` that fills the reaction propensities.
+    update_matrix : (n_reactions, n_species) change of each species per reaction.
+    pop0_mat : (n_species, n_cells) starting counts.
+    time_points : sorted times at which the state is recorded.
+    verbose_flags : (n_cells,) array set to 1 for a cell whose propensities stayed zero (stuck cell).
+
+    Returns
+    -------
+    (n_cells, n_time_points, n_species) integer counts.
+    """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
@@ -1049,7 +932,6 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix,
                 if stuck_counter > max_attempts:
                     verbose_flags[cell] = 1
                     samples[cell, i_time:, :] = pop
-                    # print(pop)
                     break
                 samples[cell, i_time, :] = pop
                 continue
@@ -1079,6 +961,7 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
                                    promoter_indices,
                                    event_times_all, event_genes_all, event_states_all,
                                    log_pi_on):
+    """As ``gillespie_simulation_all_cells`` (serial over cells), and with ``log_pi_on`` also records every promoter switch of the genes in ``promoter_indices`` (time, gene index, new state) in the preallocated ``event_times_all``, ``event_genes_all`` and ``event_states_all`` lists. Returns the sampled counts, (n_cells, n_time_points, n_species)."""
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
@@ -1153,10 +1036,6 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 
 # %%
 # Check for steady state
-# def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
-#                     slope_tol=0.05, window_frac=0.1, verbose=False):
-#     """
-#     Check if the simulation has reached steady state.
 
 #     Args:
 #         samples (np.ndarray): Array of shape (n_cells, n_time, n_species)
@@ -1170,50 +1049,13 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 #     Returns:
 #         bool: True if steady state is reached
 #     """
-#     n_cells, n_time, n_species = samples.shape
-#     window = int(n_time * window_frac)
-#     if window < 2:
-#         raise ValueError("Window too small for steady state check.")
-
-#     data = samples[:, -window:, :]  # shape: (n_cells, window, n_species)
-#     mean_traj = data.mean(axis=0)   # shape: (window, n_species)
-#     std_traj  = data.std(axis=0)    # shape: (window, n_species)
 
 #     # Mean & std relative change over last window
-#     rel_mean_change = np.abs(mean_traj[-1] - mean_traj[0]) / (mean_traj[0] + 1e-6)
-#     rel_std_change  = np.abs(std_traj[-1] - std_traj[0]) / (std_traj[0] + 1e-6)
-
-#     max_mean_change = rel_mean_change.max()
-#     max_std_change  = rel_std_change.max()
-
-#     steady_mean_std = max_mean_change < mean_tol and max_std_change < std_tol
 
 #     # Slope check
-#     times = time_points[-window:]
-#     slopes = np.zeros(n_species)
-#     for g in range(n_species):
-#         y = mean_traj[:, g]
-#         x = times
-#         A = np.vstack([x, np.ones_like(x)]).T
-#         m, _ = np.linalg.lstsq(A, y, rcond=None)[0]
-#         slopes[g] = m
-
-#     max_abs_slope = np.abs(slopes).max()
-#     steady_slope = max_abs_slope < slope_tol
-
-#     is_steady = steady_mean_std or steady_slope
-
-#     print(f"🧪 Steady-state check:")
-#     print(f"  ➤ Max relative mean change: {max_mean_change:.4e}")
-#     print(f"  ➤ Max relative std  change: {max_std_change:.4e}")
-#     print(f"  ➤ Max abs slope:             {max_abs_slope:.4e}")
-#     print(f"  ➤ Steady by mean/std:        {steady_mean_std}")
-#     print(f"  ➤ Steady by slope:           {steady_slope}")
-#     print(f"  ➤ Final decision:            {is_steady}")
-
-#     return is_steady
 
 def hill_fn(x, n, k):
+        """Hill activation x^n / (x^n + k^n)."""
         x = np.asarray(x)
         return x ** n / (x ** n + k ** n)
 
@@ -1222,7 +1064,7 @@ def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01,
     """
     Per-gene relaxation-curve steady-state check, ported verbatim (same
     algorithm, same defaults) from check_system_in_steady_state in
-    twinfer/inference/correlation_functions.py, so the simulation's own
+    twinfer/inference/correlation_functions.py (now in _archive), so the simulation's own
     burn-in check and the downstream inference-side check agree.
 
     1. If the observed trajectory is already flat,
@@ -1268,6 +1110,7 @@ def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01,
     P0 = float(y[0])
 
     def relaxation_model(t_fit, P_inf, tau, beta):
+        """Stretched-exponential relaxation from the first value ``P0`` to ``P_inf``."""
         return P_inf + (P0 - P_inf) * np.exp(-np.power(np.maximum(t_fit, 0.0) / tau, beta))
 
     tail_n = max(3, len(y) // 5)
@@ -1409,95 +1252,13 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
             k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
             k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
 
-            # [2026-10-31 replaced: k_on_eff now has a single definition, _k_on_eff_expression]
-            # regulators = np.where(interaction_matrix[:, i] != 0)[0]
-            # n_regs     = len(regulators)
-
-            # if n_regs == 0:
-            #     p_on_eff = k_on
-
-            # elif n_regs == 1:
             #     # original — per-gene k_add, matches simulation exactly
-            #     r      = regulators[0]
-            #     edge   = f"{gene_list[r]}_to_{gene}"
-            #     k_add  = param_dict.get(f"{{k_add_{gene}}}", 0.0)
-            #     n_val  = param_dict.get(f"{{n_{edge}}}", 2.0)
-            #     K_val  = param_dict.get(f"{{K_{edge}}}", 1.0)
-            #     sign   = int(np.sign(interaction_matrix[r, i]))
-            #     TF     = proteins_at_t[:, r]
-            #     hill   = TF**n_val / (K_val**n_val + TF**n_val)
-            #     p_on_eff = k_on + sign * k_add * hill  # (n_cells,)
 
-            # elif n_regs == 2:
-            #     sign1 = int(np.sign(interaction_matrix[regulators[0], i]))
-            #     sign2 = int(np.sign(interaction_matrix[regulators[1], i]))
-
-            #     if sign1 == sign2:
             #         # original — per-gene k_add, normalised combinatorial formula
-            #         r1, r2 = regulators
-            #         edge1  = f"{gene_list[r1]}_to_{gene}"
-            #         edge2  = f"{gene_list[r2]}_to_{gene}"
-            #         k_add  = param_dict.get(f"{{k_add_{gene}}}", 0.0)
-            #         n1     = param_dict.get(f"{{n_{edge1}}}", 2.0)
-            #         n2     = param_dict.get(f"{{n_{edge2}}}", 2.0)
-            #         K1     = param_dict.get(f"{{K_{edge1}}}", 1.0)
-            #         K2     = param_dict.get(f"{{K_{edge2}}}", 1.0)
-            #         sign   = sign1
-            #         TF1    = proteins_at_t[:, r1]
-            #         TF2    = proteins_at_t[:, r2]
-            #         u1     = TF1**n1 / K1**n1
-            #         u2     = TF2**n2 / K2**n2
-            #         denom  = 1 + u1 + u2 + u1*u2
 
-            #         # pre_factor = 0.5*xi (supplement eq. E5), as in generate_reaction_network_from_matrix
-            #         if comb_type == "additive":
-            #             numerator  = u1 + u2 + 2*u1*u2
-            #             # pre_factor = 1.0   # [2026-10-31 replaced: see generate_reaction_network_from_matrix]
-            #             pre_factor = 0.5*1.0
-            #         elif comb_type == "or":
-            #             numerator  = u1 + u2 + u1*u2
-            #             # pre_factor = 2.0/3.0   # [2026-10-31 replaced: same value, now written as 0.5*xi]
-            #             pre_factor = 0.5*4.0/3.0
-            #         elif comb_type == "and":
-            #             numerator  = u1*u2
-            #             # pre_factor = 2.0   # [2026-10-31 replaced: same value, now written as 0.5*xi]
-            #             pre_factor = 0.5*4.0
-            #         else:
-            #             raise ValueError(f"Unknown combinatorial_interaction_type: {combinatorial_interaction_type}")
-
-            #         reg_eff  = sign * k_add * pre_factor * numerator / denom
-            #         p_on_eff = k_on + reg_eff  # (n_cells,)
-
-            #     else:
             #         # new — opposing-sign, per-edge k_add, simple additive
-            #         reg_eff = np.zeros(n_cells)
-            #         for r in regulators:
-            #             edge       = f"{gene_list[r]}_to_{gene}"
-            #             k_add_edge = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-            #             n_val      = param_dict.get(f"{{n_{edge}}}", 2.0)
-            #             K_val      = param_dict.get(f"{{K_{edge}}}", 1.0)
-            #             sign_r     = int(np.sign(interaction_matrix[r, i]))
-            #             TF         = proteins_at_t[:, r]
-            #             hill       = TF**n_val / (K_val**n_val + TF**n_val)
-            #             reg_eff   += sign_r * k_add_edge * hill
-            #         p_on_eff = k_on + reg_eff  # (n_cells,)
 
-            # else:
             #     # new — >2 regulators, per-edge k_add, simple additive
-            #     reg_eff = np.zeros(n_cells)
-            #     n_activators = int((interaction_matrix[regulators, i] > 0).sum())
-            #     n_repressors = int((interaction_matrix[regulators, i] < 0).sum())
-            #     for r in regulators:
-            #         edge       = f"{gene_list[r]}_to_{gene}"
-            #         k_add_edge = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-            #         n_val      = param_dict.get(f"{{n_{edge}}}", 2.0)
-            #         K_val      = param_dict.get(f"{{K_{edge}}}", 1.0)
-            #         sign_r     = int(np.sign(interaction_matrix[r, i]))
-            #         TF         = proteins_at_t[:, r]
-            #         hill       = TF**n_val / (K_val**n_val + TF**n_val)
-            #         # reg_eff   += sign_r * k_add_edge * hill   # [2026-10-31 replaced: eq. E7 divides by the number of regulators of the same sign]
-            #         reg_eff   += sign_r * k_add_edge / (n_activators if sign_r > 0 else n_repressors) * hill
-            #     p_on_eff = k_on + reg_eff  # (n_cells,)
 
             p_on_eff = _evaluate_k_on_eff(k_on_eff_per_gene[i], proteins_by_gene)  # scalar or (n_cells,)
 
@@ -1583,7 +1344,6 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
             - Cell stuck due to zero propensities for too long.
     """
     n_species = pop0.shape[0]
-    # pop0_mat = np.tile(pop0[:, None], (1, n_cells))   # single shared IC for every cell
     # Allow a caller-supplied per-cell initial population (n_species, n_cells) to
     # seed sub-populations across different basins; fall back to the tiled single IC.
     if pop0_mat is None:
@@ -1606,6 +1366,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
     return samples
 
 def get_promoter_indices(species_index, gene_list):
+    """Indices of the active (ON) promoter species ``<gene>_A`` of every gene of ``gene_list``."""
     promoter_indices = []
     for g in gene_list:
         key = f"{g}_A"   # the active/ON promoter state
@@ -1646,6 +1407,7 @@ def save_promoter_events(event_times, event_genes, event_states):
     return df
 
 def allocate_event_logs(n_cells):
+    """Empty numba lists, one per cell, for the times, genes and states of the promoter-switch events."""
     event_times_all  = List()
     event_genes_all  = List()
     event_states_all = List()
@@ -1695,6 +1457,7 @@ def divide_mother_cell_content(
     p_major=0.5,          # 0.6 means 60/40, 0.7 means 70/30
     randomize_polarity=True,
 ):
+    """Split the content of mother cells into two daughters: mRNA and protein counts are divided binomially from twice the mother's count (daughter 1 gets fraction ``p_major`` or ``1 - p_major``, randomised per cell unless ``randomize_polarity`` is False); all other species (promoters) are copied. Returns (twin_1, twin_2)."""
     rng = np.random.default_rng(seed)
 
     mother_states = mother_states.astype(np.int64)
@@ -1757,6 +1520,7 @@ def validate_connectivity_matrix(connectivity_matrix):
 
 def validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index):
+    """Run every input check (connectivity matrix, parameters, initial population, reactions, propensities); returns True or raises ValueError."""
     validate_connectivity_matrix(connectivity_matrix)
     validate_param_dict(full_param_dict)
     validate_pop0(pop0, species_index)
@@ -1870,7 +1634,6 @@ def process_param_set(rows, label, base_config):
     # Build reactions and parameters for this row set
     n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
     assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
-    # validate_regulatory_configuration(connectivity_matrix)
     reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix, combinatorial_interaction_type=combinatorial_interaction_type)
     
     init_states = generate_initial_state_from_genes(gene_list)
@@ -1884,7 +1647,6 @@ def process_param_set(rows, label, base_config):
         regulators = np.where(connectivity_matrix[:, j] != 0)[0]
         for i in regulators:
             edge = f"{gene_list[i]}_to_{gene_list[j]}"
-            # n_matrix[i, j] = param_dict.get(f"{{n_{edge}}}", 2.0)   # always clobbered a caller-supplied n_matrix
             # Respect a Hill exponent handed in via the n_matrix arg (non-zero entry);
             # otherwise take the CSV value, otherwise the default of 2.0.
             if n_matrix[i, j] == 0:
@@ -1902,18 +1664,15 @@ def process_param_set(rows, label, base_config):
         use_given_K=use_given_K, K_to_use=K_to_use,
         combinatorial_interaction_type=combinatorial_interaction_type
     )
-    # print(full_param_dict)
 
     pop0, update_matrix, update_prop, species_index = setup_gillespie_params_from_reactions(
         init_states, reactions_df, full_param_dict)
-    # print(update_matrix)
     promoter_indices = get_promoter_indices(species_index, gene_list)
     validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index)
                                
     print("Starting base simulation")
     # 1) Run base simulation
-    # base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells, promoter_indices= promoter_indices)
     # Optional per-cell seeded initial population, e.g. sub-populations placed in
     # different basins to get balanced multi-state occupancy. When a callable is
     # given it is called as f(species_index, gene_list, n_cells) -> (n_species, n_cells).
@@ -1949,9 +1708,6 @@ def process_param_set(rows, label, base_config):
     timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
     id = uuid.uuid4().hex[:8]
     prefix = f"{label}_{timestamp}_ncells_{n_cells}_{base_config['type']}_{id}"
-    # [2026-10-01 commented out: now optional via base_config['save_before_division'] (default True = old behaviour); the 1k-per-motif run sets it False (1.7 GB per replicate)]
-    # df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
-    # if base_config.get("save_before_division", True):   # [2026-10-31 replaced: also accepts "if_not_steady", which writes the file only when the steady-state check failed]
     save_before_division = base_config.get("save_before_division", True)
     if (flag == 1) if save_before_division == "if_not_steady" else save_before_division:
         df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
@@ -2001,8 +1757,6 @@ def process_param_set(rows, label, base_config):
     df_rep['cell_id'] = df_rep.index // len(rep_time) 
     
     # 4) Save
-    # timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
-    # id = uuid.uuid4().hex[:8]
     df_rep.to_csv(f"{base_config['output_folder']}/df_{prefix}.csv", index=False)
 
     record = {
@@ -2038,8 +1792,6 @@ def check_if_file_exists(rows, output_folder, type_name):
 #%%
 # --- Main execution with parallel parameter sets ---
 if __name__ == "__main__":
-    # [2026-10-01 commented out: only referenced by the commented-out example config below; old Keerthana path]
-    # root = "/projects/b1042/GoyalLab/Keerthana/"
     # Base configuration - the commented out lines can be used instead of providing arguments to the file (e.g. if using it as ipynb notebook)
     base_config = {
         'time_points':    np.arange(0, 2500, 1), #Time to reach steady state
@@ -2207,7 +1959,6 @@ if __name__ == "__main__":
             break
         
     param_sets = list(zip(row_list, labels))
-    # print(base_config["output_folder"])
     print("length of param_sets", len(param_sets))
     # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):

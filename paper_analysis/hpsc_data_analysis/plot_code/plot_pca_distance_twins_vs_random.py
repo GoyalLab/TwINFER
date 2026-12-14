@@ -9,6 +9,7 @@ Input    : plot data written by analysis_code/pca_distance_twins_vs_random.py: f
 Usage    : python plot_pca_distance_twins_vs_random.py [PLOT_DATA_DIR] [OUT_DIR]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, seaborn.      Runtime: seconds.
 """
+# %% Imports
 import os
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ import pandas as pd
 import seaborn as sns
 from matplotlib import font_manager as fm
 
+# %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 PD = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hpsc_data_analysis/plot_data"
 OUTDIR = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/hpsc_data_analysis"; OUTDIR.mkdir(parents=True, exist_ok=True)
@@ -34,22 +36,26 @@ for f in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
                      "mathtext.fontset": "cm", "font.size": 8, "legend.fontsize": 6, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
                      # "axes.titlesize": 8,                     # as the original: the comment below swallows axes.linewidth / xtick.major.width (KNOWN, see 2026-11-27 note) "axes.linewidth": 0.5, "xtick.major.width": 0.5,
-                     "axes.titlesize": 8,                     # [2026-11-27 fixed: the comment above swallowed axes.linewidth and xtick.major.width, so axes were 0.8 pt]
+                     "axes.titlesize": 8,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5,
                      "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2})
 COL = {"twin": "lightgray", "random": "gray"}
 LEG = {"twin": "twin pairs", "random": "random pairs"}
 
 
+# %% Functions
 def stars(p):
+    """Significance label of p: ns above 0.05, then *, **, *** and ****."""
     return "ns" if p > 0.05 else next(s for th, s in ((1e-4, "****"), (1e-3, "***"), (1e-2, "**"), (0.05, "*")) if p <= th)
 
 
 def whisker(v):
+    """Upper whisker of a box plot: the largest value within 1.5 IQR above the third quartile (at most the maximum)."""
     q1, q3 = np.percentile(v, [25, 75])
     return min(q3 + 1.5 * (q3 - q1), v.max())
 
 
+# %% Run
 for col, tag, ylab in (("dist_K", "raw", "PCA distance (50 PCs)"), ("dist_norm", "normalized", "PCA distance\n[median twin pair distance]")):
     fig, ax = plt.subplots(figsize=(1.9, 1.9))
     fig.subplots_adjust(left=0.30, right=0.98, bottom=0.14, top=0.82)
@@ -75,8 +81,6 @@ for col, tag, ylab in (("dist_K", "raw", "PCA distance (50 PCs)"), ("dist_norm",
     for a in fig.findobj():
         if hasattr(a, "set_clip_on"):
             a.set_clip_on(False)
-    # [2026-12-04 replaced: only the normalized plot is final; the raw one goes to analysis_data/hpsc_final_plots_moved_20261204]
-    # out = OUTDIR / f"endo2_pca_distance_twins_vs_random_{tag}.pdf"
     folder = OUTDIR if tag == "normalized" else NOT_FINAL
     out = folder / f"endo2_pca_distance_twins_vs_random_{tag}.pdf"
     fig.savefig(out, transparent=True); fig.savefig(out.with_suffix(".png"), dpi=300, facecolor="white")

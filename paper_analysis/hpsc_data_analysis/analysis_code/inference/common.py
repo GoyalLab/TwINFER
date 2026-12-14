@@ -4,10 +4,12 @@ Cells    : cells with a clone label (preprocessing/clone_labels.csv).
 Genes    : "universe" = genes detected (> 0 counts) in >= 5 % of those cells at 0 h AND at 15 h.
 Values   : counts per 10,000 of the cell's total counts.
 Edges    : ChIP-Atlas TF -> gene edges (preprocessing/chip_atlas_tf_gene_edges.tsv) between universe genes, TF -> non-TF, targets on exclusion list B removed."""
+# %% Imports
 import functools, json, os, sys
 from pathlib import Path
 import anndata as ad, h5py, numpy as np, pandas as pd
 
+# %% Settings
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
 sys.path.insert(0, str(HERE.parents[3] / "package"))        # REMINDER: replace with the pip-installed twinfer at release
@@ -25,11 +27,14 @@ TWINS = functools.partial(clone_twin_stats_matrix, variance="package", include_s
 ALL_CELLS = functools.partial(clone_twin_stats_matrix, variance="package", include_singletons=True)  # every cell with a clone (Stage I)
 
 
+# %% Functions
 def tf_names():
+    """Upper-case names of the TFs of the Lambert catalogue."""
     return {l.strip().upper() for l in open(pre.path("tf_catalogue")) if l.strip()}
 
 
 def excluded_genes():
+    """Genes on the exclusion list (union of all categories)."""
     return set(json.load(open(ROOT / CFG["exclusion_list"]))["_union_all"])
 
 
@@ -37,6 +42,7 @@ class Data:
     """X[t] (cells x universe genes), clone[t], detection[t], genes (universe, sorted), column index u."""
 
     def __init__(self):
+        """Read the clone labels and the expression matrix of the cells with a clone at 0 h (T0) and 15 h (T15): clone per cell, detection per gene, genes kept and the cross-time clones."""
         table = pd.read_csv(PRE / "clone_labels.csv", keep_default_na=False)
         with h5py.File(pre.path("h5ad"), "r") as f:
             obs = ad.io.read_elem(f["obs"]); names = ad.io.read_elem(f["var"]).index.astype(str).to_numpy(); ptr = f["X/indptr"][:]
@@ -65,6 +71,7 @@ class Data:
         self.cross = np.intersect1d(self.clone["T0"], self.clone["T15"])
 
     def heritability(self, t):
+        """Heritability h of every gene at time ``t``, computed in blocks of 1,000 genes from the twin statistics."""
         h = np.zeros(len(self.genes))
         for a in range(0, len(self.genes), 1000):
             h[a:a + 1000] = TWINS(self.X[t][:, a:a + 1000].astype(float), self.X[t][:, :1].astype(float), self.clone[t], keys=["h_x"])["h_x"].ravel()

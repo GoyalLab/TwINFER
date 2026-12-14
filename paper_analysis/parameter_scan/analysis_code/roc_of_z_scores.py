@@ -19,11 +19,13 @@ Output   : plot_data/roc_summary.csv  panel, curve, source, positives, negatives
            plot_data/roc_curves.csv   panel, curve, source, fpr, tpr   (each curve thinned to at most --max-points points)
            These two files are the data of the plots (final_figure_data/parameter_scan/plot_data).
 Usage    : python roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR (default plot_data)] [--max-points 2000]
-[2026-11-17] Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
+Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
            the twin pairs of the 12k-clone design; the 6,000-twin outputs are archived in _archive/parameter_scan_6000_twins_2026-11-17.
            70 parameter sets that never finished simulating (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
 Requires : numpy, pandas, scikit-learn.
 """
+# %% Imports
+import sys
 import argparse
 import os
 
@@ -31,10 +33,12 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
 
+# %% Settings
 REGULATED = ["A_and_B", "A_rep_B", "A_to_B"]
 ALL_TOPOLOGIES = ["A_and_B", "A_to_B", "A_rep_B", "A_B"]
 
 
+# %% Functions
 def curve_definitions():
     """(panel, curve, score, positive mask function, negative mask function) of every ROC curve."""
     single = lambda d: d.system == "single_state"
@@ -59,14 +63,13 @@ def thin(x, y, max_points):
     return x[index], y[index]
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    # ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores.csv"))   # [2026-11-17 replaced: 3,000 twin pairs at t2 (12k-clone design)]
     ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
-    # ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_random_pairs.csv"))   # [2026-11-17 replaced: 3,000 twin pairs at t2 (12k-clone design)]
     ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_random_pairs_3000_twins.csv"))
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
@@ -75,7 +78,7 @@ if __name__ == "__main__":
     sources = {"twins": pd.read_csv(args.twins)}                  # z-scores of the twin pairs; the random-pair control is added below if it exists
     if os.path.exists(args.random_pairs):
         sources["random_pairs"] = pd.read_csv(args.random_pairs)
-    # [2026-10-24] z_rho_delta, q_rho_delta, rho_delta renamed to z_rho_Delta, q_rho_Delta, rho_Delta: csvs written before the rename are read with the new names
+    # z_rho_delta, q_rho_delta, rho_delta renamed to z_rho_Delta, q_rho_Delta, rho_Delta: csvs written before the rename are read with the new names
     sources = {name: frame.rename(columns=lambda c: c.replace("rho_delta", "rho_Delta")) for name, frame in sources.items()}
     summary, curves = [], []
     for panel, curve, score, positive_of, negative_of in curve_definitions():

@@ -27,6 +27,7 @@ from . import signed
 from ..associations import correlation, dotprod, proprho, zikendall
 
 def _find_bs_upper_bound(k, d, density):
+    """Smallest integer penalty whose learned graph is denser than ``density``; upper bound of the binary search."""
     for i in range(1, 100):
         w = unsigned.learn(k, d, i)
         densities_est = np.count_nonzero(w)/len(w)
@@ -34,6 +35,7 @@ def _find_bs_upper_bound(k, d, density):
             return i
 
 def _binary_search(k, d, density_pos, density_neg):
+    """Binary search of the positive and negative penalties that give the requested edge densities."""
     apos_done = False
     aneg_done = False
 
@@ -112,6 +114,7 @@ def learn_signed_graph(X, pos_density, neg_density, assoc="dotprod", gene_names 
     # TODO: Docstring
     # TODO: Input check
 
+    """Learn a signed gene graph from the expression matrix ``X`` for the requested positive and negative densities; returns an edge table (Gene1, Gene2, EdgeWeight)."""
     assocs = {"dotprod": dotprod.calc,
               "correlation": correlation.calc,
               "proprho": proprho.calc,
@@ -147,6 +150,7 @@ def learn_signed_graph(X, pos_density, neg_density, assoc="dotprod", gene_names 
     return convert_df(gene_names[nnzeros], wpos, wneg)
 
 def convert_df(gene_names, lpos, lneg):
+    """Convert the learned positive and negative Laplacian vectors into an edge table (Gene1, Gene2, EdgeWeight) without zero-weight edges."""
     gene1 = [i for i, _ in permutations(gene_names, r=2)]
     gene2 = [j for _, j in permutations(gene_names, r=2)]
     L = squareform(np.squeeze(lpos + lneg))

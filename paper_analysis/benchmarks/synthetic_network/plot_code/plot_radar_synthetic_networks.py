@@ -18,6 +18,7 @@ Outputs : <plot_data>/synthetic_radar_<scheme>_<metric>.csv (the plotted values)
 Usage   : source env.sh; python plot_radar_synthetic_networks.py [--plot_data DIR] [--output DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 import re
 from pathlib import Path
@@ -31,7 +32,9 @@ from matplotlib import font_manager
 
 import twinfer
 from twinfer.utils.paths import get_data_root
+from paper_analysis.benchmarks.plot_code.benchmark_plots import cross_only
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
@@ -42,16 +45,12 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 20, "xtick.labelsize": 12, "ytick.labelsize": 12,
                      "legend.fontsize": 12})
 
-# METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# [2026-11-12: PEARSON -> SPEARMAN in the colour table below (same colour)]
+# PEARSON -> SPEARMAN in the colour table below (same colour)
 COLOR = {"TwINFER": "#2a78d6", "TwINFER |rho_cross|": "#8fbbec", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
          "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
-# LABEL = {"GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
-# METHODS_DIRECTED = ["TwINFER", "TwINFER |rho_cross|"] + METHODS[1:]      [2026-11-09 removed: the directed radars show the new metric only]
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 METHODS_DIRECTED = METHODS
-# SCHEMES = {"t20_all": r"TwINFER $|z_{\rho_{\Delta}}|$", "t1_t20": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$",      [2026-11-09 replaced: the cross-time design is directed by definition, see the directed radars]
 SCHEMES = {"t20_all": r"TwINFER $|z_{\rho_{\Delta}}|$",
            "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$",
            "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\rho_{s}|$"}   # scheme: legend name of TwINFER
@@ -62,11 +61,14 @@ PREFIX = "radar"                                       # "radar_signed" with --s
 METRICS = {"auprc_x": 1.0, "topk_f1": None}          # metric: value of the dashed chance circle (none for top-k F1)
 
 
+# %% Functions
 def mixed_key(network_type):
+    """Tuple (genes, edges, cycle, autoregulation) read from a mixed network name ``grn_n<g>_e<e>_c<c>_a<a>_pos50``."""
     return tuple(map(int, re.match(r"grn_n(\d+)_e(\d+)_c(\d+)_a(\d+)_pos50", network_type).groups()))
 
 
 def axis_labels(summary):
+    """Order and labels of the radar axes: sweep networks, the pure cycles and the mixed networks; returns (order, label)."""
     types = set(summary.network_type)
     sweep = [t for t in SWEEP if t in types]
     cycles = sorted(t for t in types if t.startswith("cycle_g"))                       # the pure cycles cycle_g3 ... cycle_g6 (network set cycle_networks)
@@ -80,18 +82,13 @@ def axis_labels(summary):
     return sweep + mixed + cycles, label
 
 
-def cross_only(summary):
-    """The plain-cross-correlation design of a directed summary: TwINFER = |rho_cross| alone (the subtraction line is dropped)."""
-    s = summary[summary.method != "TwINFER"].copy()
-    s["method"] = s.method.replace({"TwINFER |rho_cross|": "TwINFER"})
-    return s
-
-
+# %% Run
 PAGE = 230.0 / 72.0                                    # 230 pt wide (and high); every font size below is in real points
 FONT = 6                                               # numbers on the axes, value numbers and legend: one size
 
 
 def folder_of(output, scheme):
+    """Output folder of the radar plots of a scheme (created if missing)."""
     folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"t20_all": "unsigned_undirected", "cross_time": "cross_time", "directed": "directed"}[scheme])
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -124,6 +121,7 @@ def legend_figure(scheme, methods, output):
 
 
 def radar(summary, scheme, metric, output, plot_data):
+    """Radar plot of one metric for a scheme: one polygon per method across the networks, with the chance level; saves the values and the figure."""
     summary = summary[summary.scheme == scheme]
     chance = METRICS[metric]
     order, label = axis_labels(summary)
@@ -156,7 +154,6 @@ def radar(summary, scheme, metric, output, plot_data):
     top = np.nanmax(wide[methods].to_numpy()) * 1.05
     ymax = max(2.0, top) if metric == "auprc_x" else min(1.0, max(0.6, top))
     ax.set_ylim(0, ymax)
-    # [2026-11-09 changed: with a long axis the numbers crowd; chance (1) is always labelled, the other labels are 2 apart beyond 6]
     if metric == "auprc_x":
         ax.set_rticks(list(np.arange(1, ymax, 1.0)) if ymax <= 6 else [1.0] + list(np.arange(2, ymax, 2.0)))
     else:
@@ -171,10 +168,8 @@ def radar(summary, scheme, metric, output, plot_data):
     return order, label, methods
 
 
-# [2026-11-09 replaced by the 230 pt version above (13 x 11.5 in canvas, long axis names, 12 pt text, legend inside); old function kept in the scratchpad backup plot_radar_synthetic_networks.before_230pt.py
-
-
 def main():
+    """Command line entry point of the script: radar plots of TwINFER and the BEELINE methods on the synthetic networks: AUPRC x base rate and top-k F1."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "synthetic_network"))
@@ -186,7 +181,6 @@ def main():
     if args.signed:
         global PREFIX, METHODS, METHODS_DIRECTED
         PREFIX = "radar_signed"
-        # METHODS = ["TwINFER", "PEARSON", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)      [2026-11-12: SPEARMAN replaces PEARSON]
         METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)
         METHODS_DIRECTED = METHODS
         SCHEMES["t20_all"] = r"TwINFER $z_{\rho_{\Delta}}$ (signed)"
@@ -206,5 +200,6 @@ def main():
         key_table(order, label, output, plot_data)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

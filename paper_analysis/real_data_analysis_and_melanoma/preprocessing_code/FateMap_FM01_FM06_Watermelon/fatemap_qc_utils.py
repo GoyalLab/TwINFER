@@ -4,6 +4,7 @@ in larry_pipeline/filtering/build_final_matrix_umi3.py, adapted for datasets who
 RNA matrices are already Cell Ranger *filtered* (called-cell) output -- no
 dip-test/Otsu whitelisting step is needed here, unlike LARRY's raw inDrops matrix.
 """
+# %% Imports
 import os
 import sys
 
@@ -16,17 +17,13 @@ import pandas as pd
 import scanpy as sc
 import singletCode
 
-# [2026-09-30 commented out: modules are imported via dotted package paths (env.sh puts clean_code and clean_code/package on PYTHONPATH)]
-# sys.path.insert(
-# 0,
-# "/home/gzu5140/TwINFER_KA/code/TwINFER/paper_analysis/"
-# "larry_hematopoiesis_validation/preprocessing",
-# )
 from singletcode_cross_sample_rescue import apply_cross_sample_rescue  # noqa: E402
 
+# %% Settings
 RAW_DIR = FATEMAP_RAW
 
 
+# %% Functions
 def load_10x_replicate(prefix, replicate_label):
     """Load one Cell Ranger triplet (barcodes/features/matrix.tsv/mtx.gz) as AnnData,
     var_names = gene symbol, obs_names = 16bp barcode (Cell Ranger '-1' suffix

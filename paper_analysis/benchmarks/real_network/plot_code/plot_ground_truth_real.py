@@ -10,6 +10,7 @@ Outputs : <plot_data>/ground_truth_real_networks.csv (every edge: network, sourc
 Usage   : source env.sh; python plot_ground_truth_real.py [--simulation_folder DIR] [--plot_data DIR] [--output DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -24,15 +25,17 @@ from matplotlib.backends.backend_pdf import PdfPages
 import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 
-# [2026-11-11 added: same spacing as the 50/60 pt versions: staggered heads (terminal_depth_step 0.35), wider angular spread, wider separation of mutual pairs]
-ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"          # blue arrowhead = activation, red bar = repression (every edge has the same shade) [2026-11-11 added: was the package colormap at +1 / -1]
+# %% Settings
+ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"
 
 
+# %% Functions
 def sign_colours(matrix):
     """Colour of every edge of a signed matrix (self-loops included): ACTIVATION_COLOUR for a positive entry, REPRESSION_COLOUR for a negative one."""
     return {(i, j): ACTIVATION_COLOUR if matrix[i, j] > 0 else REPRESSION_COLOUR for i in range(len(matrix)) for j in range(len(matrix)) if matrix[i, j] != 0}
 
 
+# %% Run
 SPACING = dict(terminal_depth_step=0.35, terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 
 from twinfer.utils.paths import get_data_root
@@ -52,15 +55,19 @@ NAME = {"B_cell_activation": "B cell activation", "EMT_with_miRNA": "EMT with mi
 class OnePagePerFile:
     """Stands in for PdfPages: every savefig writes its own single-page PDF <folder>/<prefix>_ground_truth_<name>.pdf (one sheet per file, to place in Illustrator); name = the next of `names`, or .name if set."""
     def __init__(self, folder, prefix, names=None):
+        """Collect the output folder, file prefix and the panel names."""
         self.folder, self.prefix, self.names, self.name = Path(folder), prefix, iter(names or []), None
 
     def __enter__(self):
+        """Return the object itself (context manager)."""
         return self
 
     def __exit__(self, *exc):
+        """Do nothing on exit; exceptions are not suppressed."""
         return False
 
     def savefig(self, fig, **kwargs):
+        """Save ``fig`` as ``<prefix>_ground_truth_<name>.pdf`` with the current or the next panel name."""
         name = self.name or next(self.names)
         fig.savefig(self.folder / f"{self.prefix}_ground_truth_{name}.pdf", format="pdf", **kwargs)
 
@@ -71,6 +78,7 @@ def grouped_circle(n, edges, first_group, radius=0.36, n_restarts=8, n_steps=300
     others = [k for k in range(n) if k not in set(first_group)]
 
     def cost(order):
+        """Layout cost of a node order on the circle: crossing chords plus 0.02 x total chord length."""
         pos = {k: p for p, k in enumerate(order)}
         chords = [(min(pos[a], pos[b]), max(pos[a], pos[b])) for a, b in edges]
         crossings = sum(1 for x in range(len(chords)) for y in range(x + 1, len(chords)) if chords[x][0] < chords[y][0] < chords[x][1] < chords[y][1] or chords[y][0] < chords[x][0] < chords[y][1] < chords[x][1])
@@ -94,8 +102,8 @@ def grouped_circle(n, edges, first_group, radius=0.36, n_restarts=8, n_steps=300
 
 
 def main():
+    """Command line entry point of the script: all ground-truth networks of the real-network benchmark as one single-page PDF per network, drawn with the package's plot_grn (twinfer.plotting.network_plots)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    # parser.add_argument("--simulation_folder", default=str(ROOT / "simulation_data" / "real_networks_rule_model_12k"))   # [2026-11-17 replaced: final simulation folder, no links]
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--edge_sources", default=str(FIGURE / "input_folder" / "edge_sources"))
@@ -138,7 +146,6 @@ def main():
                 size = 9 + 0.35 * n
             fig, ax = plt.subplots(figsize=(size, size))
             # every network: same node size on the page (radius 0.012 at the 21.6 in page of the 36-gene network), staggered heads, loops straight outward with the label beside them
-            # [2026-11-11 replaced: extra = dict(terminal_depth_step=0.35, terminal_spread=0.6, node_radius=0.012 * 21.6 / size, loop_outward=True)]
             extra = dict(SPACING, node_radius=0.012 * 21.6 / size, loop_outward=True)
             plot_grn(matrix, node_labels=names, ax=ax, show_colorbar=False, fixed_pos=layout, font_size=11, label_font_size=13 if n < 20 else 11, label_distance=1.25, label_anchored=True,
                      label_fontweight="normal", label_halo=False, edge_halo=False, node_styles=node_styles, edge_colors=sign_colours(matrix), **extra)
@@ -155,5 +162,6 @@ def main():
     pd.DataFrame(edge_rows).to_csv(Path(args.plot_data) / "ground_truth_real_networks.csv", index=False)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

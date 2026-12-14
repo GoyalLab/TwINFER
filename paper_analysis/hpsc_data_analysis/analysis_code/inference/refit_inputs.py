@@ -7,15 +7,19 @@ SCODE    : time = min(diffusion pseudotime, 0.3) / 0.3.
 Inputs   : tf_pairs.py output, h5ad, preprocessing/clone_labels.csv, analysis_data/inference/pseudotime.csv (from pseudotime.py).
 Outputs  : analysis_data/inference/refit/inputs/{genes.txt, expr.npz, scode/{expr.tsv, time.tsv, genes.txt}}
 Usage    : python refit_inputs.py [--pairs FOLDER] [--out FOLDER]      Runtime: about 2 minutes, < 4 GB."""
+# %% Imports
 import argparse
 from pathlib import Path
 import anndata as ad, h5py, numpy as np, pandas as pd
 from common import DATA, OUT, PRE, pre
 
+# %% Settings
 PSEUDOTIME_CLIP = 0.3
 
 
+# %% Functions
 def upper_half_genes(pair_folder):
+    """Genes of the pairs whose two heritabilities are at least the median over all genes; returns (genes, number of pairs, median)."""
     p = pd.read_csv(pair_folder / "tf_stage1_pairs.csv.gz", usecols=["x", "y", "h0_x", "h0_y"])
     p = p[(p.h0_x > 0) & (p.h0_y > 0)]
     h = pd.concat([p[["x", "h0_x"]].set_axis(["g", "h"], axis=1), p[["y", "h0_y"]].set_axis(["g", "h"], axis=1)]).drop_duplicates("g").set_index("g").h
@@ -24,6 +28,7 @@ def upper_half_genes(pair_folder):
 
 
 def expression(genes):
+    """Expression matrix (cells with a clone x ``genes``) read from the h5ad file."""
     table = pd.read_csv(PRE / "clone_labels.csv", keep_default_na=False)
     rows = np.flatnonzero(table.clone.values != "")
     with h5py.File(pre.path("h5ad"), "r") as f:
@@ -37,6 +42,7 @@ def expression(genes):
     return X, table.cell.values[rows]
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--pairs", type=Path, default=OUT)
@@ -44,7 +50,6 @@ if __name__ == "__main__":
     a = ap.parse_args()
     genes, n_pairs, median = upper_half_genes(a.pairs)
     X, cells = expression(genes)
-    # time = pd.read_csv(DATA / "input_folder/cells_pseudotime.csv").set_index("cell").dpt.reindex(cells)   # earlier: link to the pseudotime of an earlier run
     time = pd.read_csv(OUT / "pseudotime.csv").set_index("cell").dpt.reindex(cells)
     assert time.notna().all()
     s = a.out / "scode"; s.mkdir(parents=True, exist_ok=True)

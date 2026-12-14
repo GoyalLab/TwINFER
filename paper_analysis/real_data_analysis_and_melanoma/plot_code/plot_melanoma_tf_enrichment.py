@@ -15,6 +15,8 @@ Style    : Illustrator-editable (Arial + Computer Modern math, fonttype 42, no c
 Usage    : python plot_melanoma_tf_enrichment.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas.
 """
+# %% Imports
+import sys
 import argparse
 import os
 import pathlib
@@ -27,6 +29,7 @@ from matplotlib import font_manager as fm
 from matplotlib.ticker import MaxNLocator
 
 matplotlib.use("Agg")
+# %% Settings
 FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
 for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
     fm.fontManager.addfont(font_file)
@@ -35,7 +38,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "axes.linewidth": 0.5, "hatch.linewidth": 0.5, "hatch.color": "#666666", "xtick.major.width": 0.5, "xtick.major.size": 2,
                      "xtick.major.pad": 1.5})
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 PANELS = (("FM01", "vemurafenib-treated"), ("FM06", "untreated"))
 PAL = {"unshared": "#ffffbf", "shared": "#fdae61", "coexpression": "#2b83ba"}
 EDGE = "#666666"
@@ -44,7 +47,9 @@ MS = 8.6                                                  # size of the math tit
 TITLE = {"unshared": r"unshared $|z_{\rho_{\Delta}}|$", "shared": r"shared $|z_{\rho_{s}}|$", "coexpression": r"co-expression $|z_{\rho}|$"}
 
 
+# %% Functions
 def save(fig, out_dir, name):
+    """Save ``fig`` as a transparent PDF without clip paths (Illustrator-editable) and as a PNG next to it, and print the path."""
     for art in fig.findobj():
         if hasattr(art, "set_clip_on"):
             art.set_clip_on(False)
@@ -69,11 +74,12 @@ def bars(ax, y, values, kind, xmax, left):
     ax.set_xlim(xmax, 0) if left else ax.set_xlim(0, xmax)
 
 
-LOG_MIN, LOG_MAX = 0.1, 400                               # [2026-11-29] log axis of the butterfly (enrichment 0.2-127 in the data)
+# %% Run
+LOG_MIN, LOG_MAX = 0.1, 400  # log axis of the butterfly (enrichment 0.2-127 in the data)
 
 
 def bars_log(ax, y, values, kind, left):
-    """[2026-11-29 user: "log-scale so that both remain the same scale"] Bars on a log axis starting at 1 (= as expected): enrichment > 1
+    """"log-scale so that both remain the same scale" Bars on a log axis starting at 1 (= as expected): enrichment > 1
     grows outward, < 1 inward; 0 (TF absent from the list) has no bar. The value is printed beyond the bar end (or beyond 1 for < 1)."""
     v = np.asarray(values, float)
     has = v > 0
@@ -93,9 +99,8 @@ def bars_log(ax, y, values, kind, left):
 
 
 def butterfly(d, out_dir):
+    """Butterfly plot of the TF enrichment: unshared bars to the left and shared bars to the right of the TF names, one block per dataset (log axis)."""
     n = int(d.groupby("dataset").row.max().max()) + 1
-    # xmax = float(np.nanmax(d[["unshared", "shared"]].to_numpy(float))) * 1.25   # [2026-11-29: log axis, fixed LOG_MIN-LOG_MAX]
-    # fig = plt.figure(figsize=(370 / 72, 0.15 * n + 0.61))   # [2026-11-29 user: total width 314 pt]
     fig = plt.figure(figsize=(314 / 72, 0.15 * n + 0.61))
     gs = fig.add_gridspec(1, 7, width_ratios=[1, 0.66, 1, 0.1, 1, 0.66, 1], wspace=0, left=0.005, right=0.995,
                           top=1 - 0.36 / fig.get_figheight(), bottom=0.38 / fig.get_figheight())
@@ -103,8 +108,6 @@ def butterfly(d, out_dir):
         s = d[d.dataset == ds].sort_values("row")
         y = s.row.to_numpy()
         au, al, as_ = (fig.add_subplot(gs[0, 4 * k + j]) for j in range(3))
-        # bars(au, y, s.unshared.to_numpy(float), "unshared", xmax, True)   # [2026-11-29: log axis]
-        # bars(as_, y, s.shared.to_numpy(float), "shared", xmax, False)
         bars_log(au, y, s.unshared.to_numpy(float), "unshared", True)
         bars_log(as_, y, s.shared.to_numpy(float), "shared", False)
         al.axis("off")
@@ -121,6 +124,7 @@ def butterfly(d, out_dir):
 
 
 def coexpression(d, out_dir):
+    """Bar plot of the co-expression enrichment of each TF for both datasets."""
     n = int(d.groupby("dataset").row.max().max()) + 1
     xmax = float(np.nanmax(d.coexpression.to_numpy(float))) * 1.3
     fig = plt.figure(figsize=(W * 0.62, 0.15 * n + 0.75))
@@ -142,6 +146,7 @@ def coexpression(d, out_dir):
     save(fig, out_dir, "tf_enrichment_coexpression_genefilter_nocap")
 
 
+# %% Main
 if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()

@@ -14,11 +14,13 @@ Output   : plot_data/auprc_summary.csv  one row per score and curve: positives, 
            plot_data/auprc_curves.csv   score, curve, recall, precision; each curve is thinned to at most --max-points points
            These two files are the data of the plots (final_figure_data/parameter_scan/plot_data).
 Usage    : python auprc_of_z_scores.py [--z-scores CSV] [--out-dir DIR (default plot_data)] [--max-points 2000]
-[2026-11-17] Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
+Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
            the twin pairs of the 12k-clone design; the 6,000-twin outputs are archived in _archive/parameter_scan_6000_twins_2026-11-17.
            70 parameter sets that never finished simulating (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
 Requires : numpy, pandas, scikit-learn.
 """
+# %% Imports
+import sys
 import argparse
 import os
 
@@ -26,10 +28,12 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, precision_recall_curve
 
+# %% Settings
 TOPOLOGIES = ["A_B", "A_to_B", "A_and_B", "A_rep_B"]
 SCORES = ["z_rho", "z_rho_s", "z_rho_Delta"]
 
 
+# %% Functions
 def classes(score, topology, data):
     """Boolean masks (in_curve, positive) over the rows of `data` for one score and one topology."""
     single = data.system == "single_state"
@@ -53,19 +57,19 @@ def thin(recall, precision, max_points):
     return recall[index], precision[index]
 
 
+# %% Main
 if __name__ == "__main__":
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    # ap.add_argument("--z-scores", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores.csv"))   # [2026-11-17 replaced: 3,000 twin pairs at t2 (12k-clone design)]
     ap.add_argument("--z-scores", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
     args = ap.parse_args()
 
     data = pd.read_csv(args.z_scores)
-    # [2026-10-24] z_rho_delta, q_rho_delta, rho_delta renamed to z_rho_Delta, q_rho_Delta, rho_Delta: csvs written before the rename are read with the new names
+    # z_rho_delta, q_rho_delta, rho_delta renamed to z_rho_Delta, q_rho_Delta, rho_Delta: csvs written before the rename are read with the new names
     data = data.rename(columns=lambda c: c.replace("rho_delta", "rho_Delta"))
     summary, curves = [], []
     for score in SCORES:

@@ -1,58 +1,39 @@
-"""Twin covariance decomposition z-scores for the six heterogeneity_vs_regulation scenarios.
-[2026-11-22] --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_dir with the jackknife covariance;
-           twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available). The tables of 2026-11-19
-           (sandwich variance, singletons included) are archived in _archive/*before_exact_rerun_2026-11-22/; [2026-12-03] --variance sandwich removed.
+"""Twin covariance decomposition z-scores for the four heterogeneity_vs_regulation scenarios (Figure 2).
 
-Figure   : heterogeneity_vs_regulation (A,B vs A->B; single state, 2 states, drift).
-Used for : z_rho / z_rho_s / z_rho_Delta box plots with 6,000 twin pairs, and the effect of the number of twin pairs
-           (see plot_code/plot_z_scores_6000_twins.py and, since 2026-11-29, extended_figures/size_effect/plot_code/plot_n_twins_effect.py).
+Figure   : heterogeneity_vs_regulation (A,B vs A->B; single state and two states).
+Used for : the z_rho / z_rho_s / z_rho_Delta box plots (plot_code/plot_z_scores_twins.py, N = 3000 twin pairs) and, in extended_figures/,
+           the effect of the number of twin pairs (size_effect), the shuffle nulls, the effect of time, dropout and capture thinning.
 
-Input    : [2026-11-29] default (--source merged): the 12,000-clone systems simulation_data/merged_12k/<config>.tar.gz and drift_<network>.tar.gz
-           (system k = replicate k + replicate k + 100, made by paper_analysis/merge_simulations_12k.py); gives exactly the same table as below.
-           --source replicates: the raw simulations (symlinked in final_figure_data/heterogeneity_vs_regulation/simulation_data/):
-             single_and_two_state_simulations/<config>/df_rows_*_ncells_6000_<config>_rep_<n>_<id>.csv   (single state, low/high k_on)
-             drift_lowhigh_Kramp/<network>/df_*_ncells_6000_<network>_drift_lowhigh_Kramp_rep_<n>_<id>.csv   (drift)
+Input    : default (--source merged): the 12,000-clone systems <simulation-dir>/merged_12k/<config>.tar.gz (made by
+           simulation_code/simulate_12k_systems.py; system k = replicate k = clones 0-5999, followed by replicate k + 100 = clones 6000-11999).
+           --source replicates: the earlier 6,000-clone simulations, final_figure_data/heterogeneity_vs_regulation/simulation_data/
+           single_and_two_state_simulations/<config>/df_rows_*_ncells_6000_<config>_rep_<n>_<id>.csv; gives the same table (only the stored data have them).
            Only time_step == 20 h is used (columns time_step, clone_id, replicate, gene_1_mRNA, gene_2_mRNA).
            clone_id = twin pair, replicate (1, 2) = the two sisters.
 Output   : analysis_data/twin_covariance_decomposition_z_scores.csv, one row per scenario x replicate x number of twin pairs (N).
 
-[2026-11-29] This script scores the four plotted scenarios (single state and two states, A_B and A_to_B). The two drift scenarios are
-           not in the Figure 2 plots and are scored separately by twin_covariance_decomposition_z_scores_drift.py
-           (-> analysis_data/twin_covariance_decomposition_z_scores_drift.csv); the drift archives are no longer needed here.
-[2026-12-01] twin_covariance_decomposition_z_scores_drift.py archived (_archive/fig2_drift_zscores_20261201/); the drift data and their
-           analysis are in paper_analysis/extended_figures/drift_simulation and final_figure_data/extended_figures/drift_simulation.
-           DRIFT_SCENARIOS and the legacy --source drift paths below are no longer used.
 Scenarios (rep = 0..99 by default)
-  A_B (single state)     figure_2 A_B                      A_to_B (single state)   figure_2 A_to_B
+  A_B (single state)     A_B                               A_to_B (single state)   A_to_B
   A_B (two states)       3,000 twins from A_B_low_k_on + 3,000 from A_B_high_k_on (random clones, same replicate number)
   A_to_B (two states)    same with A_to_B_low_k_on / A_to_B_high_k_on
-  A_B (drift)            drift_lowhigh_Kramp/A_B           A_to_B (drift)          drift_lowhigh_Kramp/A_to_B
 For each scenario and replicate the 6,000 twin pairs are put in one fixed random order and the first N are used,
 so the designs with fewer twin pairs are subsets of the larger ones.
-[2026-11-17] N = 12,000: the 6,000 twin pairs of replicate rep + 100 (an independent simulation of the same configuration; two states: its own
+N = 12,000: the 6,000 twin pairs of replicate rep + 100 (an independent simulation of the same configuration; two states: its own
 3,000 low + 3,000 high k_on twins) are stacked behind those of replicate rep, so N = 12,000 contains the N = 6,000 set; N <= 6,000 are unchanged.
+The figure uses N = 3000 (3000 twin pairs at t2 of the 12,000-clone design).
 
-Statistics (computed by twinfer.inference.covariance_decomposition_z_scores.twin_stats, where they are defined in detail)
-  S            Spearman correlation between the two genes over all cells (both sisters)
-  rho_s        cross-sister part: correlation of gene X in sister 1 with gene Y in sister 2 (and vice versa)   -> shared part
-  U            S - rho_s                                                                                         -> unshared part
-  h_x, h_y     sister correlation of each gene (how similar the two sisters are), clipped at 0 where used for the null
-  sigma_rho    null standard deviation of S,  sqrt((0.5 + 0.5 h_x h_y) / N)
-  z_rho        S / sigma_rho
-  z_rho_s      sign(S) * rho_s / sqrt((1 + S^2 + h_x h_y) / (2N))                 (shared-part z-score, z_rho_s)
-  z_rho_Delta  r_delta * sqrt(N), r_delta = correlation of the sister differences of the two genes   (unshared-part z-score)
-  A_s, A_u     rho_s / sigma_rho and U / sigma_rho (z_rho = A_s + A_u)
-  c            sqrt((1 - h_x)(1 - h_y)) * (1 / sqrt(N)) / sigma_rho  (A_u = c * z_rho_Delta)
+--variance exact (default): package SDs for z_rho and z_rho_s, the exact within-clone SD for z_rho_Delta (normal p if n_eff >= 20, else exact
+           shuffle p); twin-clone cells only. --variance package gives the package's earlier formulas.
 
-[2026-11-18; removed 2026-12-03] --variance sandwich (default until 2026-11-22): the standard deviations of z_rho, z_rho_s, z_rho_Delta are the sandwich variances of the twinfer package
-           (estimated from the twin pairs; see the package header); the columns sigma_rho_s, sigma_D and low_expression (a gene expressed in < 5% of the
-           cells: the sandwich is unreliable there) are added. --variance package gives the earlier formulas.
-Requires : numpy, pandas (the twinfer-code environment). Runtime: about 35 s for 100 replicates with 4 processes.
+
+
+Requires : numpy, pandas, twinfer. Reading the six archives takes most of the time; the replicates are scored in --jobs processes.
 Usage    : python twin_covariance_decomposition_z_scores.py [--reps 0-99] [--n-twins 250 500 1000 3000 6000] [--jobs 8]
-                                                          [--simulation-dir DIR] [--out CSV]
-           (defaults: final_figure_data/heterogeneity_vs_regulation/{simulation_data, analysis_data}, N = 250 500 1000 1500 2000 2500 3000 6000)
+                                                          [--simulation-dir DIR] [--out CSV] [--variance exact|package] [--source merged|replicates]
+           (defaults: final_figure_data/heterogeneity_vs_regulation/{simulation_data, analysis_data}, N = 250 500 1000 1500 2000 2500 3000 6000 12000)
 """
+# %% Imports
+import sys
 import argparse
 import glob
 import io
@@ -66,14 +47,13 @@ import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import sister_arrays, twin_stats      # the statistics (shared by all figures)
 
+# %% Settings
 N_CLONES = 6000                 # twin pairs per simulation
 TIME_STEP = 20                  # hours after division used for the analysis
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
-# DEFAULT_N_TWINS = [250, 500, 1000, 1500, 2000, 2500, 3000, 6000]   # [2026-11-17 replaced: + 12000]
 DEFAULT_N_TWINS = [250, 500, 1000, 1500, 2000, 2500, 3000, 6000, 12000]
-# VARIANCE = "sandwich"               # [2026-11-18] variance of the z-scores (--variance; "package" = the earlier formulas); set in main(), inherited by the workers   # [2026-11-22 replaced: variance default sandwich -> exact (package change of 2026-11-22)]
-VARIANCE = "exact"                  # [2026-11-22] variance of the z-scores (--variance: exact / package; [2026-12-03] sandwich removed); set in main(), inherited by the workers
-SECOND_REP_OFFSET = 100         # [2026-11-17] N = 12000: replicate rep + 100 is stacked behind replicate rep (reps 0-99 use 100-199)
+VARIANCE = "exact"  # variance of the z-scores (--variance: exact / package); set in main(), inherited by the workers
+SECOND_REP_OFFSET = 100  # N = 12000: replicate rep + 100 is stacked behind replicate rep (reps 0-99 use 100-199)
 
 # scenario name -> (kind, source). Index in this list is part of the random seeds (drift scenarios use 7).
 SCENARIOS = [
@@ -81,18 +61,15 @@ SCENARIOS = [
     ("A_to_B (single state)", "single", ["A_to_B"]),
     ("A_B (two states)",     "two_state", ["A_B_low_k_on", "A_B_high_k_on"]),
     ("A_to_B (two states)",  "two_state", ["A_to_B_low_k_on", "A_to_B_high_k_on"]),
-    # [2026-11-29 moved: the drift scenarios are not in the Figure 2 plots; twin_covariance_decomposition_z_scores_drift.py scores them
-    #  into their own table. The seeds of the four scenarios above (their index here) are unchanged.]
-    # ("A_B (drift)",          "drift", ["A_B"]),
-    # ("A_to_B (drift)",       "drift", ["A_to_B"]),
 ]
-DRIFT_SCENARIOS = [                 # [2026-11-29] used by twin_covariance_decomposition_z_scores_drift.py (seed index DRIFT_SEED_INDEX)
+DRIFT_SCENARIOS = [  # used by twin_covariance_decomposition_z_scores_drift.py (seed index DRIFT_SEED_INDEX)
     ("A_B (drift)",          "drift", ["A_B"]),
     ("A_to_B (drift)",       "drift", ["A_to_B"]),
 ]
 DRIFT_SEED_INDEX = 7
 
 
+# %% Functions
 # ---------------------------------------------------------------- reading the simulations
 def read_sisters(path):
     """-> {gene: (N_CLONES, 2) array of mRNA counts at TIME_STEP}, rows ordered by clone_id, columns = sister 1, 2."""
@@ -100,7 +77,8 @@ def read_sisters(path):
     return sister_arrays(table, GENES, TIME_STEP)[1]
 
 
-# [2026-11-29] The 12,000-clone systems (simulation_data/merged_12k/<config>.tar.gz, made by paper_analysis/merge_simulations_12k.py) are the
+# %% Run
+# The 12,000-clone systems (simulation_data/merged_12k/<config>.tar.gz, made by paper_analysis/merge_simulations_12k.py) are the
 # default input: system k = replicate k (clones 0-5999) followed by replicate k + 100 (clones 6000-11999). They are read once per archive
 # (gzip has no random access) and only the sister arrays at TIME_STEP are kept; --source replicates reads the 6,000-clone files as before.
 SOURCE = "merged"               # --source; set in main(), inherited by the workers
@@ -156,6 +134,7 @@ def find_single_state_file(sim_dir, config, rep):
 
 
 def find_drift_file(sim_dir, network, rep):
+    """Path of the single drift simulation file of a network and replicate; raise if there is not exactly one."""
     files = glob.glob(os.path.join(sim_dir, "drift_lowhigh_Kramp", network,
                                    f"df_*_ncells_{N_CLONES}_{network}_drift_lowhigh_Kramp_rep_{rep}_*.csv"))
     if len(files) != 1:
@@ -165,7 +144,7 @@ def find_drift_file(sim_dir, network, rep):
 
 def scenario_data(sim_dir, kind, source, rep, seed_index):
     """The 6,000 twin pairs of one scenario and replicate, as {gene: (6000, 2)}."""
-    if SOURCE == "merged":                                   # [2026-11-29] same replicate, read from the 12,000-clone systems
+    if SOURCE == "merged":  # same replicate, read from the 12,000-clone systems
         if kind in ("single", "drift"):
             return merged_sisters(kind, source[0], rep)
         low, high = [merged_sisters(kind, c, rep) for c in source]
@@ -187,13 +166,14 @@ def scenario_data(sim_dir, kind, source, rep, seed_index):
 
 # ---------------------------------------------------------------- one replicate
 def analyse_replicate(args):
+    """Score every scenario of one replicate for the given numbers of twin pairs (more than 6,000 stack a second replicate behind the first); returns the rows."""
     sim_dir, rep, n_twins = args
     rows = []
     for index, (name, kind, source) in enumerate(SCENARIOS):
         seed_index = DRIFT_SEED_INDEX if kind == "drift" else index
         data = scenario_data(sim_dir, kind, source, rep, seed_index)
         order = np.random.RandomState(rep * 100 + seed_index + 12345).permutation(N_CLONES)
-        if max(n_twins) > N_CLONES:                   # [2026-11-17] more than 6,000 twin pairs: replicate rep + SECOND_REP_OFFSET (an independent
+        if max(n_twins) > N_CLONES:  # more than 6,000 twin pairs: replicate rep + SECOND_REP_OFFSET (an independent
             second_rep = rep + SECOND_REP_OFFSET      # simulation of the same configuration) is stacked behind; N <= 6000 stay subsets of rep alone
             second = scenario_data(sim_dir, kind, source, second_rep, seed_index)
             data = {g: np.vstack([data[g], second[g]]) for g in GENES}
@@ -201,30 +181,25 @@ def analyse_replicate(args):
         for n in n_twins:
             assert n <= len(order), f"N = {n} is more than the {len(order)} twin pairs available"
             chosen = order[:n]
-            # stats = twin_stats(data["gene_1_mRNA"][chosen], data["gene_2_mRNA"][chosen])   # [2026-11-18 replaced: --variance (default sandwich)]
             stats = twin_stats(data["gene_1_mRNA"][chosen], data["gene_2_mRNA"][chosen], variance=VARIANCE, warn=False)
             rows.append(dict(scenario=name, rep=rep, N=n, **stats))
     return rows
 
 
-# if __name__ == "__main__":   # [2026-11-29 replaced: the run is main(), shared with twin_covariance_decomposition_z_scores_drift.py]
 def main(out_name="twin_covariance_decomposition_z_scores.csv"):
     """Score SCENARIOS (this module's list; the drift script replaces it) and write analysis_data/<out_name> (default --out)."""
     global VARIANCE, SOURCE
-    project = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure_data = os.path.join(project, "final_figure_data", "heterogeneity_vs_regulation")
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", default="0-99", help="replicate range, e.g. 0-99 or 5")
     ap.add_argument("--n-twins", type=int, nargs="+", default=DEFAULT_N_TWINS)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--simulation-dir", default=os.path.join(figure_data, "simulation_data"))
-    # ap.add_argument("--out", default=os.path.join(figure_data, "analysis_data", "twin_covariance_decomposition_z_scores.csv"))   # [2026-11-29: out_name]
     ap.add_argument("--out", default=os.path.join(figure_data, "analysis_data", out_name))
-    # ap.add_argument("--variance", default="sandwich", choices=["sandwich", "package"], help="[2026-11-18] standard deviations of the z-scores (twinfer variance option)")   # [2026-11-22 replaced: variance default sandwich -> exact (package change of 2026-11-22)]
-    # ap.add_argument("--variance", default="exact", choices=["exact", "sandwich", "package"], help=...)      [2026-12-03 replaced: sandwich removed]
-    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="[2026-11-22] standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     ap.add_argument("--source", default="merged", choices=["merged", "replicates"],
-                    help="[2026-11-29] merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default); "
+                    help="merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default)"
                          "replicates = the 6,000-clone files, replicate rep + 100 stacked for N = 12,000 (the earlier input)")
     a = ap.parse_args()
     VARIANCE = a.variance
@@ -245,5 +220,6 @@ def main(out_name="twin_covariance_decomposition_z_scores.csv"):
     print(f"wrote {a.out}: {len(table)} rows")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

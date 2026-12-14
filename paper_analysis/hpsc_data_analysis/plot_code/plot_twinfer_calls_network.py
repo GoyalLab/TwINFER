@@ -7,6 +7,7 @@ Figure   : final_plots/hpsc_data_analysis/twinfer_calls_network.pdf and .png (Ar
 Input    : plot data csv written by analysis_code/twinfer_calls_network.py; node positions are the layout below; no analysis happens here.
 Usage    : python plot_twinfer_calls_network.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, twinfer (package/).      Runtime: seconds."""
+# %% Imports
 import glob, os, sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
@@ -14,6 +15,7 @@ import matplotlib.pyplot as plt
 import matplotlib._mathtext as _mt
 from matplotlib import font_manager
 from matplotlib.lines import Line2D
+# %% Settings
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[3] / "package"))     # REMINDER: replace with the pip-installed twinfer at release
 from twinfer.plotting.network_plots import make_reds_blues_colormap, plot_grn
@@ -25,6 +27,7 @@ for f in glob.glob(str(HERE.parents[3] / "package/twinfer/plotting/assets/fonts/
 _mt.SHRINK_FACTOR = 0.9     # keeps nested subscripts above 6 pt
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm"})
 
+# %% layout: gene -> (x, y, label side)
 # layout: gene -> (x, y, label side)
 POS = {"MIXL1": (.34, .90, "r"), "APOE": (.60, .72, "r"), "POU5F1": (.34, .54, "r"), "HEBP2": (.60, .36, "r"), "GATA6": (.34, .18, "r"),
        "DHCR24": (.13, .96, "l"), "WDPCP": (.13, .80, "l"), "DDT": (.13, .62, "l"), "VIM": (.13, .46, "l"),

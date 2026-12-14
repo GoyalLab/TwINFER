@@ -3,8 +3,7 @@
 
 FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/pca5k.py; the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
-final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (default
-/gpfs/projects/b1255/hzhang/TwINFER_KA). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
+final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 
 usage: pca5k.py <dataset> [<dataset> ...]      (see DATASETS below)
 Recipe (same as the existing integrated h5ads except for the HVG count and no batch_key):
@@ -14,6 +13,7 @@ Outputs: analysis_data/dataset_qc_verification/pca5k/<dataset>_pca5k.npz  (pca c
          analysis_data/dataset_qc_verification/pca5k/elbow_<dataset>.png and pca5k_summary.json (per-dataset elbow)
 The final h5ad / qc_filtered files are NOT modified.
 """
+# %% Imports
 import json
 import os
 import sys
@@ -29,10 +29,12 @@ import scipy.sparse as sp
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from qc_common import FIN, OUT, PETRACE, PETRACE_STAGES, ROOT, REGISTRY, final_counts, read_h5ad_csr, read_h5ad_obs_var
 
+# %% Settings
 PCA_DIR = f"{OUT}/pca5k"
 N_HVG, N_PC = 5000, 50
 
 
+# %% Functions
 # ----------------------------------------------------------------------------- count loaders
 def load_counts(name):
     """-> (counts csr float32 cells x genes, cell ids, gene names, sample labels, note)"""
@@ -55,7 +57,6 @@ def load_counts(name):
         assert list(obs.index) == cells
         return X, cells, genes, obs["library"].astype(str).to_numpy(), "LARRY_data/filtered raw counts"
     if name == "hPSC_endo_yscher":
-        # [2026-10-16 commented out: its X is the kb-python matrix, not Cell Ranger counts] h = f"{FIN}/hPSC_endo_yscher_data/endo_kbnac_spliced_unspliced.h5ad"
         h = f"{FIN}/hPSC_endo_yscher_data/endo_counts_mito20_min200genes.h5ad"   # Cell Ranger counts (as every other dataset)
         obs, var = read_h5ad_obs_var(h)
         X = read_h5ad_csr(h, "X").astype(np.float32)
@@ -90,6 +91,7 @@ def load_counts(name):
     raise KeyError(name)
 
 
+# %% Run
 DATASETS = ["FM01", "FM03", "FM05", "FM06", "FM07", "FM08", "HS054_Sot48h",
             "Watermelon_naive", "Watermelon_lag", "Watermelon_late", "hPSC_20260927",
             "hPSC_endo_yscher", "hPSC_undifferentiated", "hPSC_Novo_Nordisk", "LARRY",
@@ -107,6 +109,7 @@ def elbow(vr):
 
 
 def run(name):
+    """PCA on the top 5,000 highly variable genes of one dataset (raw counts as is for SpaceBar) with the elbow PC; writes the PCs and a summary json."""
     os.makedirs(PCA_DIR, exist_ok=True)
     X, cells, genes, sample, note = load_counts(name)
     n, g = X.shape
@@ -115,7 +118,7 @@ def run(name):
     a.var_names_make_unique()
     a.obs_names = pd.Index(cells).astype(str)
     if name == "SpaceBar":
-        # [2026-10-16, K. Arun] smFISH-like targeted panel: raw numbers as is - no gene filter, no normalization, no log1p, no HVG selection, no scaling; PCA on all panel genes
+        # smFISH-like targeted panel: raw numbers as is - no gene filter, no normalization, no log1p, no HVG selection, no scaling; PCA on all panel genes
         note += "; raw counts as is (smFISH-like): no normalization, log1p, HVG selection or scaling; PCA on all panel genes"
         hv = a.var_names.to_list()
         b = a
@@ -157,6 +160,7 @@ def run(name):
 
 
 def combine():
+    """Combine the per-dataset summaries into pca5k_summary.json and .csv and draw the elbow plot of all datasets (elbow_all.png)."""
     infos, vrs = [], {}
     for n in DATASETS:
         p = f"{PCA_DIR}/summary_{n}.json"
@@ -187,6 +191,7 @@ def combine():
     os.replace(f"{PCA_DIR}/.elbow_all.tmp.png", f"{PCA_DIR}/elbow_all_datasets.png")
 
 
+# %% Main
 if __name__ == "__main__":
     args = sys.argv[1:]
     skip_combine = "--no-combine" in args       # parallel runs: combine once at the end

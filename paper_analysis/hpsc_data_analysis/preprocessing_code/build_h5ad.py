@@ -7,11 +7,14 @@ Source  : port of the count part of original_scripts/build_endo_dataset.py. Clon
 Inputs  : settings.json: cellranger_dir/<sample>/outs/filtered_feature_bc_matrix.h5.
 Output  : final_figure_data/hpsc_data_analysis/preprocessing/endo2_counts_mito20_min200genes.h5ad
 Usage   : python build_h5ad.py      Requires: anndata, scanpy.      Runtime: a few minutes."""
+# %% Imports
 import anndata as ad, scanpy as sc, scipy.sparse as ss
 from settings import OUT, SETTINGS, path
 
+# %% Settings
 MAX_PCT_MITO, MIN_GENES = 20, 200
 
+# %% Main
 if __name__ == "__main__":
     blocks = []
     for sample, timepoint in SETTINGS["samples"].items():

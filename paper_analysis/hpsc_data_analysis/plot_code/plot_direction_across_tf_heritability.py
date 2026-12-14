@@ -7,6 +7,7 @@ Figure   : final_plots/hpsc_data_analysis/direction_across_tf_heritability.pdf a
 Input    : plot data csv written by analysis_code/direction_across_tf_heritability.py; no analysis happens here.
 Usage    : python plot_direction_across_tf_heritability.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib.      Runtime: seconds."""
+# %% Imports
 import glob, os, sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
@@ -16,6 +17,7 @@ from matplotlib import font_manager
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
+# %% Settings
 HERE = Path(__file__).resolve()
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
 CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hpsc_data_analysis/plot_data/direction_across_tf_heritability_plot_data.csv"
@@ -25,8 +27,6 @@ _mt.SHRINK_FACTOR = 0.85
 plt.rcParams.update({"font.family": "Arial", "mathtext.fontset": "cm", "pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.size": 8,
                      "axes.linewidth": 0.6, "xtick.major.width": 0, "ytick.major.width": 0.6, "ytick.major.size": 2.5})
 # method in the csv, legend label, colour, marker, line style, filled marker, sideways shift
-# [2026-12-04 replaced: "GRNBoost2 refit" -> "GRNBoost2"]
-# STYLE = [("TwINFER", "TwINFER, top 1 %", "#2a78d6", "o", (0, (4, 2)), False, -0.075), ("GRNBoost2 refit", "GRNBoost2 refit, top 1 %", "#eb6834", "s", "-", True, -0.025),
 STYLE = [("TwINFER", "TwINFER, top 1 %", "#2a78d6", "o", (0, (4, 2)), False, -0.075), ("GRNBoost2", "GRNBoost2, top 1 %", "#eb6834", "s", "-", True, -0.025),
          ("GENIE3", "GENIE3, top 1 %", "#1baf7a", "^", "-", True, 0.025), ("SCODE", "SCODE, top 1 %", "#eda100", "D", "-", True, 0.075)]
 
@@ -49,7 +49,6 @@ for r in calls.itertuples():
 labels = [f"{r.h_low:.3f}–{r.h_high:.3f}" for r in g.itertuples()]
 labels[-1] = f"≥ {g.h_low.iloc[-1]:.3f}"
 ax.set_xticks(x); ax.set_xticklabels([f"{l}\n$n$ = {n}" for l, n in zip(labels, g.n_calls)], linespacing=1.5); ax.tick_params(axis="x", pad=3)
-# [2026-12-04 replaced: the x axis sits at y = 0; was set_ylim(-0.035, 1.08)]
 ax.set_xlim(-0.45, 3.45); ax.set_ylim(0, 1.08); ax.set_yticks([0, .25, .5, .75, 1]); ax.set_yticklabels(["0", "0.25", "0.50", "0.75", "1.00"])
 ax.spines["left"].set_bounds(0, 1); [ax.spines[s].set_visible(False) for s in ("top", "right")]; ax.spines["bottom"].set_color("#a5a39c")
 ax.set_ylabel("fraction TF → target"); ax.set_xlabel("TF heritability $h$ (0 h)", labelpad=5)

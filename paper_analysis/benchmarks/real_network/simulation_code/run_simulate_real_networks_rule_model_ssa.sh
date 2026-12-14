@@ -4,7 +4,6 @@
 # 12,000 clones; one division at the hour used for inference (200 h, EMT 600 h); twins saved every hour 0-48 h.
 # Output: $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/<net>/ (create the logs folder first).
 # Usage:
-#   mkdir -p /gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs
 #   cd <any folder except /tmp>; sbatch --array=0-69 run_simulate_real_networks_rule_model_ssa.sh
 # Extra arguments are passed to the python script (tests only, e.g. --n_cells 30 --burn_hours 5 --output_root DIR).
 # Resumable: a replicate with a metadata file is skipped. Test run (16 cores, 14 h twins): mCAD 24 min, VSC 32 min per replicate.
@@ -16,17 +15,21 @@
 #SBATCH --mem=8GB
 #SBATCH --time=12:00:00
 #SBATCH --job-name=ssa_or_12k
-## [2026-11-17 replaced: final simulation folder, no links] #SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/real_networks_rule_model_ssa_or_12k/logs/%x_%A_%a.out
-#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs/%x_%A_%a.out
-## [2026-11-17 replaced: final simulation folder, no links] #SBATCH --error=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/real_networks_rule_model_ssa_or_12k/logs/%x_%A_%a.err
-#SBATCH --error=/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs/%x_%A_%a.err
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+# --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
+#     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs"; mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    exec > "$LOG.out" 2> "$LOG.err"
+fi
+: "${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 set -euo pipefail
-PROJECT=/gpfs/projects/b1255/hzhang/TwINFER_KA
+PROJECT=$TWINFER_PROJECT_ROOT
 CODE=$PROJECT/code/TwINFER
 NETS=(mCAD VSC HSC GSD B_cell_activation EMT Pluripotent)
 TASK=${SLURM_ARRAY_TASK_ID:-0}
 export PYTHONPATH="$CODE/package:$CODE" TWINFER_DATA_ROOT=$PROJECT/analysis_data
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=${SLURM_CPUS_PER_TASK:-32}
-# --network ${NETS[$((TASK / 10))]} --rep $((TASK % 10)) --output_root $PROJECT/simulation_data/real_networks_rule_model_ssa_or_12k "$@"   # [2026-11-17 replaced: final simulation folder, no links] (line 29 of the statement below)
-/home/gzu5140/.conda/envs/twinfer-code/bin/python -u $CODE/paper_analysis/benchmarks/real_network/simulation_code/simulate_real_networks_rule_model_ssa.py \
+"$TWINFER_PYTHON" -u $CODE/paper_analysis/benchmarks/real_network/simulation_code/simulate_real_networks_rule_model_ssa.py \
   --network ${NETS[$((TASK / 10))]} --rep $((TASK % 10)) --output_root $PROJECT/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k "$@"

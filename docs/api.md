@@ -19,7 +19,7 @@
    sister_arrays
    drop_singletons
    exact_shuffle_p_rho_Delta
-   z_dir
+   z_rho_dag_minus_rho_s
    jackknife_covariance_rho_dag_rho_s
 ```
 

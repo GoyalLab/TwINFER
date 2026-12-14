@@ -14,6 +14,7 @@ Outputs : <plot_data>/real_radar_<design>_<metric>.csv (the plotted values), <ou
 Usage   : source env.sh; python plot_radar_real_networks.py [--plot_data DIR] [--output DIR] [--directed_only | --signed]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -26,7 +27,9 @@ from matplotlib import font_manager
 
 import twinfer
 from twinfer.utils.paths import get_data_root
+from paper_analysis.benchmarks.plot_code.benchmark_plots import cross_only
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
@@ -39,38 +42,34 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
 
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
 NAME = {"B_cell_activation": "B cell activation"}
-# METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "PEARSON", "PIDC", "PPCOR", "SCODE", "SCSGL"]      [2026-11-12: SPEARMAN replaces PEARSON]
 METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# [2026-11-12: PEARSON -> SPEARMAN in the colour table below (same colour)]
-# COLOR = {"TwINFER": "#2a78d6", "TwINFER |rho_cross|": "#8fbbec", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
-#          "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}      [2026-11-16 replaced: colours and legend of the mean-metrics radar, see load_mean_metrics_style()]
+# PEARSON -> SPEARMAN in the colour table below (same colour)
 COLOR = {}
 GRADE = []                                             # competitors, weakest first (set by load_mean_metrics_style)
 RANDOM_COLOR, RANDOM_LS = "#8C8C8C", (0, (4, 2))       # random predictor: grey dashed, as in the mean-metrics radar
-# LABEL = {"GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}      [2026-11-25 replaced]
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
 
 
-MEAN_METRICS_PLOT_DATA = {}      # [2026-12-03] set name -> plot_data folder overriding <final_figure_data>/benchmarks/<set>/plot_data in load_mean_metrics_style (12k-clone synthetic set)
+MEAN_METRICS_PLOT_DATA = {}  # set name -> plot_data folder overriding <final_figure_data>/benchmarks/<set>/plot_data in load_mean_metrics_style (12k-clone synthetic set)
 
 
+# %% Functions
 def load_mean_metrics_style():
-    """[2026-11-16] Colours of ../../plot_code/plot_radar_metric_means.py: TwINFER orange, competitors on its blue -> green gradient in the same order
+    """Colours of ../../plot_code/plot_radar_metric_means.py: TwINFER orange, competitors on its blue -> green gradient in the same order
     (mean over all 8 axes of both sets, one_and_two_time variant, weakest first), so the per-network radars and their legends match the mean-metrics radar."""
     import importlib.util
-    # spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_radar_metric_means.py")      [2026-12-06 replaced: moved into plot_code / analysis_code]
     spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_code" / "plot_radar_metric_means.py")
     mm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mm)
     pooled = 0
     for name, (_, net_col, sources) in mm.SETS.items():
-        # t, _ = mm.means(ROOT / "final_figure_data" / "benchmarks" / name / "plot_data", net_col, sources)      [2026-12-03 replaced: MEAN_METRICS_PLOT_DATA]
         t, _ = mm.means(MEAN_METRICS_PLOT_DATA.get(name, ROOT / "final_figure_data" / "benchmarks" / name / "plot_data"), net_col, sources)
         pooled = pooled + pd.concat([t["auprc"], t["topk_f1"]], axis=1).mean(axis=1)
     mm.set_colors(list(pooled.drop(["TwINFER", "Random"]).sort_values().index))
     COLOR.update(mm.COLOR)
     GRADE[:] = mm.GRADE
     print("gradient order (weakest -> strongest):", GRADE)
+# %% Run
 METHODS_DIRECTED = METHODS
 DESIGNS = {"same_time": r"TwINFER $|z_{\rho_{\Delta}}|$",
            "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$",
@@ -80,14 +79,8 @@ METRICS = {"auprc_x": 1.0, "topk_f1": None}          # metric: value of the dash
 
 
 def axis_names():
+    """Display names of the networks, {network: name}."""
     return {net: NAME.get(net, net) for net in NETWORKS}
-
-
-def cross_only(summary):
-    """The plain-cross-correlation design of a directed summary: TwINFER = |rho_cross| alone (the subtraction line is dropped)."""
-    s = summary[summary.method != "TwINFER"].copy()
-    s["method"] = s.method.replace({"TwINFER |rho_cross|": "TwINFER"})
-    return s
 
 
 PAGE = 230.0 / 72.0                                    # 230 pt wide (and high); every font size below is in real points
@@ -95,6 +88,7 @@ FONT = 6                                               # numbers on the axes, va
 
 
 def folder_of(output, design):
+    """Output folder of the radar plots of a design (created if missing)."""
     folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"same_time": "unsigned_undirected", "cross_time": "cross_time", "directed": "directed"}[design])
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -103,8 +97,6 @@ def folder_of(output, design):
 def legend_figure(design, methods, output):
     """The method legend of the radars of one design as its own small PDF (the radar itself is 230 pt wide and has no legend)."""
     from matplotlib.lines import Line2D
-    # handles = [Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.8, label=DESIGNS[design] if m == "TwINFER" else LABEL.get(m, m)) for m in methods]
-    # fig = plt.figure(figsize=(2.4, 0.18 * len(methods) + 0.2))      [2026-11-16 replaced: the legend of the mean-metrics radar (TwINFER, then the competitors strongest first, then the random predictor)]
     order = ["TwINFER"] + [m for m in GRADE[::-1] if m in methods]
     handles = [Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.9, label=LABEL.get(m, m)) for m in order]
     handles.append(Line2D([], [], color=RANDOM_COLOR, lw=0.9, ls=RANDOM_LS, label="Random predictor"))
@@ -115,6 +107,7 @@ def legend_figure(design, methods, output):
 
 
 def radar(summary, design, metric, names, plot_data, output):
+    """Radar plot of one metric for a design: one polygon per method across the networks, with the chance level; saves the values and the figure."""
     twinfer_label, chance = DESIGNS[design], METRICS[metric]
     methods = METHODS_DIRECTED if design == "directed" else METHODS
     wide = summary[summary.design == design].pivot(index="network", columns="method", values=metric)[methods].loc[NETWORKS]
@@ -129,12 +122,8 @@ def radar(summary, design, metric, names, plot_data, output):
     for m in methods:
         v = np.r_[wide[m].to_numpy(), wide[m].to_numpy()[:1]]
         twinfer_line = m == "TwINFER"
-        # ax.plot(closed, v, color=COLOR[m], lw=1.4 if twinfer_line else 0.7, zorder=5 if twinfer_line else 3)
-        # if twinfer_line:
-        #     ax.fill(closed, v, color=COLOR[m], alpha=0.12)      [2026-11-16 replaced: line widths of the mean-metrics radar, no shading]
         ax.plot(closed, v, color=COLOR[m], lw=1.6 if twinfer_line else 0.9, zorder=5 if twinfer_line else 3)
     if chance:
-        # ax.plot(np.linspace(0, 2 * np.pi, 200), np.full(200, chance), color="black", ls=(0, (4, 2)), lw=0.8, zorder=6)      # random ranking      [2026-11-16 replaced: grey dashed, as the mean-metrics random predictor]
         ax.plot(np.linspace(0, 2 * np.pi, 200), np.full(200, chance), color=RANDOM_COLOR, ls=RANDOM_LS, lw=0.9, zorder=4)      # random ranking
     ax.set_xticks(angle)
     ax.set_xticklabels([n.replace("B cell activation", "B cell\nactivation") for n in wide.index], fontsize=FONT)   # the names of the networks (7 axes: they fit at 230 pt)
@@ -145,7 +134,6 @@ def radar(summary, design, metric, names, plot_data, output):
     top = np.nanmax(wide[methods].to_numpy()) * 1.05
     ymax = max(2.0, top) if metric == "auprc_x" else min(1.0, max(0.6, top))
     ax.set_ylim(0, ymax)
-    # [2026-11-09 changed: with a long axis the numbers crowd; chance (1) is always labelled, the other labels are 2 apart beyond 6]
     if metric == "auprc_x":
         ax.set_rticks(list(np.arange(1, ymax, 1.0)) if ymax <= 6 else [1.0] + list(np.arange(2, ymax, 2.0)))
     else:
@@ -161,6 +149,7 @@ def radar(summary, design, metric, names, plot_data, output):
 
 
 def main():
+    """Command line entry point of the script: radar plots of TwINFER and the BEELINE methods on the seven real-network simulations: AUPRC x base rate and top-k F1."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
@@ -172,7 +161,6 @@ def main():
     if args.signed:
         global PREFIX, METHODS, METHODS_DIRECTED
         PREFIX = "radar_signed"
-        # METHODS = ["TwINFER", "PEARSON", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)      [2026-11-12: SPEARMAN replaces PEARSON]
         METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)
         METHODS_DIRECTED = METHODS
         DESIGNS["same_time"] = r"TwINFER $z_{\rho_{\Delta}}$ (signed)"
@@ -187,7 +175,7 @@ def main():
     else:
         summary = pd.read_csv(Path(args.plot_data) / "summary_by_network.csv")
         designs = ["same_time"]
-    load_mean_metrics_style()      # [2026-11-16]
+    load_mean_metrics_style()
     names = axis_names()
     for design in designs:
         for metric in METRICS:
@@ -195,5 +183,6 @@ def main():
         legend_figure(design, methods, args.output)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

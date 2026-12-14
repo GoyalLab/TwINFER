@@ -21,6 +21,8 @@ Outputs  : analysis_data/melanoma_tf_enrichment_gsea/gsea_results.csv   every se
 Usage    : python gsea_target_sets.py      (login node, a few minutes)
 Requires : numpy, pandas, scipy.
 """
+# %% Imports
+import sys
 import argparse
 import os
 import re
@@ -30,7 +32,8 @@ import pandas as pd
 from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.stats import false_discovery_control
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 INPUT = os.path.join(FIGURE_DATA, "input_folder")
 ANALYSIS = os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_enrichment_gsea")
@@ -41,7 +44,9 @@ MIN_SIZE, MAX_SIZE, MAX_SIZE_LIBRARY = 15, 500, {"melanoma_specific": 1000}
 N_PERM, Q_MAX, SEED = 1000, 0.05, 20261129
 
 
+# %% Functions
 def read_gmt(path):
+    """Read a GMT file into {term: sorted list of genes}."""
     sets = {}
     for line in open(path):
         p = line.rstrip("\n").split("\t")
@@ -67,7 +72,7 @@ def label(term, short):
 
 
 def gsea(scores, sets, max_size, rng):
-    # order = scores.sort_values(ascending=False, kind="stable")   # [2026-11-29: near-equal scores (1e-11) were ordered by the last digits]
+    """Classic preranked GSEA of the gene sets against ``scores`` (ties broken by gene name): enrichment score, NES, p from N_PERM gene permutations drawn with ``rng``; returns one row per set within the size limit."""
     key = pd.DataFrame({"s": -scores.round(9).to_numpy(), "g": scores.index.to_numpy()})
     order = scores.iloc[np.lexsort((key.g.to_numpy(), key.s.to_numpy()))]   # score rounded to 9 decimals (descending), then gene name
     genes = order.index.to_numpy()
@@ -103,6 +108,7 @@ def gsea(scores, sets, max_size, rng):
 
 
 def main():
+    """Command line: run the GSEA of every dataset, ranking and library, adjust p-values within each library and ranking, and save the heat-map data."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--analysis-dir", default=ANALYSIS)
     ap.add_argument("--plot-data-dir", default=os.path.join(FIGURE_DATA, "plot_data"))
@@ -135,5 +141,6 @@ def main():
         print(library, f"{len(keep)} sets in the heatmap", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

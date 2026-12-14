@@ -9,8 +9,10 @@ env INPUT = reads (every read is a row, as our build; default) | umis (rows dedu
 Checks: with INPUT=reads the cells called singlets before the across-sample step, and their barcodes by the build's rule, must equal clone_c5
 of the dataset file for the cells not flagged criterion4_rescued; when the file carries that flag, clone_c5 must also equal the calls with the
 step. Reads only; writes <OUT>/clone_labels_union_<INPUT>.csv when env OUT is set."""
+# %% Imports
 import os,sys,io,contextlib,textwrap,numpy as np,pandas as pd
-ROOT="/gpfs/projects/b1255/yscher/Transcriptomic Distance"; os.chdir(ROOT)
+# %% Settings
+PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hpsc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
 try: import singletCode
 except ImportError: sys.path.append("pylibs"); import singletCode
 KA="/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma"; FMDIR=f"{KA}/preprocessing_code/FateMap_FM01_FM06_Watermelon"
@@ -43,8 +45,11 @@ good,rescued,sing,clone=E["good"],E["rescued"],E["sing"],E["clone"]; assert all(
 obs=read_h5_group(H5,"obs"); tp=obs["timepoint"].astype(str).to_numpy(); cid=obs["cell_id"].astype(str).to_numpy(); c5=clone_strings(obs["clone_c5"])
 key=pd.Index([f"{t}|{c}" for t,c in zip(tp,cid)]); assert key.is_unique; shipped=pd.Series(c5,index=key)
 flag=obs["criterion4_rescued"].to_numpy().astype(bool) if "criterion4_rescued" in obs.columns else np.zeros(len(obs),bool); built=shipped.where(~flag,"")      # the calls one sample at a time
+# %% Functions
 def to_series(d):                                           # {(sample, cellID): label} -> series over our QC cells ('' = none)
+    """Series over the QC cells ('' = no clone) from a {(sample, cellID): label} dictionary."""
     out=pd.Series("",index=key); k=pd.Index([f"{SAMPLES[s]}|{c}" for s,c in d.keys()]); v=np.array(list(d.values()),dtype=object); m=k.isin(key); out.loc[k[m]]=v[m]; return out
+# %% Run
 sing_cells={s:set(sing.loc[sing["sample"]==s,"cellID"]) for s in SAMPLES}; resc={s:{c for ss,c in rescued if ss==s} for s in SAMPLES}; assert all(resc[s]<=sing_cells[s] for s in SAMPLES)
 joined=dict(clone.items())                                  # her label: joined sorted barcodes, after the across-sample step
 top={}; top_pre={}
@@ -57,6 +62,7 @@ if INPUT=="reads" and not OTHER:                            # one call on the un
     if flag.any():
         d2=int((L["union, clone_c5 rule, with the across-sample step"]!=shipped).sum()); print(f"cells whose label differs from clone_c5 of the dataset file, with the across-sample step: {d2:,} of {len(shipped):,}"); assert d2==0, "the dataset file does not carry the union calls"
 def stats(lab):
+    """Counts of a label series: cells with a clone and twin pairs per time point, clones in both samples and cross-sample twin pairs."""
     o={}
     for t in ("T0","T15"):
         l=lab[(lab.index.str.startswith(t+"|"))&(lab!="")]; v=l.value_counts(); o[f"{t} cells with a clone"]=len(l); o[f"{t} twin pairs"]=int((v*(v-1)//2).sum())

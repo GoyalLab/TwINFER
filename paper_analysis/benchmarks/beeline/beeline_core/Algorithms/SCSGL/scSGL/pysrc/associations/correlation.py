@@ -22,14 +22,17 @@ from . import utils
 def calc(counts):
     # TODO: Docstring
     
+    """Pearson correlation matrix between the rows (genes) of ``counts``."""
     return np.corrcoef(counts)
 
 def permutations(counts, k, tau_neg, tau_pos):
     # TODO: Docstring
 
+    """Percentile thresholds of the correlation in column-shuffled surrogate data (see utils._permutations)."""
     return utils._permutations(counts, calc, k, tau_neg, tau_pos)
 
 def associations(counts, k):
     # TODO: Docstring
     
+    """Correlation values of ``k`` column-shuffled surrogate data sets (see utils._associations)."""
     return utils._associations(counts, calc, k)

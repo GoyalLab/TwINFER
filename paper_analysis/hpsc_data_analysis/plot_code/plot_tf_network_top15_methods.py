@@ -8,12 +8,14 @@ Figure   : final_plots/hpsc_data_analysis/tf_network_top15_grnboost2_genie3.pdf 
 Input    : plot data csv written by analysis_code/tf_network_top15_methods.py; the circle order is the layout below; no analysis happens here.
 Usage    : python plot_tf_network_top15_methods.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, twinfer (package/).      Runtime: seconds."""
+# %% Imports
 import glob, os, sys
 from pathlib import Path
 import numpy as np, pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize, to_rgba
 from matplotlib import font_manager
+# %% Settings
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[3] / "package"))     # REMINDER: replace with the pip-installed twinfer at release
 from twinfer.plotting.network_plots import plot_grn
@@ -24,8 +26,6 @@ OUTDIR = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/hpsc_da
 for f in glob.glob(str(HERE.parents[3] / "package/twinfer/plotting/assets/fonts/Arial*.ttf")): font_manager.fontManager.addfont(f)
 plt.rcParams.update({"svg.fonttype": "none", "pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm"})
 ORDER = ["HAND1", "MSX1", "LHX1", "TBX3", "MESP1", "ZEB2", "TCF4", "HES1", "SOX17", "PRDM1", "FOXA2", "GATA6", "MESP2", "POU5F1", "IRX3"]   # clockwise from the top
-# [2026-12-04 replaced: less clutter where several edges meet one node - smaller heads, ends spread further, white halo under edges, thinner lines]
-# SPACING = dict(terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 SPACING = dict(terminal_spread=1.4, terminal_angle_tolerance=2.4, reciprocal_separation=0.6, reciprocal_curve=0.3)
 PW, GAP, LH, HEAD = 260, 20, 92, 1.35         # panel width, gap and legend height in pt; arrow / bar head size
 
@@ -34,7 +34,9 @@ PW, GAP, LH, HEAD = 260, 20, 92, 1.35         # panel width, gap and legend heig
 WEIGHT_CMAP = LinearSegmentedColormap.from_list("weight", plt.get_cmap("Purples")(np.linspace(0.15, 1.0, 256)))
 
 
+# %% Functions
 def colourbar(lax, x0, y0, w, h, vmin, vmax, label):
+    """Draw a horizontal colour bar of the edge weights from ``vmin`` to ``vmax`` with its end labels and ``label`` on the left."""
     xs = np.linspace(x0, x0 + w, 61)
     for u, v in zip(xs[:-1], xs[1:]): lax.add_patch(plt.Rectangle((u, y0), v - u, h, fc=WEIGHT_CMAP((u - x0) / w), ec="none"))
     lax.add_patch(plt.Rectangle((x0, y0), w, h, fc="none", ec="black", lw=0.5))
@@ -42,6 +44,7 @@ def colourbar(lax, x0, y0, w, h, vmin, vmax, label):
     lax.text(x0 - 5, y0 + h / 2, label, ha="right", va="center", fontsize=6)
 
 
+# %% Run
 A = pd.read_csv(CSV)
 K = len(ORDER); assert set(ORDER) == set(A.x) | set(A.y)
 idx = {g: i for i, g in enumerate(ORDER)}; ang = np.linspace(np.pi / 2, np.pi / 2 - 2 * np.pi, K, endpoint=False)
@@ -51,8 +54,6 @@ W, H = 2 * PW + GAP, PW + LH
 fig = plt.figure(figsize=(W / 72, H / 72))
 from_colour = lambda c: tuple(np.round(to_rgba(c), 4))
 for k, method in enumerate(["GRNBoost2", "GENIE3"]):
-    # [2026-12-04 replaced: no threshold - every pair is drawn; was the top pairs only]
-    # E = A[(A.method == method) & A.edge]
     E = A[A.method == method].sort_values("score")
     x0 = k * (PW + GAP); ax = fig.add_axes([x0 / W, LH / H, PW / W, PW / H])
     m = np.zeros((K, K))

@@ -9,6 +9,7 @@ class NumpyEncoder(json.JSONEncoder):
     np.ndarray all raise TypeError otherwise).
     """
     def default(self, obj):
+        """Return a JSON-serialisable version of NumPy integers, floats and arrays; defer to the base class otherwise."""
         if isinstance(obj, np.integer):
             return int(obj)
         if isinstance(obj, np.floating):
@@ -19,6 +20,7 @@ class NumpyEncoder(json.JSONEncoder):
 
 
 def make_json_safe(obj):
+    """Make ``obj`` serialisable: DataFrames and Series become dicts, sets become lists, anything else is returned unchanged."""
     if hasattr(obj, "to_dict"):      # pandas DataFrame / Series
         return obj.to_dict()
     if isinstance(obj, set):

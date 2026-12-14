@@ -43,12 +43,15 @@ WHAT IS DELIBERATELY NOT HERE
     - "singletCode" occurs zero times in the extracted text of Weinreb et al. 2020 and zero times in that
       of Jindal et al. 2024.
 """
+# %% Imports
 import numpy as np
 
+# %% Settings
 MITO_PCT_MAX = 20.0      # the manuscript's ceiling; cells strictly above it are removed
 MIN_GENES = 200          # the manuscript's floor; cells strictly below it are removed
 
 
+# %% Functions
 def mito_mask(var_names):
     """Boolean mask of mitochondrial genes, matching the prefix in ANY case.
 

@@ -12,6 +12,7 @@ Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_
           plot data <plot_data>/<set>_nonedge_correlated_directed_counts_by_replicate.csv and _directed_precision_recall_by_replicate.csv
 Usage   : source env.sh; python plot_nonedge_correlated_directed.py
 """
+# %% Imports
 import re
 
 import matplotlib
@@ -20,20 +21,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
-# from paper_analysis.benchmarks.plot_nonedge_correlated_by_replicate import RNG, SHADE, save      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_by_replicate import RNG, SHADE, save
-# from paper_analysis.benchmarks.plot_nonedge_correlated_paths import SCRATCH, SIM, bracket, classes      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_paths import SCRATCH, SIM, bracket, classes
 
-# DIRECTED_METHODS = ["GENIE3", "GRNBOOST2", "SCODE", "SCSGL"]      [2026-11-12 replaced: SCSGL gives the same weight to X -> Y and Y -> X (symmetric), so it has no direction]
+# %% Settings
 DIRECTED_METHODS = ["GENIE3", "GRNBOOST2", "SCODE"]
 NAME = {"GRNBOOST2": "GRNBoost2"}
 REAL = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
 SYN = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
 
 
+# %% Functions
 def selected(scores, pairs, k, nonneg):
     """ordered pairs in the top-k: score >= the k-th largest (ties kept); nonneg (BEELINE): unscored = 0 and zero scores never selected."""
     floor = 0.0 if nonneg else (min(scores.values()) - 1.0 if scores else -1.0)
@@ -81,8 +80,8 @@ def two_time_pairs(name, folder):
 
 
 def main():
+    """Command line entry point of the script: directed plots show the top-k calls of every method only (the TwINFER regulation call, scenario 2 or 3, is not used here)."""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
-        # d = pd.read_csv(FIGURE / folder / "plot_data" / f"nonedge_correlated_allpairs_{name}_oneclone.csv")      [2026-11-12 replaced: correlation and scenario of the one-time-point 20 h run; now the two-time split]
         d = two_time_pairs(name, folder)
         d["correlated"] = d.correlated.astype(bool)
         cl = classes(name, d.drop_duplicates(["set", "network", "gene_1", "gene_2"]))
@@ -96,7 +95,6 @@ def main():
             z = pd.read_csv(f)
             pairs = [(a, b) for a in genes for b in genes if a != b]
             minus = {}
-            # for g1, g2, a, b, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.C):   # [2026-11-18 renamed: C -> rho_s]
             for g1, g2, a, b, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.rho_s):
                 minus[(g1, g2)], minus[(g2, g1)] = abs(a) - abs(c), abs(b) - abs(c)
             calls = {"TwINFER": selected(minus, pairs, len(edges), False)}
@@ -110,7 +108,6 @@ def main():
             for g1, g2 in r[r.scenario.isin([2, 3])][["gene_1", "gene_2"]].itertuples(index=False):
                 if np.isfinite(minus.get((g1, g2), np.nan)) and np.isfinite(minus.get((g2, g1), np.nan)):
                     s23.add((g1, g2) if minus[(g1, g2)] >= minus[(g2, g1)] else (g2, g1))
-            # calls["TwINFER regulation"] = s23      [2026-11-12 removed: the directed plots show top-k calls only]
             rep = key[2]
             ne = r[~r.edge & r.correlated]
             cls = {}
@@ -131,7 +128,6 @@ def main():
         c.to_csv(FIGURE / folder / "plot_data" / f"{name}_nonedge_correlated_directed_counts_by_replicate.csv", index=False)
         pr.to_csv(FIGURE / folder / "plot_data" / f"{name}_nonedge_correlated_directed_precision_recall_by_replicate.csv", index=False)
         out = ROOT / "final_plots" / "benchmarks" / folder / "nonedge_correlated"
-        # groups = ["TwINFER regulation", "TwINFER"] + [NAME.get(m, m) for m in DIRECTED_METHODS]      [2026-11-12 removed: the directed plots show top-k calls only]
         groups = ["TwINFER"] + [NAME.get(m, m) for m in DIRECTED_METHODS]
         fig, ax = plt.subplots(figsize=(3.8, 2.9))
         w = 0.27
@@ -142,8 +138,7 @@ def main():
                 ax.bar(x, v.mean(), width=w, color=SHADE["cascade" if col == "indirect cascade" else col], label=col if gi == 0 else None)
                 ax.scatter(x + RNG.uniform(-w / 4, w / 4, len(v)), v, s=2.5, color="black", linewidths=0, zorder=3)
         ax.set_xticks(range(len(groups)))
-        # ax.set_xticklabels([g.replace("TwINFER regulation", "TwINFER\nregulation") for g in groups], rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([g.replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g in groups]], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([g.replace("TwINFER regulation", "TwINFER\nregulation") for g in [g.replace("SPEARMAN", "co-expression") for g in groups]], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, -0.4, len(groups) - 1 + 0.4)
         ax.set_ylabel("fraction of correlated non-edge directed pairs excluded", fontsize=7, color="black")
         ax.set_ylim(0, 1.15)
@@ -160,8 +155,7 @@ def main():
                 ax.bar(x, v.mean(), width=w, color=colour, label=lab if mi == 0 else None)
                 ax.scatter(x + RNG.uniform(-w / 4, w / 4, len(v)), v, s=2.5, color="black", linewidths=0, zorder=3)
         ax.set_xticks(range(len(methods)))
-        # ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in methods], rotation=0, ha="center", fontsize=6)      [2026-11-25 replaced]
-        ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in [m.replace("SPEARMAN", "co-expression") for m in methods]], rotation=0, ha="center", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        ax.set_xticklabels([m.replace("TwINFER regulation", "TwINFER\nregulation") for m in [m.replace("SPEARMAN", "co-expression") for m in methods]], rotation=0, ha="center", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         bracket(ax, -0.4, len(methods) - 1 + 0.4)
         ax.set_ylim(0, 1.05)
         ax.set_ylabel("Precision / recall", fontsize=7, color="black")
@@ -173,5 +167,6 @@ def main():
         print(pr.groupby("method")[["called", "true_edges", "n_true_edges", "reversed_of_true_edge", "precision", "recall"]].agg(["mean", "min", "max"]).round(2).to_string())
 
 
+# %% Main
 if __name__ == "__main__":
     main()

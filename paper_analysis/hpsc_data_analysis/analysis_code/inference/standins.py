@@ -11,22 +11,27 @@ Draws    : 1,000 draws, one stand-in per TF (TFs with h0 > 0 that have a ChIP ed
 Inputs   : tf_pairs.py outputs, preprocessing/, h5ad.
 Outputs  : analysis_data/inference/standins/{candidates.csv, standin_pairs.csv.gz, draws.csv.gz}
 Usage    : python standins.py [--edges FILE] [--pairs FOLDER of tf_pairs.py] [--out FOLDER]      Runtime: about 30 minutes on 4 cores, < 8 GB."""
+# %% Imports
 import argparse, time
 from pathlib import Path
 import numpy as np, pandas as pd
 from common import ALL_CELLS, CFG, OUT, PRE, Z_STAGE1, Data, excluded_genes, tf_names
 
+# %% Settings
 FEATURES = ["lmean0", "lmean15", "det0", "det15", "change"]
 
 
+# %% Functions
 class Stage1Matrix:
     """Stage I rho / z_rho at 15 h of every pool gene (rows) against the given column genes; kept so that several edge lists can share it."""
 
     def __init__(self, d, pool):
+        """Start an empty Stage I matrix for the genes of ``pool`` (rho and z, no columns yet)."""
         self.d, self.pool, self.cols = d, pool, np.array([], dtype=object)
         self.rho = np.empty((len(pool), 0), np.float32); self.z = np.empty((len(pool), 0), np.float32)
 
     def add(self, genes):
+        """Add the Stage I correlation (rho and z) of every pool gene with the new genes ``genes`` (columns already present are skipped)."""
         new = np.array(sorted(set(genes) - set(self.cols)), dtype=object)
         if not len(new): return
         rho = np.empty((len(self.pool), len(new)), np.float32); z = np.empty_like(rho); t0 = time.time()
@@ -43,6 +48,7 @@ class Stage1Matrix:
 
 
 def build(d, matrix, edges, tf_pairs, h):
+    """Stand-in candidates for every TF of the ChIP list (the K nearest non-TF genes by matched expression features) and their Stage I pairs; returns (candidates, pairs)."""
     pool = matrix.pool
     own = tf_pairs.groupby("x").y.apply(set).to_dict()
     chip = edges.groupby("x").y.apply(set).to_dict()
@@ -80,6 +86,7 @@ def build(d, matrix, edges, tf_pairs, h):
 
 
 def draw_table(d, edges, h, candidates):
+    """Shared draw table: for every draw one candidate per TF, each gene used once per draw when possible."""
     e = edges[(h.h0.reindex(edges.x).values > 0) & (h.h0.reindex(edges.y).values > 0)]
     tfs = sorted(e.x.unique())
     by_tf = {t: candidates[candidates.TF == t].sort_values("rank").cand.values for t in tfs}
@@ -93,6 +100,7 @@ def draw_table(d, edges, h, candidates):
 
 
 def run(d, matrix, edge_file, pair_folder, out):
+    """Build the stand-ins and the draw table from the pair folder and the ChIP edge file, write the three outputs to ``out`` and return them."""
     h = pd.read_csv(pair_folder / "gene_heritability.csv", index_col="gene")
     tf_pairs = pd.read_csv(pair_folder / "tf_stage1_pairs.csv.gz")
     edges = d.edges(edge_file)
@@ -105,6 +113,7 @@ def run(d, matrix, edge_file, pair_folder, out):
 
 
 def new_matrix(d):
+    """Stage I matrix over the pool of genes that are no TF, not excluded and not on the stand-in exclusion lists."""
     tfs, excluded = tf_names(), excluded_genes()
     pool = np.array([g for g in d.genes if g.upper() not in tfs and g not in excluded and g not in CFG["standin_excluded_genes"]
                      and not g.startswith(tuple(CFG["standin_excluded_prefixes"]))], dtype=object)
@@ -112,6 +121,7 @@ def new_matrix(d):
     return Stage1Matrix(d, pool)
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--edges", type=Path, default=PRE / "chip_atlas_tf_gene_edges.tsv")

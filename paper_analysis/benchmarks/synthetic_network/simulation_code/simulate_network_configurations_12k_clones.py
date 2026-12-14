@@ -1,21 +1,21 @@
 """Simulate the synthetic benchmark networks with 12,000 clones (twin pairs) each, one simulation per SLURM array task.
 
-[2026-12-01] New script (the 6k scripts are unchanged). Same model and settings as the 6,000-clone simulations of the benchmark
+New script (the 6k scripts are unchanged). Same model and settings as the 6,000-clone simulations of the benchmark
 (simulate_network_configurations_6k_clones.py and simulate_cyclic_networks.py), with 12,000 clones and 5 replicates:
   six_gene_random_networks      15 topologies (the five groups of NETWORK_SWEEP_GROUPS x 3 networks)
   cycle_chain_autoreg_networks  48 topologies (16 types x 3 networks)
   cycle_networks                the directed cycles of 3, 4, 5 and 6 genes (input_folder/cycle_networks/cycle_g<n>.txt)
 Model   : the twinfer Gillespie simulator (twinfer.simulation.gillespie_simulations.process_param_set), additive combination of regulators,
           parameter row 0 of input_folder/parameters.csv for every gene, burn-in before the division from the settings (6000 h for every
-          set; [2026-12-01] the 6k cycles of 3-5 genes had 1000 h, which is not steady, so they get 6000 h here), twins for 48 h after
+          set; the 6k cycles of 3-5 genes had 1000 h, which is not steady, so they get 6000 h here), twins for 48 h after
           the division sampled hourly. No pre-division file is written (as in the earlier 12k run);
           the package still checks the steady state and writes a failed check to <set folder>/logs/error_log.jsonl.
           The network lists come from the 6k script (networks_of_set), so both use the same matrices in the same order.
 Settings: simulation_settings_12k_clones.json in this folder (output folder, clones, replicates, sets, burn-in, threads). Nothing is read from
           the environment except SLURM_ARRAY_TASK_ID.
 Jobs    : the sets in the order of the settings, then network (sorted file names), then replicate. Replicates: n_replicates, or per set /
-          cycle in n_replicates_by_set [2026-12-01]. Default: 48 x 5 = 240 cycle_chain_autoreg, cycles 6 genes x 5 + (5, 4, 3 genes) x 10 = 35,
-          15 x 5 = 75 six_gene = 350 simulations. One simulation per array task, except sims_per_task_by_set [2026-12-01]: the cycles of
+          cycle in n_replicates_by_set . Default: 48 x 5 = 240 cycle_chain_autoreg, cycles 6 genes x 5 + (5, 4, 3 genes) x 10 = 35,
+          15 x 5 = 75 six_gene = 350 simulations. One simulation per array task, except sims_per_task_by_set : the cycles of
           3-5 genes 2 per task, so 240 + 5 + 15 + 75 = 335 array tasks 0-334 (printed by the list command).
 Output  : <output_root>/<set>/df_<network>_rep<k>_<timestamp>_ncells_12000_<network>_rep<k>_<id>.csv        (network sets)
           <output_root>/cyclic_g<n>/df_cyclic_g<n>_rep_<k>_<timestamp>_ncells_12000_cyclic_g<n>_rep_<k>_<id>.csv   (cycles)
@@ -29,11 +29,13 @@ Runtime : measured on 52 cores: six_gene 12k 1.6 h median (2.4 h max, job 759262
           cycle_chain_autoreg not run at 12k before (6k: about 0.6 h per simulation; 12k expected about 1.8 h). Peak memory about 28 GB.
 Requires: twinfer, numba
 """
+# %% Imports
 import glob
 import json
 import os
 import sys
 
+# %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # the 6k script sits next to this one (also with python -I)
 from simulate_network_configurations_6k_clones import INPUT_FOLDER, networks_of_set, output_exists  # noqa: E402
@@ -42,6 +44,7 @@ SETTING_KEYS = ["output_root", "n_clones", "first_replicate", "n_replicates", "s
                 "twin_resolution_hours", "threads"]
 
 
+# %% Functions
 def read_settings(path):
     """The settings json; stops if a setting is missing."""
     with open(path) as handle:
@@ -53,40 +56,33 @@ def read_settings(path):
 
 
 def replicates(settings, key):
-    """[2026-12-01] Replicates of one set or cycle (key = set name or cycle_g<n>): n_replicates_by_set[key] if given, else n_replicates."""
+    """Replicates of one set or cycle (key = set name or cycle_g<n>): n_replicates_by_set[key] if given, else n_replicates."""
     n = settings.get("n_replicates_by_set", {}).get(key, settings["n_replicates"])
     return range(settings["first_replicate"], settings["first_replicate"] + n)
 
 
 def job_list(settings):
     """All simulations, in task order: dicts with set, name (network or cyclic_g<n>), matrix, replicate, label, folder, burn-in."""
-    # reps = range(settings["first_replicate"], settings["first_replicate"] + settings["n_replicates"])   # [2026-12-01 replaced: replicates per set / cycle]
     jobs = []
     for set_name in settings["sets"]:
         if set_name == "cycle_networks":
             for n in settings["cycle_sizes"]:
                 matrix = str(INPUT_FOLDER / "cycle_networks" / f"cycle_g{n}.txt")
                 name = f"cyclic_g{n}"                                  # folder / label names of simulate_cyclic_networks.py
-                # for rep in reps:   # [2026-12-01 replaced: replicates per cycle]
                 for rep in replicates(settings, f"cycle_g{n}"):
-                    # jobs.append(dict(set=set_name, name=name, matrix=matrix, replicate=rep, label=f"{name}_rep_{rep}",
-                    #                  folder=os.path.join(settings["output_root"], name), burnin=settings["burnin_hours"][f"cycle_g{n}"]))   # [2026-12-01 replaced: + key]
                     jobs.append(dict(set=set_name, key=f"cycle_g{n}", name=name, matrix=matrix, replicate=rep, label=f"{name}_rep_{rep}",
                                      folder=os.path.join(settings["output_root"], name), burnin=settings["burnin_hours"][f"cycle_g{n}"]))
         else:
             for matrix in networks_of_set(set_name):
                 net = os.path.basename(matrix)[:-4]
-                # for rep in reps:   # [2026-12-01 replaced: replicates per set]
                 for rep in replicates(settings, set_name):
-                    # jobs.append(dict(set=set_name, name=net, matrix=matrix, replicate=rep, label=f"{net}_rep{rep}",
-                    #                  folder=os.path.join(settings["output_root"], set_name), burnin=settings["burnin_hours"][set_name]))   # [2026-12-01 replaced: + key]
                     jobs.append(dict(set=set_name, key=set_name, name=net, matrix=matrix, replicate=rep, label=f"{net}_rep{rep}",
                                      folder=os.path.join(settings["output_root"], set_name), burnin=settings["burnin_hours"][set_name]))
     return jobs
 
 
 def task_list(settings, jobs):
-    """[2026-12-01] Array tasks = lists of jobs, run one after the other in one task. The jobs of each set or cycle (key = set name or
+    """Array tasks = lists of jobs, run one after the other in one task. The jobs of each set or cycle (key = set name or
     cycle_g<n>, in job order) are cut into blocks of sims_per_task_by_set[key] (default 1). Default settings: the cycles of 3-5 genes in
     pairs, every other simulation alone."""
     per = settings.get("sims_per_task_by_set", {})
@@ -141,26 +137,20 @@ def simulate(job, settings):
 
 
 def main():
+    """Command line entry point of the script: simulate the synthetic benchmark networks with 12,000 clones (twin pairs) each, one simulation per SLURM array task."""
     args = sys.argv[1:]
     settings_file = next((a for a in args if a.endswith(".json")), os.path.join(HERE, "simulation_settings_12k_clones.json"))
     settings = read_settings(settings_file if os.path.isabs(settings_file) else os.path.join(os.getcwd(), settings_file))
     jobs = job_list(settings)
-    tasks = task_list(settings, jobs)                                   # [2026-12-01] one or more simulations per array task
+    tasks = task_list(settings, jobs)  # one or more simulations per array task
     rest = [a for a in args if not a.endswith(".json")]
     if rest and rest[0] == "list":
-        # print(f"{len(jobs)} simulations = array tasks 0-{len(jobs) - 1} ({settings_file})")   # [2026-12-01 replaced: tasks of several simulations]
-        # for i, job in enumerate(jobs):
-        #     print(f"{i}\t{job['set']}\t{job['name']}\trep{job['replicate']}\t{job['burnin']} h\t{'done' if done(job) else ''}")
         print(f"{len(jobs)} simulations in {len(tasks)} array tasks 0-{len(tasks) - 1} ({settings_file})")
         for i, task_jobs in enumerate(tasks):
             for job in task_jobs:
                 print(f"{i}\t{job['set']}\t{job['name']}\trep{job['replicate']}\t{job['burnin']} h\t{'done' if done(job) else ''}")
         return
     task = int(rest[0]) if rest else int(os.environ["SLURM_ARRAY_TASK_ID"])
-    # if not 0 <= task < len(jobs):   # [2026-12-01 replaced: tasks of several simulations]
-    #     sys.exit(f"task {task} out of range: {len(jobs)} simulations (0-{len(jobs) - 1})")
-    # print(f"task {task} of {len(jobs)} ({settings_file})", flush=True)
-    # simulate(jobs[task], settings)
     if not 0 <= task < len(tasks):
         sys.exit(f"task {task} out of range: {len(tasks)} tasks (0-{len(tasks) - 1})")
     print(f"task {task} of {len(tasks)}: {len(tasks[task])} simulation(s) ({settings_file})", flush=True)
@@ -168,5 +158,6 @@ def main():
         simulate(job, settings)
 
 
+# %% Main
 if __name__ == "__main__":
     main()

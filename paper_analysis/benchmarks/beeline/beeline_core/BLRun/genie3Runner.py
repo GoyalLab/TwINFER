@@ -1,11 +1,13 @@
+# %% Imports
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # GENIE3 runs natively via the arboreto Python package rather than through
 # Docker, which isn't available on this HPC cluster. arboreto/pandas/distributed
 # are installed in the "grnboost310" conda env, mirroring what the
@@ -16,10 +18,10 @@ _ARBORETO_SCRIPT = _REPO_ROOT / "Algorithms" / "ARBORETO" / "runArboreto.py"
 # has more than one conda installation, and name-based env resolution can
 # silently pick up the wrong one (or fail to find pandas at all) depending on
 # which install's `conda` binary is first on PATH for a given shell/node.
-# _ENV_PYTHON      = Path.home() / ".conda" / "envs" / "grnboost310" / "bin" / "python"
-_ENV_PYTHON      = settings.ARBORETO_PYTHON  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_ENV_PYTHON      = settings.ARBORETO_PYTHON  # path from beeline_settings.json (BLRun/settings.py)
 
 
+# %% Functions
 class GENIE3Runner(Runner):
     """Concrete runner for the GENIE3 GRN inference algorithm."""
 
@@ -49,7 +51,6 @@ class GENIE3Runner(Runner):
         cmdToRun = ' '.join(["/usr/bin/time -v -o", f"{self.working_dir}/time.txt",
                             str(_ENV_PYTHON), str(_ARBORETO_SCRIPT), "--algo=GENIE3",
                             f"--inFile={self.working_dir}/ExpressionData.csv",
-                            # f"--outFile={self.working_dir}/outFile.txt"])   # [2026-12-02 replaced: + --seed from the settings]
                             f"--outFile={self.working_dir}/outFile.txt"] + settings.SEED_ARGS)
 
         self._run_docker(cmdToRun)

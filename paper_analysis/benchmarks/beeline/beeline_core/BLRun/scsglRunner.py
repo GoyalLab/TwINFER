@@ -1,11 +1,13 @@
+# %% Imports
 import os
 from pathlib import Path
 
 import pandas as pd
 
 from BLRun.runner import Runner
-from BLRun import settings  # [2026-12-01]
+from BLRun import settings
 
+# %% Settings
 # scSGL runs natively via a dedicated "scsgl" conda env (Python 3.8 + R 4.1 +
 # r-pcaPP together, so rpy2 can find R at runtime) rather than through Docker,
 # which isn't available on this HPC cluster.
@@ -18,12 +20,12 @@ _SCSGL_SCRIPT   = _SCSGL_DIR / "run_scSGL.py"
 # is first on PATH for a given shell/node. R_HOME and PATH are set explicitly
 # (rather than relying on conda's activate.d hooks, which only run through
 # `conda activate`/`conda run`) so rpy2 can still find this env's bundled R.
-# _ENV_PREFIX     = Path.home() / ".conda" / "envs" / "scsgl"
-_ENV_PREFIX     = settings.SCSGL_ENV  # [2026-12-01] path from beeline_settings.json (BLRun/settings.py)
+_ENV_PREFIX     = settings.SCSGL_ENV  # path from beeline_settings.json (BLRun/settings.py)
 _ENV_PYTHON     = _ENV_PREFIX / "bin" / "python"
 _ENV_R_HOME     = _ENV_PREFIX / "lib" / "R"
 
 
+# %% Functions
 class SCSGLRunner(Runner):
     """Concrete runner for the scSGL GRN inference algorithm."""
 

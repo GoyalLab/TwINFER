@@ -9,6 +9,7 @@ Outputs : the PDFs above
 Usage   : source env.sh; python plot_ground_truth_50pt.py [--size_pt 60] [--only NETWORK ...] [--png_check DIR]
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import argparse
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
 from twinfer.utils.paths import get_data_root
 
+# %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
@@ -32,9 +34,10 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"]})
 SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
 
-ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"          # same as the real-network ground truth (plot_ground_truth_real.py): blue arrowhead = activation, red bar = repression [2026-11-12 added: was the package colormap (#08306b / #67000d)]
+ACTIVATION_COLOUR, REPRESSION_COLOUR = "#2c52a0", "#d03031"
 
 
+# %% Functions
 def sign_colours(matrix):
     """Colour of every edge of a signed matrix (self-loops included): ACTIVATION_COLOUR for a positive entry, REPRESSION_COLOUR for a negative one."""
     return {(i, j): ACTIVATION_COLOUR if matrix[i, j] > 0 else REPRESSION_COLOUR for i in range(len(matrix)) for j in range(len(matrix)) if matrix[i, j] != 0}
@@ -42,6 +45,7 @@ def sign_colours(matrix):
 
 
 def draw_small(matrix, out_file, size_pt, edge_linewidth, node_edge_width, head_figsize, png=None, spacing=None):
+    """Draw one ground-truth network as a small panel of ``size_pt`` points (low-crossing circle layout) and save it to ``out_file``."""
     n = len(matrix)
     edges = [(i, j) for i in range(n) for j in range(n) if i != j and matrix[i, j] != 0]
     layout = low_crossing_circle(n, edges)                                   # same order as the large sheets (same function, same seed)
@@ -61,6 +65,7 @@ def draw_small(matrix, out_file, size_pt, edge_linewidth, node_edge_width, head_
 
 
 def main():
+    """Command line entry point of the script: every ground-truth network of the synthetic benchmark as its own square PDF (default 60 pt x 60 pt, line width 0.25 pt), without gene names (small versions of plot_ground_truth_synthetic.py, same circular gene order)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "synthetic_network"))
@@ -90,5 +95,6 @@ def main():
     print(count, "files")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

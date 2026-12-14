@@ -3,3 +3,4 @@ sphinx-rtd-theme
 myst-nb
 sphinx-copybutton
 sphinx-design
+sphinxcontrib-katex

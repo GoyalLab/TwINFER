@@ -9,6 +9,7 @@
             sample-unique before the repo's apply_cross_sample_rescue and restored afterwards (the original pools rows by cellID alone)
 usage: build_fm_fullsheet_rebuild.py FM01|FM03|FM05|FM06|FM08 <out_root>      writes <out_root>/<DS>_data/qc_filtered/
 """
+# %% Imports
 import importlib
 import json
 import os
@@ -23,6 +24,7 @@ import singletCode
 from fatemap_qc_utils import RAW_DIR, apply_qc_filters, build_sample_sheet, load_10x_replicate
 from singletcode_cross_sample_rescue import apply_cross_sample_rescue
 
+# %% Settings
 SH = "Processed_FM01_FM03_FM04_FM05_FM06_FM08_FM09_FM10"
 CFG = {  # sheet: SampleNum -> label for the WHOLE sheet; labels without RNA are still given to singletCode
     "FM01": dict(mod="build_fm01_qc_matrix", mito=26.0, gmin=200, gmax=7200, umi=None, sheet={1: "A", 2: "B", 3: "S3_noRNA", 4: "S4_noRNA"}),
@@ -33,7 +35,9 @@ CFG = {  # sheet: SampleNum -> label for the WHOLE sheet; labels without RNA are
 }
 
 
+# %% Functions
 def main(ds, out_root):
+    """Rebuild one FateMap dataset (FM01, FM03, FM05, FM06, FM07, FM08 or HS054) from the full sheet into ``out_root`` with the module of the dataset; never writes into finalized_data."""
     c = CFG[ds]
     m = importlib.import_module(f"{c['mod']}")
     if ds in ("FM03", "FM05"):
@@ -91,5 +95,6 @@ def main(ds, out_root):
     print(json.dumps(summ, indent=2), flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2])

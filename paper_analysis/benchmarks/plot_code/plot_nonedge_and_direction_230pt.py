@@ -9,6 +9,7 @@ Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_
 Usage   : source env.sh; python plot_nonedge_and_direction_230pt.py
 Requires: numpy, pandas, matplotlib
 """
+# %% Imports
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -17,13 +18,11 @@ import pandas as pd
 from matplotlib import font_manager
 
 import twinfer
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
-# from paper_analysis.benchmarks.plot_nonedge_correlated_by_replicate import RNG      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_by_replicate import RNG
-# from paper_analysis.benchmarks.plot_nonedge_correlated_paths import SCRATCH      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.plot_code.plot_nonedge_correlated_paths import SCRATCH
 
+# %% Settings
 FONTS = __import__("pathlib").Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
@@ -38,7 +37,9 @@ RIGHT = (("true negatives", "#EBCBA5", "no_edge_inferred_rate"), ("true both edg
 GREY = "#8C8C8C"
 
 
+# %% Functions
 def finish(ax):
+    """Common axis style: y from 0 to 1.05 with ticks every 0.2, no top and right spines, thin left and bottom spines, transparent background."""
     ax.set_ylim(0, 1.05)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.tick_params(axis="y", labelsize=4, length=1.5, width=0.4, pad=1.5)          # (the x labels keep the size given where they are set)
@@ -51,12 +52,14 @@ def finish(ax):
 
 
 def bracket(ax, x0, x1, y=-0.2):
+    """Bracket under the x axis from ``x0`` to ``x1`` labelled "top-k"."""
     tr = ax.get_xaxis_transform()
     ax.plot([x0, x1], [y, y], color="black", lw=0.4, transform=tr, clip_on=False)
     ax.text((x0 + x1) / 2, y - 0.03, "top-k", transform=tr, ha="center", va="top", fontsize=3.8, color="black")
 
 
 def main():
+    """Command line entry point of the script: the figure of plot_nonedge_and_direction.py (left + right panel together) exactly 230 pt wide (synthetic and real): 2 PDFs."""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         plot_data = FIGURE / folder / "plot_data"
         out = ROOT / "final_plots" / "benchmarks" / folder / "nonedge_correlated"
@@ -78,7 +81,6 @@ def main():
         names = [g.replace(" top-k", "").replace("TwINFER regulation", "TwINFER\nregulation") for g in ORDER_LEFT]
         a1.set_xticklabels([("\n\n" + n) if i % 2 else n for i, n in enumerate(names)], rotation=0, ha="center", fontsize=3.4)      # odd labels two lines lower: horizontal names without overlap
         bracket(a1, 0.6, len(ORDER_LEFT) - 1 + 0.4, y=-0.34)
-        # a1.set_ylabel("fraction of SPEARMAN top-k correlated\nnon-edge pairs corrected", fontsize=4.2, color="black", labelpad=1.5)      [2026-11-25 replaced]
         a1.set_ylabel("fraction of co-expression top-k correlated\nnon-edge pairs corrected", fontsize=4.2, color="black", labelpad=1.5)
         # ---- right: directed outcomes of the top-k calls
         w = 0.27
@@ -104,5 +106,6 @@ def main():
         print(name, "ok")
 
 
+# %% Main
 if __name__ == "__main__":
     main()

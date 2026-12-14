@@ -1,8 +1,10 @@
+# %% Imports
 from abc import ABC, abstractmethod
 from pathlib import Path
 import subprocess
 import pandas as pd
 
+# %% Functions
 class Runner(ABC):
     """
     Abstract base_input class for BEELINE GRN inference algorithm runners.

@@ -1,6 +1,6 @@
 # simulation_code: causal_direction_inference
 
-Two-gene simulations behind the six scenarios of this figure. Each scenario has 100 systems of 12,000 clones (= 12,000 twin pairs),
+Two-gene simulations behind the six scenarios of this figure. Each scenario has 100 systems of 12,000 clones,
 stored as `<output_dir>/<scenario>.tar.gz` (members `<scenario>/system_<k>.csv`), the layout the analysis reads.
 
 | Scenario | Network | Simulated by |

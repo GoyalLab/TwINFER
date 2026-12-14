@@ -23,6 +23,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score
 
 def unsigned(true_edges, pred_edges, type):
 
+    """AUROC and AUPRC of the predicted edges against the true edges (``type``: undirected, directed or tfedges)."""
     unique_nodes = np.unique(true_edges.loc[:,['Gene1','Gene2']])
     if type == "undirected":
         possible_edges = list(combinations(unique_nodes, r = 2))
@@ -68,6 +69,7 @@ def unsigned(true_edges, pred_edges, type):
     return auprc, auroc, auprc_ratio, auroc_ratio
 
 def signed(true_edges, pred_edges, type):
+    """AUROC and AUPRC of the predicted edges against the true edges for positive and negative edges separately (``type``: undirected, directed or tfedges)."""
     is_pred_signed = np.count_nonzero(pred_edges.EdgeWeight >= 0) != len(pred_edges)
 
     unique_nodes = np.unique(true_edges.loc[:,['Gene1','Gene2']])

@@ -3,8 +3,6 @@
 # One array task per cycle size (task 0 = 3 genes ... task 3 = 6 genes); a task runs the 10 replicates one after the other.
 # Usage (source env.sh first; sbatch passes the environment):   sbatch --array=0-3 run_simulate_cyclic_networks.sh
 # Resumable: a replicate whose output file exists is skipped, so a timed-out task can be resubmitted.
-## [2026-11-17 replaced: final simulation folder, no links] The log folder must exist before sbatch: mkdir -p $TWINFER_PROJECT_ROOT/simulation_data/cyclic_networks/logs
-# The log folder must exist before sbatch: mkdir -p $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/cyclic_logs
 #SBATCH --account=b1042
 #SBATCH --partition=genomics
 #SBATCH --nodes=1
@@ -13,10 +11,14 @@
 #SBATCH --mem=48GB
 #SBATCH --time=12:00:00
 #SBATCH --job-name=cyclic_networks
-## [2026-11-17 replaced: final simulation folder, no links] SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/cyclic_networks/logs/%x_%A_%a.out
-#SBATCH --output=/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/cyclic_logs/%x_%A_%a.out
-## [2026-11-17 replaced: final simulation folder, no links] SBATCH --error=/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/cyclic_networks/logs/%x_%A_%a.err
-#SBATCH --error=/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/benchmarks/synthetic_network/simulation_data/cyclic_logs/%x_%A_%a.err
+: "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
+# --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
+#     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/cyclic_logs"; mkdir -p "$LOG_DIR"
+    LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    exec > "$LOG.out" 2> "$LOG.err"
+fi
 set -euo pipefail
 : "${TWINFER_CODE_ROOT:?source env.sh before sbatch}"
 : "${TWINFER_PYTHON:?source env.sh before sbatch}"

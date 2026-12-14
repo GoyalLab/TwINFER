@@ -19,9 +19,11 @@ FULL cross-sample good_data instead of one sample at a time, finds combination
 matches specifically ACROSS samples (same-sample matches were already rescued and
 removed from the multiplet pool, so nothing here can double-count criterion 3).
 """
+# %% Imports
 from singletCode.count_doublets_utils_copy import generate_barcode_combo, extract_two_barcode_singlets
 
 
+# %% Functions
 def apply_cross_sample_rescue(good_data):
     """good_data: the DataFrame returned by singletCode.get_singlets() (cellID, barcode,
     sample, nUMI, label columns; label already set by criteria 1-3).

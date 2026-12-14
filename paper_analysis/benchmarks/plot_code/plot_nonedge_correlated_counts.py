@@ -7,6 +7,9 @@ Inputs  : <plot_data>/nonedge_correlated_pooled_pairs_<set>_oneclone.csv (nonedg
 Outputs : final_plots/benchmarks/<set>_network/nonedge_correlated/<set>_nonedge_correlated_counts.pdf ; plot data <plot_data>/<set>_nonedge_correlated_counts.csv
 Usage   : source env.sh; python plot_nonedge_correlated_counts.py
 """
+# %% Imports
+import os
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -16,22 +19,25 @@ import pandas as pd
 from matplotlib import font_manager
 
 import twinfer
-# from paper_analysis.benchmarks.compute_spearman_baseline import FIGURE, ROOT      [2026-12-06 replaced: moved into analysis_code / plot_code of benchmarks]
 from paper_analysis.benchmarks.analysis_code.compute_spearman_baseline import FIGURE, ROOT
 
+# %% Settings
 FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": ["Arial"]})
-SCRATCH = Path("/gpfs/home/gzu5140/.claude-tmp/claude-2000104/-gpfs-projects-b1255-hzhang-TwINFER-KA/287ee1a0-4f0f-40d0-bcc6-e08ccaee0d3c/scratchpad")
+SCRATCH = Path(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")) / "test_plots"   # control images
+SCRATCH.mkdir(parents=True, exist_ok=True)
 
 METHODS = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 NAME = {"GRNBOOST2": "GRNBoost2"}
 CLASSES = [("fan-out", "#C97B2E"), ("cascade", "#285C9A"), ("other", "#C8C8C8")]
 
 
+# %% Functions
 def main():
+    """Command line entry point of the script: correlated NON-EDGE pairs (Spearman p < 0.01 on one cell per clone, no ground-truth edge): how many are in each method's top-k, how many survive the TwINFER scenario 2/3 filter; and precision / recall of the TwINFER scenario 2/3 c"""
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
         p = pd.read_csv(FIGURE / folder / "plot_data" / f"nonedge_correlated_pooled_pairs_{name}_oneclone.csv")
         E = int(p.edge.sum())
@@ -56,8 +62,7 @@ def main():
         for xi, b in zip(x, bottom):
             a1.text(xi, b, str(b), ha="center", va="bottom", fontsize=6)
         a1.set_xticks(x)
-        # a1.set_xticklabels([g for g, _ in sets], rotation=45, ha="right", fontsize=6)      [2026-11-25 replaced]
-        a1.set_xticklabels([g.replace("SPEARMAN", "co-expression") for g, _ in sets], rotation=45, ha="right", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        a1.set_xticklabels([g.replace("SPEARMAN", "co-expression") for g, _ in sets], rotation=45, ha="right", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         a1.set_ylabel("Correlated non-edge pairs", fontsize=7)
         a1.set_title("Correlated, no edge", fontsize=7, loc="left")
         a1.legend(frameon=False, fontsize=6, loc="upper right")
@@ -66,8 +71,7 @@ def main():
         a2.bar([i - w / 2 for i in y], pr[1].precision, width=w, color="#4FA56B", label="Precision")
         a2.bar([i + w / 2 for i in y], pr[1].recall, width=w, color="#285C9A", label="Recall")
         a2.set_xticks(y)
-        # a2.set_xticklabels(pr[1].label, rotation=45, ha="right", fontsize=6)      [2026-11-25 replaced]
-        a2.set_xticklabels([str(s).replace("SPEARMAN", "co-expression") for s in pr[1].label], rotation=45, ha="right", fontsize=6)      # [2026-11-25] 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+        a2.set_xticklabels([str(s).replace("SPEARMAN", "co-expression") for s in pr[1].label], rotation=45, ha="right", fontsize=6)  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
         a2.set_ylim(0, 1.05)
         a2.set_title("Top-k calls vs true edges", fontsize=7, loc="left")
         a2.legend(frameon=False, fontsize=6, loc="upper right", ncol=2)
@@ -86,5 +90,6 @@ def main():
         print(name, E, "true edges"); print(pr[0].to_string(index=False)); print(pr[1].drop(columns="label").round(2).to_string(index=False))
 
 
+# %% Main
 if __name__ == "__main__":
     main()

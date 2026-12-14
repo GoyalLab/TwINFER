@@ -10,16 +10,16 @@
 # launcher builds a work tree <REBUILD>/CellTag3/mirror (copy of this folder as helpers/, empty datasets/ and exports/) and every intermediate is compared with yscher's file of the same name
 # (h5ad: element-wise; csv: byte). Last line: md5 of the rebuilt final file vs final_data/cellTag3_data. final_data is never touched.   Usage: sbatch run_rebuild_celltag.sbatch
 set -uo pipefail
-ROOT=${TWINFER_PROJECT_ROOT:-/gpfs/projects/b1255/hzhang/TwINFER_KA}
+ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma
 RAW=${FIG5_RAW_DATA:-$FIG/raw_data}                                  # links to the raw data (see raw_data/)
 FINAL=$FIG/final_data                                                # links to the final objects
 REBUILD=${FIG5_REBUILD_DIR:-$FIG/analysis_data/preprocessing_rebuild}  # rebuilt files go here, never into final_data
 CODE=$ROOT/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code
-PY_TWINFER=${TWINFER_PYTHON:-/home/gzu5140/.conda/envs/twinfer-code/bin/python3}   # conda activate does not work in batch jobs: call the environment python directly
+PY_TWINFER="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"   # conda activate does not work in batch jobs: call the environment python directly
 export TWINFER_PROJECT_ROOT=$ROOT
 W=$REBUILD/CellTag3; M=$W/mirror
-PY=$RAW/external_tools/mamba_python3.10
+PY="${CELLTAG_PYTHON:-$RAW/external_tools/mamba_python3.10}"      # env: environment_celltag_py310.yml (default: the shared mamba python 3.10 it was recorded from)
 CMP="$PY_TWINFER $CODE/h5ad_identity.py"
 mkdir -p $M/datasets/celltag $M/exports/legacy_reproductions/pairing/celltag_clones $M/exports/qc
 rsync -a --exclude __pycache__ --exclude '*.sbatch' "$CODE/CellTag3/" $M/helpers/      # copy of the scripts (not a link)

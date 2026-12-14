@@ -26,7 +26,6 @@ import ast
 # =============================================================================
 # Shared-cell-phase oscillatory k_prod_mRNA model:
 #   k_prod_mRNA_gene_g(t, cell i) =
-#       max(0, k_prod_mRNA_base_g * (1 + A_g * sin(OMEGA*t + Phi_i/PHI_SCALE)))
 # OMEGA is global and fixed (T=38h, from t1=1h/t2=20h half-period constraint).
 # Phi_i is ONE shared phase value per cell (not per gene) -- a read-only
 # species, scaled by PHI_SCALE to store as an integer in Gillespie state.
@@ -631,10 +630,8 @@ def generate_k_from_max_expression(param_dict, connectivity_matrix, gene_list,
             k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
             sign = connectivity_matrix[r,i]
             reg_eff += target_hill * k_add * sign
-            # print(f"  {edge} — sign: {sign}, k_add: {k_add}")
         
         k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        # print(gene, k_on, reg_eff)
         burst_prob = k_on_eff/(k_on_eff+k_off)
         m = k_prod_mRNA * burst_prob / k_deg_mRNA
         protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
@@ -769,13 +766,9 @@ def resolve_all_k_add(param_dict, connectivity_matrix, gene_list,
             elif use_csv_k_add and key in param_dict:
                 value, source = param_dict[key], "CSV (direct)"
             else:
-                # csv_edge_values = (
                 #     [v for k, v in param_dict.items()
                 #      if k.startswith("{k_add_") and k.endswith(f"_to_{curr_gene}}}")]
                 #     if use_csv_k_add else []
-                # )
-                # [2026-10-24 replaced: averaged every CSV column ending in _to_<gene>, including edges
-                #  from genes absent from the network (A_to_B averaged gene_3_to_gene_2 into gene_2's k_add)]
                 csv_edge_values = (
                     [param_dict[f"{{k_add_{gene_list[i]}_to_{curr_gene}}}"] for i in regulators
                      if f"{{k_add_{gene_list[i]}_to_{curr_gene}}}" in param_dict]
@@ -954,7 +947,6 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
         src.append("    " + L)
     ns = "\n".join(src)
     loc = {}
-    # print(ns)
     # --- CHANGED: added np to the exec namespace ---
     exec(ns, {'numba':numba, 'np': np}, loc)
     return pop0, np.array(update_matrix, dtype=np.int64), loc['update_propensities'], species_index
@@ -993,6 +985,20 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
 def gillespie_simulation_all_cells(update_propensities, update_matrix,
                                    pop0_mat, time_points, verbose_flags):
     
+    """Gillespie simulation of every cell (numba, parallel over cells): at each of ``time_points`` the molecule counts of the cell are stored.
+
+    Parameters
+    ----------
+    update_propensities : numba function ``(prop, pop, t)`` that fills the reaction propensities.
+    update_matrix : (n_reactions, n_species) change of each species per reaction.
+    pop0_mat : (n_species, n_cells) starting counts.
+    time_points : sorted times at which the state is recorded.
+    verbose_flags : (n_cells,) array set to 1 for a cell whose propensities stayed zero (stuck cell).
+
+    Returns
+    -------
+    (n_cells, n_time_points, n_species) integer counts.
+    """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
@@ -1019,7 +1025,6 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix,
                 if stuck_counter > max_attempts:
                     verbose_flags[cell] = 1
                     samples[cell, i_time:, :] = pop
-                    # print(pop)
                     break
                 samples[cell, i_time, :] = pop
                 continue
@@ -1049,6 +1054,7 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
                                    promoter_indices,
                                    event_times_all, event_genes_all, event_states_all,
                                    log_pi_on):
+    """As ``gillespie_simulation_all_cells`` (serial over cells), and with ``log_pi_on`` also records every promoter switch of the genes in ``promoter_indices`` (time, gene index, new state) in the preallocated ``event_times_all``, ``event_genes_all`` and ``event_states_all`` lists. Returns the sampled counts, (n_cells, n_time_points, n_species)."""
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
@@ -1123,6 +1129,7 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 
 # %%
 def hill_fn(x, n, k):
+        """Hill activation x^n / (x^n + k^n)."""
         x = np.asarray(x)
         return x ** n / (x ** n + k ** n)
 
@@ -1360,6 +1367,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
     return samples
 
 def get_promoter_indices(species_index, gene_list):
+    """Indices of the active (ON) promoter species ``<gene>_A`` of every gene of ``gene_list``."""
     promoter_indices = []
     for g in gene_list:
         key = f"{g}_A"   # the active/ON promoter state
@@ -1400,6 +1408,7 @@ def save_promoter_events(event_times, event_genes, event_states):
     return df
 
 def allocate_event_logs(n_cells):
+    """Empty numba lists, one per cell, for the times, genes and states of the promoter-switch events."""
     event_times_all  = List()
     event_genes_all  = List()
     event_states_all = List()
@@ -1610,6 +1619,7 @@ def validate_connectivity_matrix(connectivity_matrix):
 
 def validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index):
+    """Run every input check (connectivity matrix, parameters, initial population, reactions, propensities); returns True or raises ValueError."""
     validate_connectivity_matrix(connectivity_matrix)
     validate_param_dict(full_param_dict)
     validate_pop0(pop0, species_index)
@@ -1766,7 +1776,6 @@ def process_param_set(rows, label, base_config):
     # Build reactions and parameters for this row set
     n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
     assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
-    # validate_regulatory_configuration(connectivity_matrix)
     reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix, combinatorial_interaction_type=combinatorial_interaction_type)
     
     init_states = generate_initial_state_from_genes(gene_list)
@@ -1792,11 +1801,9 @@ def process_param_set(rows, label, base_config):
         n_matrix=n_matrix, scale_K=scale_K,
         use_given_K=use_given_K, K_to_use=K_to_use
     )
-    # print(full_param_dict)
 
     pop0, update_matrix, update_prop, species_index = setup_gillespie_params_from_reactions(
         init_states, reactions_df, full_param_dict)
-    # print(update_matrix)
     promoter_indices = get_promoter_indices(species_index, gene_list)
     validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index)
@@ -1924,8 +1931,6 @@ def process_param_set(rows, label, base_config):
     df_rep['cell_id'] = df_rep.index // len(rep_time) 
     
     # 4) Save
-    # timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
-    # id = uuid.uuid4().hex[:8]
     df_rep.to_csv(f"{base_config['output_folder']}/df_{prefix}.csv", index=False)
 
     record = {
@@ -1961,7 +1966,6 @@ def check_if_file_exists(rows, output_folder, type_name):
 #%%
 # --- Main execution with parallel parameter sets ---
 if __name__ == "__main__":
-    root = "/projects/b1042/GoyalLab/Keerthana/"
     # Base configuration - the commented out lines can be used instead of providing arguments to the file (e.g. if using it as ipynb notebook)
     base_config = {
         'time_points':    np.arange(0, 2500, 1), #Time to reach steady state
@@ -2161,7 +2165,6 @@ if __name__ == "__main__":
             break
         
     param_sets = list(zip(row_list, labels))
-    # print(base_config["output_folder"])
     print("length of param_sets", len(param_sets))
     # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):

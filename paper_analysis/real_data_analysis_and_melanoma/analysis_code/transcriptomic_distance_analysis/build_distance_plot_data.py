@@ -18,6 +18,7 @@ Panels   : FM01, FM06, Watermelon naive, hPSC endoderm biased (hPSC_2timepoint_e
 Usage    : python build_distance_plot_data.py [--analysis-dir DIR] [--plot-data-dir DIR]
 Requires : numpy, pandas, scipy (twinfer-code environment); pair_distance.py and qc_common.py from this folder.
 """
+# %% Imports
 import argparse
 import json
 import os
@@ -30,7 +31,8 @@ from scipy.stats import mannwhitneyu
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # pair_distance.py and qc_common.py live next to this script
 import pair_distance as pdist       # noqa: E402
 
-ROOT = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+# %% Settings
+ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 
 PANELS = [  # (panel title, dataset key of pair_distance.py, sample; "MERGE" = both replicates as one sample); order = order in the figure
@@ -43,21 +45,15 @@ PANELS = [  # (panel title, dataset key of pair_distance.py, sample; "MERGE" = b
     ("SpaceBar section 2", "SpaceBar", "Section2"),
     ("PeTrace E9.5", "PeTrace_E9.5", "E9.5"),
     ("DTT mouse exp1", "DTT_mouse", "exp1"),
-    # [2026-10-25 replaced: hPSC panel = the new hPSC_2timepoint_endo_20261024 dataset, T0 = 10 h] ("hPSC T0", "hPSC_endo_yscher", "T0"),
-    # [2026-11-24 replaced: sample = "0 h" of the 2026-11-23 twin/random pairs] ("hPSC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "T0"),
     ("hPSC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "0 h"),
 ]
 # hPSC_2timepoint_endo_20261024: pairs come from real_data_scripts/hPSC_2timepoint_endo_20261024/transcriptomic_distance.py
 # (same recipe: 5k HVG, 50 PCs, Euclidean, equal random pairs; its PCA is fit on T0 and T15 cells together)
-# [2026-11-24 replaced: Oct 24 pairs used the old clone calls]
-# ENDO2_PAIRS = os.path.join(ROOT, "analysis_data", "hPSC_2timepoint_endo_20261024", "plot_data", "transcriptomic_distance_pairs.csv.gz")
 # 2026-11-24: latest hPSC pairs = real_data_scripts/hPSC_2timepoint_endo_20261024/pca_distance_twins_vs_random.py (yscher's singletCode clones
 # min 4 UMI / dominance 50 / diff 0, no size cap; clone-balanced pairs from pair_distance.py; same stored endo2 PCA). Columns timepoint, pair_type (twin/random).
 ENDO2_PAIRS = os.path.join(ROOT, "analysis_data", "hPSC_2timepoint_endo_20261024", "pca_distance_twins_vs_random", "pca_distance_pairs.csv.gz")
 # x-axis label of every panel ("\n" = line break; the citations go in the figure legend)
 LABELS = {
-    # "FM01": "Melanoma\ncell line\n(vemura-\nfenib)",     # [2026-11-25 user: melanoma + vemurafenib-treated / untreated]
-    # "FM06": "Melanoma\ncell line\n(untreated)",
     "FM01": "Melanoma\n(vemura-\nfenib-\ntreated)",
     "FM06": "Melanoma\n(untreated)",
     "Watermelon naive": "Breast\ncancer\ncell line",
@@ -76,6 +72,7 @@ TECHNOLOGY = {"FM01": "FateMap", "FM06": "FateMap", "Watermelon naive": "Waterme
               "hPSC endoderm biased 10h": "FateMap",
               "CellTag3 day 2": "CellTag", "DTT mouse exp1": "DTT", "PeTrace E9.5": "PeTrace", "Michaels T1": "LARRY", "SpaceBar section 2": "SpaceBar"}
 
+# %% Functions
 def merged_watermelon(pca_dir):
     """Watermelon naive with both replicates as one sample -> (summary dict, pair-level DataFrame)."""
     z = np.load(f"{pca_dir}/Watermelon_naive_pca5k.npz", allow_pickle=True)
@@ -85,6 +82,7 @@ def merged_watermelon(pca_dir):
     return pdist.group_stats(pcs, pcs.shape[1], np.arange(len(cells)), clones, "ALL")
 
 
+# %% Main
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--analysis-dir", default=os.path.join(FIGURE, "analysis_data", "transcriptomic_distance_analysis"))
@@ -97,7 +95,6 @@ if __name__ == "__main__":
     for title, dataset, sample in PANELS:
         if dataset == "hPSC_2timepoint_endo_20261024":   # all clonal pairs used (below the 20,000-pair cap)
             pairs = pd.read_csv(ENDO2_PAIRS)
-            # [2026-11-24 replaced] pairs = pairs[pairs["panel"] == sample].copy()
             pairs = pairs[pairs["timepoint"] == sample].copy()
             pairs["pair_type"] = pairs["pair_type"].replace({"twin": "clonal"})     # twin pair = clonal pair of this figure
             n_clonal = int((pairs["pair_type"] == "clonal").sum())

@@ -15,7 +15,6 @@ mkdir -p $OUT
 command -v module >/dev/null && module load R/4.2.3
 NG=$(wc -l < $IN/expr.tsv); NC=$(head -1 $IN/expr.tsv | awk -F'\t' '{print NF}')
 echo "genes $NG cells $NC z $Z iterations $NITER repeats $NREP seed $SEED"
-# cd $BEELINE/Algorithms/SCODE/SCODE_src   # [2026-12-04 replaced: unseeded SCODE.R -> seeded copy in the repository]
 cd $SRC
 seq 1 $NREP | xargs -P $NREP -I{} bash -c "R_LIBS_USER=$BEELINE/r_lib Rscript SCODE.R $IN/expr.tsv $IN/time.tsv $OUT/out_{} $NG $Z $NC $NITER \$(($SEED + {}))"
 R_LIBS_USER=$BEELINE/r_lib Rscript averageA.R $OUT $NREP

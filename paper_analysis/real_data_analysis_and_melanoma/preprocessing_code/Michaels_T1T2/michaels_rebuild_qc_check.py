@@ -3,16 +3,20 @@
 mich_qc.py + helpers/qc.py rule (mito <= 20% with 'MT-' genes, >= 200 genes) and compare with yscher's files element by element.
 Checks: obs_names (and order), var_names (and order), X (shape, dtype, indptr, indices, data - exact), obs columns, uns/obs extras.
 Memory-light (streams the mtx); run on a login node."""
+# %% Imports
 import json, os, sys
 import h5py, numpy as np, pandas as pd, scipy.sparse as sp
 from anndata.utils import make_index_unique
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MICHAELS_GEO, MICHAELS_QC_H5AD, REBUILD      # noqa: E402
+# %% Settings
 Y = MICHAELS_GEO                                  # GEO matrices (raw_data link); yscher's QC h5ads are read from MICHAELS_QC_H5AD
 res = {}
 
 
+# %% Functions
 def load_raw(g):
+    """Read the raw 10x matrix of one sample (the mtx is read in chunks and must be sorted by cell): returns cells x genes counts, barcodes and features."""
     bc = pd.read_csv(f"{Y}/{g}_barcodes.tsv.gz", header=None)[0].to_numpy()
     ft = pd.read_csv(f"{Y}/{g}_features.tsv.gz", header=None, sep="\t")
     ng, nc = len(ft), len(bc)
@@ -32,9 +36,11 @@ def load_raw(g):
 
 
 def h5_strs(d):
+    """Decode an HDF5 string dataset into an array of str."""
     return np.array([x.decode() if isinstance(x, bytes) else str(x) for x in d[()]])
 
 
+# %% Run
 for tag, g in (("T1", "GSM7916614_T1"), ("T2", "GSM7916615_T2")):
     X, bc, ft = load_raw(g)
     sym = ft[1].astype(str).to_numpy()

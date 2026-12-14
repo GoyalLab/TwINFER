@@ -42,7 +42,7 @@ Every script has a header with its inputs, outputs, settings and usage.
 Data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/real_data_analysis_and_melanoma/` (`final_data/`, `input_folder/`, `analysis_data/`, `plot_data/`); plots go to `$TWINFER_PROJECT_ROOT/final_plots/real_data_analysis_and_melanoma/`. Every script accepts other paths as arguments (see its header).
 
 ```bash
-export TWINFER_PROJECT_ROOT=/path/to/project
+source env.sh                                  # from the repository root, after editing section A of env.sh (see paper_analysis/README.md)
 A=paper_analysis/real_data_analysis_and_melanoma/analysis_code
 P=paper_analysis/real_data_analysis_and_melanoma/plot_code
 

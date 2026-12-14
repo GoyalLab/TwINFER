@@ -2,15 +2,34 @@
 
 The code behind the figures of the TwINFER paper (bioRxiv [10.1101/2026.02.22.707230](https://doi.org/10.1101/2026.02.22.707230)). Every folder uses the `twinfer` package (`package/`) for the statistics and the simulations; nothing is reimplemented here.
 
+## Before you run anything: where to set things
+
+```bash
+cp env.sh.example env.sh      # in the repository root; env.sh is your own copy
+# edit SECTION A of env.sh: TWINFER_PROJECT_ROOT (your project folder) and TWINFER_PYTHON (python of the twinfer environment)
+source env.sh                 # in every shell, and before every sbatch
+```
+
+| What | Where it is set |
+|---|---|
+| project folder, python interpreter | `env.sh`, section A (required: a script stops with a message naming the missing variable) |
+| BEELINE, LARRY folders | `env.sh`, section B (only for those parts) |
+| SLURM account, partition, time, memory | the `#SBATCH` lines at the top of each `run_*.sbatch` / `run_*.sh`, or on the command line: `sbatch -A <account> -p <partition> run_x.sbatch` |
+| options of one figure (number of systems, replicates, ...) | the `*_settings.json` next to its scripts |
+
+Launchers write their logs to `<project folder>/…/logs/` (the folder is created by the launcher); SLURM's own `slurm-<jobid>.out` in the submit folder only holds start-up errors.
+
 | Folder | Shows |
 |---|---|
-| [`heterogeneity_vs_regulation/`](heterogeneity_vs_regulation/) | Two-gene simulations (no regulation / regulation, one state / two states / drifting states): the three z-scores separate regulation from heterogeneity; effect of the number of twin pairs. |
+| [`heterogeneity_vs_regulation/`](heterogeneity_vs_regulation/) | Fig 2: two-gene simulations (no regulation / regulation, one state / two states): the three z-scores separate regulation from heterogeneity. |
 | [`parameter_scan/`](parameter_scan/) | 25,000 random parameter sets for each of four two-gene networks (no link, activation, mutual regulation, repression), single- and two-state: ROC and precision-recall of the three z-scores. |
 | [`causal_direction_inference/`](causal_direction_inference/) | Fig 3: two genes in six scenarios, 12,000 clones each; twin cross-correlations give the direction of regulation. |
-| [`identifying_motifs/`](identifying_motifs/) | Fig 4: fan-out, feed-forward, mutual regulation and fan-in motifs told apart by the twin cross-correlation z-scores. |
+| [`identifying_motifs/`](identifying_motifs/) | Fig 4: fan-out, feed-forward and mutual-regulation motifs told apart by the twin cross-correlation z-scores. |
 | [`real_data_analysis_and_melanoma/`](real_data_analysis_and_melanoma/) | Fig 5: real lineage-tracing datasets: preprocessing into twin matrices, transcriptomic distance, covariance decomposition of candidate pairs, melanoma examples, TF enrichment. |
 | [`hpsc_data_analysis/`](hpsc_data_analysis/) | Fig 6: hPSC-to-endoderm clones: direction of TF regulation against stand-ins and other methods, TF networks. |
 | [`benchmarks/`](benchmarks/) | Fig 6-7 benchmarks against BEELINE methods and co-expression on synthetic and seven real (published) networks; `beeline/` runs the BEELINE methods. |
+| [`figure_1_network/`](figure_1_network/) | Fig 1: simulation of the 14-gene network (12,000 clones per replicate); `simulation_code/` only. |
+| [`plot_helpers/`](plot_helpers/) | Shared plot style and page helpers used by the figure scripts. |
 | [`extended_figures/`](extended_figures/) | Extended figures: binomial division, capture thinning, drift, dropout, effect of time, motif cross-correlation, null distributions, size effect. |
 
 ## Layout of a figure folder

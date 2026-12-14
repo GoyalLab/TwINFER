@@ -3,8 +3,7 @@
 
 FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/pair_distance.py; the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
-final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (default
-/gpfs/projects/b1255/hzhang/TwINFER_KA). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
+final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 
 usage: pair_distance.py <dataset> [<dataset> ...] | combine
 Input : <OUT>/pca5k/<dataset>_pca5k.npz (from pca5k.py: top-5000-HVG PCA, 50 PCs) + clone / sample / cell-type labels (META below).
@@ -26,6 +25,7 @@ Definitions
     clones: each clone gets min(its pairs, q) pairs, q the same for all clones, the remainder spread over randomly chosen clones; pairs within a clone
     at random). The same rule is used for PeTrace sister groups and DTT sister pairs. AUC = P(clonal distance < random distance).
 """
+# %% Imports
 import json
 import os
 import sys
@@ -40,9 +40,9 @@ from scipy.stats import mannwhitneyu
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from qc_common import FIN, OUT, ROOT, REGISTRY, PETRACE, read_h5ad_obs_var
 
+# %% Settings
 PCA_DIR = f"{OUT}/pca5k"
 PD_DIR = f"{OUT}/pair_distance"
-# CAP = 50_000          # max clonal pairs per group   [2026-10-23 replaced: CAP = KEEP, so the pairs tested are the pairs saved and plotted]
 CAP = 20_000          # max clonal pairs per group (clone-balanced, see balanced_counts)
 KEEP = 20_000         # pair-level rows saved per group and pair type
 MIN_PAIRS = 20        # min homotypic clonal pairs for a (sample, cell type) group
@@ -53,8 +53,10 @@ BLUE, ORANGE, INK, MUTED, SURFACE = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", 
 rng = np.random.default_rng(0)
 
 
+# %% Functions
 # ----------------------------------------------------------------------------- labels
 def _qc(ds_dir, extra=None):
+    """Observation table (obs_metadata.csv) of the QC-filtered folder of a dataset."""
     o = pd.read_csv(f"{FIN}/{ds_dir}/qc_filtered/obs_metadata.csv", index_col=0)
     return o
 
@@ -79,7 +81,6 @@ def meta(name):
         o = _qc("hPSC_20260927_data")
         return pd.DataFrame({"sample": o["sample"], "clone": o["fatemap_clone_singletcode"], "celltype": np.nan}, index=o.index)
     if name in ("hPSC_endo_yscher", "hPSC_undifferentiated"):
-        # [2026-10-16 commented out: f = (f"{FIN}/hPSC_endo_yscher_data/endo_kbnac_spliced_unspliced.h5ad" if name == "hPSC_endo_yscher"
         f = (f"{FIN}/hPSC_endo_yscher_data/endo_counts_mito20_min200genes.h5ad" if name == "hPSC_endo_yscher"
              else f"{FIN}/hPSC_undifferentiated_data/hPSC_undifferentiated.h5ad")
         o, _ = read_h5ad_obs_var(f)
@@ -192,12 +193,6 @@ def clonal_pairs(clones, cap):
             a, b = np.triu_indices(len(x), 1)
             I.append(x[a]); J.append(x[b])
         return np.concatenate(I), np.concatenate(J), total, len(g)
-    # [2026-10-23 replaced: clone-balanced choice instead of a choice weighted by the clone's pair count (large clones dominated)]
-    # pick = rng.choice(len(g), size=cap, p=npairs / npairs.sum())
-    # I, J = np.empty(cap, int), np.empty(cap, int)
-    # for k, c in enumerate(pick):
-    #     a, b = rng.choice(len(g[c]), size=2, replace=False)
-    #     I[k], J[k] = g[c][a], g[c][b]
     take = balanced_counts(npairs.astype(np.int64), cap)
     I, J = [], []
     for x, k in zip(g, take):
@@ -226,6 +221,7 @@ def random_pairs(clones, n):
 
 
 def auc_less(c, r):
+    """Probability that a clonal distance is smaller than a random one (1 - U / (n_c n_r) of the one-sided Mann-Whitney test) and its p-value."""
     u = mannwhitneyu(c, r, alternative="less")
     return 1.0 - u.statistic / (len(c) * len(r)), u.pvalue    # P(clonal < random)
 
@@ -264,6 +260,7 @@ def group_stats(P, K, idx, clones, label):
 
 
 
+# %% Run
 # ----------------------------------------------------------------------------- PeTrace: sister pairs from the lineage trees
 PETRACE_DAYS = ["E7.5", "E8.0", "E8.5", "E9.0", "E9.5"]
 
@@ -293,6 +290,7 @@ def petrace_sister_pairs(day, cells):
 
 
 def analyse_petrace_sisters(name):
+    """Pair distances of PeTrace sister groups of one day: all PCs and the elbow PCs for sister pairs against random pairs, per cell type; returns the rows and the pair table."""
     day = name[len("PeTrace_"):]
     global KE
     z = np.load(f"{PCA_DIR}/{name}_pca5k.npz", allow_pickle=True)
@@ -312,7 +310,6 @@ def analyse_petrace_sisters(name):
         if len(sel) < MIN_PAIRS or len(pool) < 2:
             continue
         navail = len(sel)
-        # used = sel if navail <= CAP else rng.choice(sel, size=CAP, replace=False)      # random subsample of ALL sister pairs   [2026-10-23 replaced: group-balanced]
         if navail <= CAP:
             used = sel
         else:                                               # every sister group represented before any group gives a second pair
@@ -357,6 +354,7 @@ def pdist_meta_celltype(name, cells):
 
 # ----------------------------------------------------------------------------- run
 def analyse(name):
+    """Pair distances of one dataset from its PCA: clonal (clone-balanced) against random pairs per sample and cell type, with the median, AUC and test; writes the summary and the pair tables."""
     z = np.load(f"{PCA_DIR}/{name}_pca5k.npz", allow_pickle=True)
     cells, P = z["cells"].astype(str), z["pca"].astype(np.float32)
     global KE
@@ -377,7 +375,6 @@ def analyse(name):
             for ct, gg in groups:
                 if len(gg) < MIN_PAIRS:
                     continue
-                # gg = gg.iloc[:CAP]   [2026-10-23 replaced: the first CAP rows were not a random choice; each sister pair is its own clone]
                 gg = gg if len(gg) <= CAP else gg.iloc[np.sort(rng.choice(len(gg), size=CAP, replace=False))]
                 a, b = pos[gg["cell_A"]].to_numpy(), pos[gg["cell_B"]].to_numpy()
                 n = len(a)
@@ -456,6 +453,7 @@ PALETTE = {"clonal pairs": "lightgray", "random pairs": "gray"}
 
 
 def get_significance_symbol(pval):
+    """Significance label of a p-value: ns above 0.05, then *, **, *** and ****."""
     if pval > 0.05:
         return "ns"
     elif pval <= 0.0001:
@@ -491,6 +489,7 @@ def _panel(ax, d, title, ylim_top, col="dist_K", ylab=None):
 
 
 def _save(fig, stem):
+    """Save ``fig`` as PDF, SVG and PNG with the stem ``stem`` and close it."""
     for ext in ("pdf", "svg"):
         fig.savefig(f"{stem}.{ext}", format=ext, bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True)
     fig.savefig(f"{stem}.png", dpi=130, bbox_inches="tight", facecolor="white")
@@ -498,6 +497,7 @@ def _save(fig, stem):
 
 
 def _grid(n, ncol_max=4, w=4.6, h=6.0):
+    """Grid of ``n`` panels (at most ``ncol_max`` columns) with a shared y axis; returns the figure, the flat axes and the number of rows."""
     ncol = min(n, ncol_max)
     nrow = int(np.ceil(n / ncol))
     fig, axes = plt.subplots(nrow, ncol, figsize=(w * ncol, h * nrow), sharey=True, squeeze=False)
@@ -505,6 +505,7 @@ def _grid(n, ncol_max=4, w=4.6, h=6.0):
 
 
 def _legend(fig):
+    """Figure legend with the colours of the pair types."""
     handles = [plt.Rectangle((0, 0), 1, 1, fc=c, ec="black", lw=0.8) for c in PALETTE.values()]
     fig.legend(handles, list(PALETTE), loc="upper center", bbox_to_anchor=(0.5, 0.955), ncol=2, frameon=False)
 
@@ -565,6 +566,7 @@ def replot(name):
 
 
 def combine():
+    """Combine the per-dataset summaries into ALL_datasets_pair_distance_summary.csv."""
     fr = [pd.read_csv(f"{PD_DIR}/{f}") for f in sorted(os.listdir(PD_DIR)) if f.endswith("_pair_distance_summary.csv") and not f.startswith("ALL") and f[:-len("_pair_distance_summary.csv")] not in EXCLUDE_FROM_COMBINED]
     if fr:
         pd.concat(fr).to_csv(f"{PD_DIR}/.ALL_tmp.csv", index=False)
@@ -572,6 +574,7 @@ def combine():
         print(f"combined {len(fr)} datasets", flush=True)
 
 
+# %% Main
 if __name__ == "__main__":
     a = sys.argv[1:]
     skip_combine = "--no-combine" in a          # parallel runs: combine once at the end

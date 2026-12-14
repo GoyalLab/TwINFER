@@ -13,7 +13,7 @@ Pairs    : candidate_mode = chipatlas  the ChIP-Atlas pairs of the unit's class 
                                        input_folder/TF_names_v_1.01.txt
                            file         a given TF<TAB>gene list (input_folder/<candidate_file>; FM01: yscher's epidermis list)
                            all_pairs    every pair of the detected genes (SpaceBar panel)
-Output   : analysis_data/covariance_decomposition/<unit>/pairs.csv.gz   one row per pair: TF, gene, rho, S, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s,
+Output   : analysis_data/covariance_decomposition/<unit>/pairs.csv.gz   one row per pair: TF, gene, rho, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s,
                                        sigma_D, z_rho, z_rho_s, z_rho_Delta, q_rho, q_rho_Delta, inference_scenario (1 nothing, 2 regulation, 3 regulation + heterogeneity,
                                        4 heterogeneity; z_rho significant when its Benjamini-Hochberg q-value over all candidate pairs of the
                                        unit is <= 0.05, |z_rho_s| > 2.326, z_rho_Delta significant when its BH q-value over the pairs with significant
@@ -25,6 +25,8 @@ Memory   : the regulator / target blocks are processed in chunks whose size is c
            array stays below --chunk-memory-gb; large units (Watermelon, LARRY day 6, CellTag3) need a batch job (run_covariance_decomposition.sbatch).
 Requires : numpy, pandas, scipy, h5py, anndata; the twinfer package (pip install -e package/; REMINDER: becomes `pip install twinfer`).
 """
+# %% Imports
+import sys
 import argparse
 import json
 import os
@@ -33,18 +35,17 @@ import time
 import numpy as np
 import pandas as pd
 
-# [2026-10-23 replaced: q_values_of_z_rho added]
-# from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, clone_twin_stats_matrix
 from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, clone_twin_stats_matrix, q_values_of_z_rho, q_values_of_z_rho_Delta
 from download_chipatlas_targets import cache_path
 
 import real_data_units as units
 
-# KEYS = ["rho", "S", "C", "U", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_C", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta"]   # [2026-11-18 renamed: C -> rho_s]
-KEYS = ["rho", "S", "rho_s", "U", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta"]
+# %% Settings
+KEYS = ["rho", "rho_s", "U", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta"]
 log = lambda *m: print(time.strftime("%H:%M:%S"), *m, flush=True)
 
 
+# %% Functions
 def candidate_pairs(row, genes, detected_tf, detected_gene, input_dir):
     """DataFrame (TF, gene) of the candidate pairs of the unit, restricted to detected genes / TFs, without self pairs."""
     if row["candidate_mode"] == "all_pairs":
@@ -74,8 +75,9 @@ def chunk_sizes(clone, memory_gb):
     return min(100, columns), min(300, max(1, 3 * columns)), int(n_pairs)
 
 
+# %% Main
 if __name__ == "__main__":
-    root = os.environ.get("TWINFER_PROJECT_ROOT", "/gpfs/projects/b1255/hzhang/TwINFER_KA")
+    root = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
     figure = os.path.join(root, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()
     ap.add_argument("--unit", required=True)
@@ -114,8 +116,6 @@ if __name__ == "__main__":
     result = pairs.copy()
     for key in KEYS:
         result[key] = stats[key][ti, gj]
-    # [2026-10-23 replaced: z_rho tested with BH over all candidate pairs of the unit (user's rule for real data)]
-    # result["inference_scenario"] = classify_inference_scenario(result["z_rho"], result["z_rho_s"], result["z_rho_delta"])
     result["q_rho"] = q_values_of_z_rho(result["z_rho"])
     result["q_rho_Delta"] = q_values_of_z_rho_Delta(result["z_rho_Delta"], result["z_rho"])
     result["inference_scenario"] = classify_inference_scenario(result["z_rho"], result["z_rho_s"], result["z_rho_Delta"], correction="bh")

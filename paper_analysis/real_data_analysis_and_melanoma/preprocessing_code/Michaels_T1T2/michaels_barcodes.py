@@ -19,15 +19,19 @@ threshold are the ones the paper states.
     6. a cell-barcode/lineage-barcode pair needs >= 2 counts, on different UMIs
     7. within a cell, barcodes under 50% of that cell's top barcode count -> discarded
 """
+# %% Imports
 import os,sys,re,gzip,glob,json,collections
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MICHAELS_GEO,MICHAELS_TLB_FASTQ,REBUILD      # noqa: E402
+# %% Settings
 IN=MICHAELS_TLB_FASTQ; OUT=os.path.join(REBUILD,"Michaels_T1T2","clones")      # TLB amplicon FASTQs (raw_data link); the clone table is written to <REBUILD>, not into yscher's folder
 os.makedirs(OUT,exist_ok=True)
 PAT=re.compile(r"AT([ACGT]{4})CT([ACGT]{4})AC([ACGT]{4})TC([ACGT]{4})GT")
 CB_LEN,UMI_LEN=16,12
+# %% Functions
 def cell_whitelist():
+    """Whitelist of cell barcodes (without the -1 suffix) of T1 and T2 read from the GEO barcode files; maps each barcode to its sample."""
     wl={}
     for s in ("T1","T2"):
         f=glob.glob(f"{MICHAELS_GEO}/*_%s_barcodes.tsv.gz"%s)
@@ -35,6 +39,7 @@ def cell_whitelist():
         with gzip.open(f[0],"rt") as fh:
             for line in fh: wl[line.strip().split("-")[0]]=s
     return wl
+# %% Run
 WL=cell_whitelist()
 print("cell barcodes in the two 10x matrices: %d"%len(WL),flush=True)
 counts=collections.Counter()      # (cb, umi, lb) -> reads
@@ -57,6 +62,7 @@ for r1 in sorted(glob.glob(os.path.join(IN,"*_1.fastq.gz"))):
     print("  %s: %d reads, %d with the construct"%(os.path.basename(r1),nread,nhit),flush=True)
 print("reads: %d; carrying the construct: %d (%.1f%%)"%(nread,nhit,100*nhit/max(nread,1)),flush=True)
 def lev1(a,b):
+    """True if the barcodes ``a`` and ``b`` differ by at most one substitution, insertion or deletion."""
     if a==b: return True
     if abs(len(a)-len(b))>1: return False
     if len(a)==len(b): return sum(x!=y for x,y in zip(a,b))<=1
@@ -83,6 +89,7 @@ cset=set(consensus)
 byfirst=collections.defaultdict(list)
 for lb in consensus: byfirst[lb[:6]].append(lb)
 def rescue(lb):
+    """Rescue a read barcode ``lb`` that is not in the whitelist: substitute one base at every fourth position (the variable positions) to find a whitelisted barcode, else take a consensus barcode within one edit; None if there is none."""
     for i in range(0,len(lb),4):
         for c in "ACGT":
             alt=lb[:i]+c+lb[i+1:]
@@ -125,11 +132,13 @@ for lb,cells in edges.items():
 raw=[c for c in nx.connected_components(G)]
 print("raw clones (connected components): %d"%len(raw),flush=True)
 def degree_filter(H):
+    """Keep only the nodes of the graph ``H`` whose degree is above 55 % of the maximum degree (a graph with fewer than two nodes is returned unchanged)."""
     if H.number_of_nodes()<2: return H
     mx=max(d for _,d in H.degree())
     keep=[n for n,d in H.degree() if d>0.55*mx]
     return H.subgraph(keep).copy()
 def try_cut(H):
+    """Try to split the graph ``H`` into components with a minimum edge cut, then a minimum node cut; returns the parts if the cut separates it, else None (graphs with fewer than 4 nodes are not cut)."""
     if H.number_of_nodes()<4: return None
     n0=H.number_of_nodes()
     for cutter in (nx.minimum_edge_cut,nx.minimum_node_cut):

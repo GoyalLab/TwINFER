@@ -1,8 +1,10 @@
 """Element-wise comparison of the rebuilt DTT files with final_data/DTT_mouse_data."""
+# %% Imports
 import glob, hashlib, json, os, sys
 import numpy as np, pandas as pd, scipy.sparse as sp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import FINAL, REBUILD      # noqa: E402
+# %% Settings
 FIN = os.path.join(FINAL, "DTT_mouse_data"); W = os.path.join(REBUILD, "DTT_mouse")      # final files vs the rebuilt ones in <W>/F
 md5 = lambda p: hashlib.md5(open(p, "rb").read()).hexdigest()
 res = {}
