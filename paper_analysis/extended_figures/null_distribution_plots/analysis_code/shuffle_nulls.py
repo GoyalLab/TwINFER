@@ -1,9 +1,9 @@
-"""Shuffle nulls of the five TwINFER correlations, next to the analytical null SD of each (extended figure: null distributions).
+"""Numerical nulls of the five TwINFER correlations, next to the analytical null SD of each (extended figure: null distributions).
 
-Figure   : extended_figures / null_distribution_plots (histograms of the shuffle null with the analytical normal curve on top).
-Purpose  : check that the analytical standard deviations used by the package (variance="exact", the default) describe the real
-           shuffle nulls. For each scenario and statistic the data are shuffled n_shuffles times, the statistic is recomputed from the
-           shuffled values each time (re-ranked, exactly as the package does), and the draws are saved with the package's sigma.
+Figure   : extended_figures / null_distribution_plots (histograms of the numerical null with the analytical normal curve on top).
+Purpose  : check that the analytical standard deviations used by the package (variance="exact", the default) describe the
+           numerical nulls. For each scenario and statistic the data are resampled n_shuffles times, the statistic is recomputed from the
+           resampled values each time (re-ranked, exactly as the package does), and the draws are saved with the package's sigma.
 rho, rho_s, rho_Delta now use the four Figure 2 scenarios (inference scenarios 1-4); the Figure 3 systems give only the
            cross-time correlations. Before, all five statistics came from the Figure 3 systems (A_B, A_to_B, A_rep_B).
 
@@ -16,20 +16,21 @@ Data
            final_figure_data/causal_direction_inference/simulation_data/merged_12k/<scenario>.tar.gz; time points 1 h and 20 h, split 1 : 1 : 2
            with seed 101010 + system as in merged_replicates_12k.py: the 6000 cross clones (one sister at 1 h, the other at 20 h).
   Gene X = gene_1_mRNA (A), gene Y = gene_2_mRNA (B).
-Statistics (Spearman) and their shuffles:
+Statistics (Spearman) and their nulls:
   rho           S, correlation of X and Y over all twin cells          null: clone re-pairing (Y's twin pairs are permuted among the clones,
                                                                               both sisters move together)          sigma = package sigma_rho
-  rho_s         twin-shared (cross-sister) correlation                  null: the same clone re-pairing           sigma = package sigma_rho_s
+  rho_s         twin-shared (cross-sister) correlation                  null: constrained bootstrap of intact pairs   sigma = package sigma_rho_s
   rho_Delta     correlation of the sister differences                   null: within-clone shuffle (Y's two sisters are swapped
-                                                                              in a random half of the clones)       sigma = exact sigma_D
+                                                                              independently with probability 1/2)       sigma = exact sigma_D
   rho_cross_xy  X(1 h) vs Y(20 h) in the cross group                    null: cross-group re-pairing (the 20 h cells are permuted
   rho_cross_yx  Y(1 h) vs X(20 h) in the cross group                          against the 1 h cells)               sigma = sigma_dag = 1 / sqrt(N_cross - 1)
-  sigma is the package value for the observed data (twin_stats / infer_with_twinfer, variance="exact"). For rho_s it contains the observed S
-  (sqrt((1 + S^2 + h_x h_y) / 2N)), while the re-pairing shuffle has S ~ 0: with a large S (two states) the curve is wider than the shuffles.
-  z_analytical = observed / sigma;  z_shuffle = (observed - mean of the shuffles) / SD of the shuffles. Both are for the plotted statistic
+  sigma is the package value for the observed data (twin_stats / infer_with_twinfer, variance="exact").
+  rho_s_null="constrained_bootstrap" fits zero shared correlation while retaining S, h_x and h_y in the fitted distribution.
+  "pair_permutation" reproduces the old diagnostic that also disrupts S. The other statistics use unchanged random streams.
+  z_analytical = observed / sigma;  z_shuffle = (observed - mean of the draws) / SD of the draws. Both are for the plotted statistic
   itself (the package's z_rho_s also multiplies by sign(S)).
 Check    : the statistics are recomputed by this script's own functions and compared with the package (twin_stats / infer_with_twinfer on the
-           observed data, twin_stats(variance="package") on the first n_checked_against_package shuffles of each kind) and, for the twin
+           observed data, twin_stats(variance="package") on the first n_checked_against_package draws of each kind) and, for the twin
            statistics, with the Figure 2 table; the script stops if any difference exceeds 1e-10.
 
 Inputs   : analysis_code/null_settings.json.
@@ -38,7 +39,7 @@ Outputs  : final_figure_data/extended_figures/null_distribution_plots/analysis_d
              null_summary.csv         scenario, figure, replicate, statistic, observed, sigma_analytical, z_analytical, null_mean, null_sd,
                                       z_shuffle, sd_ratio (shuffle SD / sigma), fraction of draws beyond +-1.96 sigma, N, n_shuffles,
                                       median of the observed value over the 100 replicates / systems of the figure
-Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
+Requires : numpy, pandas, scipy, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
 Runtime  : ~5-10 min on 3 cores (reading the archives up to the chosen replicate dominates).
 Usage    : python shuffle_nulls.py
 """
@@ -51,6 +52,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+from twinfer.inference.shared_null import bootstrap_rho_s
 from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, infer_with_twinfer, twin_stats
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -104,10 +106,12 @@ def check(name, mine, reference):
 
 
 def summary_rows(scenario, figure, replicate, observed, sigmas, draws, n_units):
-    """One summary row per statistic: observed value, analytical sigma and z, mean and SD of the shuffle draws, shuffle z, SD ratio and fraction of draws beyond 1.96 sigma."""
+    """One summary row per statistic: observed value, analytical sigma and z, mean and SD of the null draws, numerical z, SD ratio and fraction of draws beyond 1.96 sigma."""
     rows = []
     for s, d in draws.items():
         sd = d.std(ddof=1)
+        if not np.isfinite(sd) or sd <= 0:
+            raise ValueError(f"{scenario}: cannot standardize {s} with null SD {sd}")
         rows.append(dict(scenario=scenario, figure=figure, replicate=replicate, statistic=s, observed=observed[s], sigma_analytical=sigmas[s],
                          z_analytical=observed[s] / sigmas[s], null_mean=d.mean(), null_sd=sd, z_shuffle=(observed[s] - d.mean()) / sd,
                          sd_ratio=sd / sigmas[s], frac_beyond_1p96_sigma=np.mean(np.abs(d) > 1.96 * sigmas[s]), N=n_units, n_shuffles=len(d)))
@@ -120,8 +124,49 @@ def long_draws(scenario, draws):
 
 
 # ---------------------------------------------------------------- Figure 2: rho, rho_s, rho_Delta
+def twin_draws(x_tw, y_tw, settings):
+    """Numerical nulls for one gene pair. Keep legacy permutations reproducible."""
+    n_twins = len(x_tw)
+    method = settings["twin_statistics"].get("rho_s_null", "constrained_bootstrap")
+    seed, n = settings["shuffle_seed"], settings["n_shuffles"]
+    n_check = min(n, settings["n_checked_against_package"])
+    draws = {s: np.empty(n) for s in TWIN_STATISTICS}
+    info = {"null_method": method}
+    worst = 0.
+    if method == "constrained_bootstrap":
+        draws["rho_s"], p, error = bootstrap_rho_s(x_tw, y_tw, n, seed)
+        info.update(constraint_error=error, weight_ess=1/(p @ p), max_pair_probability=p.max())
+        # Independently expand the first draws and compare to the package's raw-data statistic.
+        replay = np.random.default_rng(seed)
+        for k in range(n_check):
+            counts = replay.multinomial(n_twins, p)
+            idx = np.repeat(np.arange(n_twins), counts)
+            ref = twin_stats(x_tw[idx], y_tw[idx], variance="package", warn=False)
+            worst = max(worst, check(f"bootstrap {k} rho_s", draws["rho_s"][k], ref["rho_s"]))
+    elif method != "pair_permutation":
+        raise ValueError(f"Unknown rho_s_null: {method}")
+
+    rng = np.random.RandomState(seed)
+    for k in range(n):
+        y_repaired = y_tw[rng.permutation(n_twins)]
+        draws["rho"][k], old_shared, _ = twin_correlations(x_tw, y_repaired)
+        if method == "pair_permutation":
+            draws["rho_s"][k] = old_shared
+        flip = rng.rand(n_twins) < 0.5
+        y_swapped = np.where(flip[:, None], y_tw[:, ::-1], y_tw)
+        _, _, draws["rho_Delta"][k] = twin_correlations(x_tw, y_swapped)
+        if k < n_check:
+            ref_r = twin_stats(x_tw, y_repaired, variance="package", warn=False)
+            ref_d = twin_stats(x_tw, y_swapped, variance="package", warn=False)
+            worst = max(worst, check(f"shuffle {k} rho", draws["rho"][k], ref_r["rho"]),
+                        check(f"shuffle {k} rho_Delta", draws["rho_Delta"][k], ref_d["r_delta"]))
+            if method == "pair_permutation":
+                worst = max(worst, check(f"shuffle {k} rho_s", old_shared, ref_r["rho_s"]))
+    return draws, info, worst
+
+
 def twin_job(job):
-    """Twin-statistics job of one scenario (Figure 2 system): score the system with the package, check it against the analytical values, and draw the within-clone shuffle null of each statistic."""
+    """Twin-statistics job of one scenario (Figure 2 system): score the system with the package, check it against the analytical values, and draw the numerical null of each statistic."""
     scenario, settings = job
     ts = settings["twin_statistics"]
     rep, n_twins = ts["replicates"][scenario], ts["n_twins"]
@@ -145,27 +190,24 @@ def twin_job(job):
                     check(f"{scenario} Fig 2 table {s}", observed[s], row[TWIN_COLUMNS[s][0]]),
                     check(f"{scenario} Fig 2 table sigma {s}", sigmas[s], row[TWIN_COLUMNS[s][1]])) for s in TWIN_STATISTICS)
 
-    rng = np.random.RandomState(settings["shuffle_seed"])
-    n = settings["n_shuffles"]
-    draws = {s: np.empty(n) for s in TWIN_STATISTICS}
-    for k in range(n):
-        # clone re-pairing: Y's twin pairs (both sisters together) go to random other clones -> rho, rho_s
-        y_repaired = y_tw[rng.permutation(n_twins)]
-        draws["rho"][k], draws["rho_s"][k], _ = twin_correlations(x_tw, y_repaired)
-        # within-clone shuffle: Y's two sisters swapped in a random half of the clones -> rho_Delta
-        flip = rng.rand(n_twins) < 0.5
-        y_swapped = np.where(flip[:, None], y_tw[:, ::-1], y_tw)
-        _, _, draws["rho_Delta"][k] = twin_correlations(x_tw, y_swapped)
-        if k < settings["n_checked_against_package"]:
-            ref_r = twin_stats(x_tw, y_repaired, variance="package")
-            ref_d = twin_stats(x_tw, y_swapped, variance="package")
-            worst = max(worst, check(f"{scenario} shuffle {k} rho", draws["rho"][k], ref_r["rho"]),
-                        check(f"{scenario} shuffle {k} rho_s", draws["rho_s"][k], ref_r["rho_s"]),
-                        check(f"{scenario} shuffle {k} rho_Delta", draws["rho_Delta"][k], ref_d["r_delta"]))
-    print(f"{scenario} (Fig 2, replicate {rep}, {n_twins} twin pairs): {n} shuffles, own functions = package / Fig 2 table to {worst:.1e}", flush=True)
+    try:
+        draws, info, draw_error = twin_draws(x_tw, y_tw, settings)
+    except ValueError as exc:
+        raise ValueError(f"{scenario}, replicate {rep}: {exc}") from exc
+    worst = max(worst, draw_error)
+    print(f"{scenario} (Fig 2, replicate {rep}, {n_twins} twin pairs): {settings['n_shuffles']} draws, "
+          f"rho_s: {info['null_method']}, own functions = package / Fig 2 table to {worst:.1e}", flush=True)
     median = {s: table.loc[(table.scenario == scenario) & (table.N == n_twins), TWIN_COLUMNS[s][0]].median() for s in TWIN_STATISTICS}
     rows = summary_rows(scenario, "heterogeneity_vs_regulation", rep, observed, sigmas, draws, n_twins)
     for r in rows:
+        if r["statistic"] == "rho_s":
+            r.update(info)
+            # Keep the plotted correlation on its original axis. Also report the
+            # sign convention used by twin_stats for testing concordance with rho.
+            r["z_rho_s_analytical"] = package["z_rho_s"]
+            r["z_rho_s_numerical"] = np.sign(S) * r["z_shuffle"]
+        else:
+            r["null_method"] = "pair_permutation" if r["statistic"] == "rho" else "within_pair_swap"
         r["median_observed_100_replicates"] = median[r["statistic"]]
     return long_draws(scenario, draws), rows
 
@@ -207,6 +249,7 @@ def cross_job(job):
     fig3 = pd.read_csv(FIG3_TABLE)
     rows = summary_rows(scenario, "causal_direction_inference", system, observed, sigmas, draws, n_cross)
     for r in rows:
+        r["null_method"] = "cross_time_permutation"
         r["median_observed_100_replicates"] = fig3.loc[fig3.scenario == scenario, CROSS_COLUMNS[r["statistic"]][0]].median()
         check(f"{scenario} Fig 3 table {r['statistic']}", r["observed"],
               fig3.loc[(fig3.scenario == scenario) & (fig3.rep == system), CROSS_COLUMNS[r["statistic"]][0]].iloc[0])

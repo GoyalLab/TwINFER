@@ -49,3 +49,14 @@ sbatch paper_analysis/extended_figures/drift_simulation/analysis_code/run_drift_
 # 3. plots
 python paper_analysis/extended_figures/drift_simulation/plot_code/plot_drift_simulation.py
 ```
+
+
+## Fixed-k comparison
+
+Both the drift and two-state runs use the same score function. The analytic SD
+of L under re-pairing is `sqrt(var(e) * var(target) / (m - 1))`, with divisor m
+in both variances. The target ranks are standardized, but the residual e can
+have a different variance. The analysis saves this SD as `L_<d>_formula_sd`
+and divides the signed L by it in `z_L_<d>_formula`. Re-run the analysis to
+regenerate these columns. The plots continue to use `z_L_<d>_shuffle`.
+This calculation conditions on k and excludes uncertainty in its estimation.

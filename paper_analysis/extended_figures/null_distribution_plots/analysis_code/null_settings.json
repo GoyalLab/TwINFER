@@ -4,6 +4,7 @@
     "_comment": "Figure 2 (heterogeneity_vs_regulation): N twin pairs at 20 h of one 6,000-clone replicate, chosen exactly as in twin_covariance_decomposition_z_scores.py. Replicates (user 2026-11-29: chosen to show the expected inference scenario): each matches its scenario's pattern (|z| above 1.96 / 2.326 / 1.96) and is the closest such replicate to the scenario's medians of (z_rho, z_rho_s, z_rho_Delta) at N = 3000.",
     "scenarios": ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"],
     "replicates": {"A_B (single state)": 66, "A_to_B (single state)": 66, "A_to_B (two states)": 74, "A_B (two states)": 50},
+    "rho_s_null": "constrained_bootstrap",
     "n_twins": 3000
   },
   "cross_time": {

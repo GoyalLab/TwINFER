@@ -1,4 +1,4 @@
-"""Histograms of the shuffle nulls with the analytical null curve and the observed value (extended figure: null distributions).
+"""Histograms of the numerical nulls with the analytical null curve and the observed value (extended figure: null distributions).
 
 Figure   : extended_figures / null_distribution_plots.
 Produces : final_plots/extended_figures/null_distribution_plots/null_distribution_<metric>.pdf, one per metric
@@ -7,7 +7,7 @@ Produces : final_plots/extended_figures/null_distribution_plots/null_distributio
            rho_cross: the three Figure 3 scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y, user 2026-11-29).
            Above each panel a framed legend: scenario, observed value, threshold, analytical z and shuffle z.
 
-Panel    : grey bars    the shuffle draws (number of shuffles per bin; bin width = sigma / BINS_PER_SIGMA)
+Panel    : grey bars    the null draws (number of draws per bin; bin width = sigma / BINS_PER_SIGMA)
            black curve  the analytical null Normal(0, sigma) scaled to counts: n_shuffles x bin width x pdf(x; 0, sigma), so the curve
                         sits on the bar tops when the analytical sigma is right
            solid line   the observed value of the same system (scenario colour), with its z = observed / sigma written in the panel
@@ -143,7 +143,7 @@ def histogram(values, sigma):
 
 
 def main():
-    """Save the plot data (histograms, normal curves, lines) and draw one panel per statistic and scenario: histogram of the shuffle draws with the analytical normal curve."""
+    """Save the plot data (histograms, normal curves, lines) and draw one panel per statistic and scenario: histogram of the null draws with the analytical normal curve."""
     os.makedirs(OUT_DIR, exist_ok=True)
     os.makedirs(PLOT_DATA_DIR, exist_ok=True)
     draws = pd.read_csv(os.path.join(ANALYSIS_DIR, "null_shuffle_draws.csv"))
@@ -162,7 +162,7 @@ def main():
             curve_rows.append(pd.DataFrame(dict(scenario=scenario, statistic=stat, x=x, expected_count=n * width * norm.pdf(x, 0, sigma))))
             t = THRESHOLD_Z[stat]
             line_rows.append(dict(scenario=scenario, statistic=stat, replicate=s.replicate, observed=s.observed, z_analytical=s.z_analytical,
-                                  z_shuffle=s.z_shuffle, sigma=sigma, null_mean=s.null_mean, null_sd=s.null_sd, threshold_z=t,
+                                  null_method=s.get("null_method", "unspecified"), z_shuffle=s.z_shuffle, sigma=sigma, null_mean=s.null_mean, null_sd=s.null_sd, threshold_z=t,
                                   threshold_low=-t * sigma, threshold_high=t * sigma, n_shuffles=n, bin_width=width, sd_ratio=s.sd_ratio))
     hist, curve, lines = pd.concat(hist_rows, ignore_index=True), pd.concat(curve_rows, ignore_index=True), pd.DataFrame(line_rows)
     hist.to_csv(os.path.join(PLOT_DATA_DIR, "null_histogram_plot_data.csv"), index=False)
@@ -214,7 +214,7 @@ def main():
             ax.yaxis.set_major_locator(FixedLocator(REF_Y_TICKS))
             ax.set_xlabel(GRID_XLABELS[stat], labelpad=1.0)
             if col == 0:
-                ax.set_ylabel("number of\nshuffles", labelpad=1.5, linespacing=1.0)
+                ax.set_ylabel("number of\nnull draws", labelpad=1.5, linespacing=1.0)
             ax.set_title(REF_TITLES[stat][lay["panels"][i]], fontsize=8, pad=2)
             entries = [Line2D([], [], color=colour, linewidth=0.75, label=f"observed {GRID_SYMBOLS[stat]} = {l.observed:.3f}"),
                        Line2D([], [], color="black", linewidth=0.5, linestyle=(0, (3, 2)), label=rf"threshold = $\pm${l.threshold_high:.3f}"),

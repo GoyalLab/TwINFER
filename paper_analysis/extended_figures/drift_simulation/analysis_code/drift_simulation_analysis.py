@@ -17,7 +17,7 @@ Per network (one SLURM array task each, settings in drift_settings.json):
        k(x -> y) = rho_s(t_a) / h_y(t_a) if Y is heritable at t_a (one-sided p of h_y with s = 1 / sqrt(N_a), BH over the two genes,
                    q <= heritable_fdr), else 0
        L(x -> y) = rho_dag(x -> y) - k(x -> y) rho_dag(y -> y)       (rho_dag(y -> y) = Y(t_a) vs Y(t_b) over the cross pairs)
-       z_L_formula = sign(rho(t_b)) L sqrt(m - 1)                     (as every endo2 result)
+       z_L_formula = sign(rho(t_b)) L / sqrt(Var_m(e) Var_m(target) / (m - 1)), conditional on fixed k
        z_L_shuffle = sign(rho(t_b)) (L - mean) / SD over n_shuffles re-pairings of the cross group (the t_b cells permuted against the
                      t_a cells, k fixed: the scramble of direction_pipeline_endo2.py)
      The same re-pairings give a shuffle z of rho_dag (check of the exact SD; sd_ratio columns).
@@ -55,6 +55,14 @@ def standardised_ranks(v):
     """Ranks of v (average ties), centred and divided by their population SD: mean(z z') = Spearman correlation."""
     r = average_rank(v)
     return (r - r.mean()) / r.std()
+
+
+def fixed_k_sd(residual, target):
+    """Permutation SD of mean(residual * target[perm]) for fixed k and ranks."""
+    m = len(residual)
+    if m < 2 or m != len(target):
+        raise ValueError("Expected at least two matching observations.")
+    return np.sqrt(np.var(residual, ddof=0) * np.var(target, ddof=0) / (m - 1))
 
 
 def trajectories(network, table):
@@ -121,13 +129,15 @@ def score(network, system, table):
                rho_dag_xx=rho_dag["xx"], rho_dag_yy=rho_dag["yy"])
     for d in ("xy", "yx"):
         nd, nl = null[f"dag_{d}"], null[f"L_{d}"]
+        sd_L = fixed_k_sd(e[d], target[d])
         row.update({f"rho_dag_{d}": rho_dag[d], f"z_dag_{d}": pkg[f"z_dag_{d}"],
                     f"z_dag_{d}_shuffle": (rho_dag[d] - nd.mean()) / nd.std(ddof=1),
                     f"sd_ratio_dag_{d}": nd.std(ddof=1) * np.sqrt(m - 1),            # shuffle SD / exact SD (1 / sqrt(m - 1)) for standardised ranks
                     f"k_{d}": k[d], f"L_{d}": L[d],
-                    f"z_L_{d}_formula": sign_tb * L[d] * np.sqrt(m - 1),
+                    f"L_{d}_formula_sd": sd_L,
+                    f"z_L_{d}_formula": sign_tb * L[d] / sd_L if sd_L > 0 else np.nan,
                     f"L_{d}_null_mean": nl.mean(), f"L_{d}_null_sd": nl.std(ddof=1),
-                    f"z_L_{d}_shuffle": sign_tb * (L[d] - nl.mean()) / nl.std(ddof=1),
+                    f"z_L_{d}_shuffle": sign_tb * (L[d] - nl.mean()) / nl.std(ddof=1) if nl.std(ddof=1) > 0 else np.nan,
                     f"p_L_{d}_shuffle": (1 + np.sum(np.abs(nl - nl.mean()) >= abs(L[d] - nl.mean()))) / (n_sh + 1)})
     row["n_shuffles"] = n_sh
     return row
