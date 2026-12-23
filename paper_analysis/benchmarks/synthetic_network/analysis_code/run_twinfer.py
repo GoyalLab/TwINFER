@@ -1,6 +1,6 @@
 """Run TwINFER on the synthetic-network simulations: one score per gene pair for every simulation.
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Every simulation file (6000 clones = twin pairs) is scored twice with twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer,
@@ -42,7 +42,8 @@ import pandas as pd
 
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, infer_with_twinfer, twin_stats, jackknife_covariance_rho_dag_rho_s, z_rho_dag_minus_rho_s
+from twinfer.inference.covariance_decomposition_z_scores import _split_clones, infer_with_twinfer, twin_stats
+from twinfer.inference.direction_jackknife import benchmark_direction_scores
 # %% Settings
 VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / package); set in main(), inherited by the workers
 from twinfer.utils.paths import get_data_root
@@ -66,20 +67,6 @@ def simulation_files(sim_dir, input_dir):
     return out
 
 
-def direction_test_exact(R1, R2, st, pairs, cross_ids, twin_ids):
-    """variance="exact": exact re-pairing SD of rho_cross (standardised ranks of the m cross clones: 1 / sqrt(m - 1)), package SD of
-    rho_s (twin_stats), delete-one-clone jackknife covariance of the two (0: the cross clones and the twin pairs at t2 are different clones and
-    are ranked separately, so the covariance term vanishes; jackknife_covariance_rho_dag_rho_s checks this) and
-    z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / sqrt(sd_cross^2 + sigma_rho_s^2 - 2 sign sign cov) (package z_rho_dag_minus_rho_s)."""
-    m = len(R1); sd = 1 / np.sqrt(m - 1); cov = jackknife_covariance_rho_dag_rho_s(cross_ids, None, twin_ids, None)
-    out = {k: [] for k in ("sigma_cross_12", "sigma_cross_21", "sigma_rho_s", "cov_dir_12", "cov_dir_21", "z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21")}
-    for (a, b), q in zip(pairs, st):
-        sc, rs = q.get("sigma_rho_s", np.nan), q.get("rho_s", np.nan)
-        r12, r21 = (R1[:, a] * R2[:, b]).mean(), (R1[:, b] * R2[:, a]).mean()
-        out["sigma_cross_12"].append(sd); out["sigma_cross_21"].append(sd); out["sigma_rho_s"].append(sc)
-        out["cov_dir_12"].append(cov); out["cov_dir_21"].append(cov)
-        out["z_rho_dag_minus_rho_s_12"].append(z_rho_dag_minus_rho_s(r12, rs, sd, sc, cov)); out["z_rho_dag_minus_rho_s_21"].append(z_rho_dag_minus_rho_s(r21, rs, sd, sc, cov))
-    return out
 
 
 def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
@@ -102,9 +89,9 @@ def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
     st = [twin_stats(X[:, :, a], X[:, :, b], variance=VARIANCE, warn=False) if X[:, :, a].std() and X[:, :, b].std() else dict(rho_s=np.nan, rho=np.nan, z_rho_s=np.nan) for a, b in pairs]
     frame = pd.DataFrame({"gene_x": [genes[a] for a, _ in pairs], "gene_y": [genes[b] for _, b in pairs], "rho_cross_12": [C[a, b] for a, b in pairs], "rho_cross_21": [C[b, a] for a, b in pairs],
                           "rho_s": [q["rho_s"] for q in st], "rho": [q["rho"] for q in st], "z_rho_s": [q["z_rho_s"] for q in st]})
-    if VARIANCE == "exact":  # exact direction test (package z_rho_dag_minus_rho_s)
+    if VARIANCE == "exact":  # S13, shared with the package
         with np.errstate(all="ignore"):
-            for k, v in direction_test_exact(R1, R2, st, pairs, cross, twin_b).items():
+            for k, v in benchmark_direction_scores(R1, R2, X, st, pairs, cross, twin_b).items():
                 frame[k] = v
     return frame
 

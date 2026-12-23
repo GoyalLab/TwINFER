@@ -1,6 +1,6 @@
 """Same as twin_cross_correlation_z_scores_motifs.py, but with 12,000 clones per system: two replicates are merged (identifying_motifs).
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Figure   : identifying_motifs (fan-out, feed-forward loop, regulated mutual; genes 1, 2, 3), 12,000-clone version.
@@ -17,7 +17,7 @@ All clones: --time-points 20 scores all 12,000 twin pairs at t2 (no cross group,
 100 systems per motif (--n-systems 100, the default): feed-forward and mutual regulation = 50 merged 6k pairs (rep 0-49, the rows of
            the earlier 50-system file) + the 50 real 12,000-clone simulations of simulation_data/motifs_12k_clones (rep 50-99); fan-out = 100 merged
            6k pairs (replicates 0-199). Columns source (merged_6k / simulated_12k) and source_reps tell which. --reps is no longer used.
-Direction test: the package's z_rho_dag_minus_rho_s_xy / z_rho_dag_minus_rho_s_yx (exact variance). The recomputed rho_dag and rho_s are checked against the package's values (check_split).
+Direction test: the package's z_rho_dag_minus_rho_s_xy / z_rho_dag_minus_rho_s_yx (jackknife SE). The recomputed rho_dag and rho_s are checked against the package's values (check_split).
 Usage    : python twin_cross_correlation_z_scores_motifs_12k.py [--n-systems 100] [--jobs 16] [--time-points 1 20 | 20]
 """
 # %% Imports

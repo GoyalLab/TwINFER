@@ -24,6 +24,26 @@
 ```
 
 ```{eval-rst}
+.. currentmodule:: twinfer.inference.shared_null
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   bootstrap_rho_s
+```
+
+```{eval-rst}
+.. currentmodule:: twinfer.inference.direction_jackknife
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   corrected_cross_jackknife
+```
+
+```{eval-rst}
 .. currentmodule:: twinfer.inference.ranked_edges
 
 .. autosummary::

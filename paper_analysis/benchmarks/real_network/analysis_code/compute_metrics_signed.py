@@ -45,7 +45,7 @@ def twinfer_items(z, design):
                 out[(a, b)] = (abs(r12), 1 if r12 >= 0 else -1)
                 out[(b, a)] = (abs(r21), 1 if r21 >= 0 else -1)
         return out
-    if "z_rho_dag_minus_rho_s_12" in z:  # direction test z_rho_dag_minus_rho_s ranks (exact variance), sign of rho_cross (user)
+    if "z_rho_dag_minus_rho_s_12" in z:  # S13 jackknife scores ranked using the sign of rho_cross
         for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
             if np.isfinite(d12) and np.isfinite(d21):
                 out[(a, b)] = (d12, 1 if r12 >= 0 else -1)

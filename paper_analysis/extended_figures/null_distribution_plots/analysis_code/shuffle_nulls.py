@@ -25,7 +25,7 @@ Statistics (Spearman) and their nulls:
   rho_cross_xy  X(1 h) vs Y(20 h) in the cross group                    null: cross-group re-pairing (the 20 h cells are permuted
   rho_cross_yx  Y(1 h) vs X(20 h) in the cross group                          against the 1 h cells)               sigma = sigma_dag = 1 / sqrt(N_cross - 1)
   sigma is the package value for the observed data (twin_stats / infer_with_twinfer, variance="exact").
-  rho_s_null="constrained_bootstrap" fits zero shared correlation while retaining S, h_x and h_y in the fitted distribution.
+  rho_s_null="constrained_bootstrap" targets (0, f*S, h_x, h_y) with f=1 whenever the full fit succeeds.
   "pair_permutation" reproduces the old diagnostic that also disrupts S. The other statistics use unchanged random streams.
   z_analytical = observed / sigma;  z_shuffle = (observed - mean of the draws) / SD of the draws. Both are for the plotted statistic
   itself (the package's z_rho_s also multiplies by sign(S)).
@@ -134,8 +134,8 @@ def twin_draws(x_tw, y_tw, settings):
     info = {"null_method": method}
     worst = 0.
     if method == "constrained_bootstrap":
-        draws["rho_s"], p, error = bootstrap_rho_s(x_tw, y_tw, n, seed)
-        info.update(constraint_error=error, weight_ess=1/(p @ p), max_pair_probability=p.max())
+        draws["rho_s"], p, _, fit = bootstrap_rho_s(x_tw, y_tw, n, seed, return_info=True)
+        info.update(fit)
         # Independently expand the first draws and compare to the package's raw-data statistic.
         replay = np.random.default_rng(seed)
         for k in range(n_check):
@@ -205,7 +205,8 @@ def twin_job(job):
             # Keep the plotted correlation on its original axis. Also report the
             # sign convention used by twin_stats for testing concordance with rho.
             r["z_rho_s_analytical"] = package["z_rho_s"]
-            r["z_rho_s_numerical"] = np.sign(S) * r["z_shuffle"]
+            if info["null_method"] == "pair_permutation":
+                r["z_rho_s_numerical"] = np.sign(S) * r["z_shuffle"]
         else:
             r["null_method"] = "pair_permutation" if r["statistic"] == "rho" else "within_pair_swap"
         r["median_observed_100_replicates"] = median[r["statistic"]]

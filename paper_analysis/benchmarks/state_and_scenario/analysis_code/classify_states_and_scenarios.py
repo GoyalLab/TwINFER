@@ -1,6 +1,6 @@
 """Gene states (bimodal / shoulder / unimodal) and TwINFER inference scenarios of every gene pair, for the synthetic and the real benchmark networks.
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Design: 6,000 clones = 12,000 cells at 20 h after the division (synthetic: the 6k-clone simulations; real: the first 6,000 clones of the seed-101010 permutation of the rule-model

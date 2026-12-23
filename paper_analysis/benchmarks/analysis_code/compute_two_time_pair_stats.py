@@ -1,6 +1,6 @@
 """Pair statistics on the 20 h cells of the TWO-TIME-POINT split (the clone split behind the directed scores): Spearman correlation and the TwINFER scenario of every gene pair, synthetic and real networks.
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 The split is the one of run_twinfer.py (synthetic: RandomState(101010) + twinfer _split_clones (1,1,2) of the sorted clone ids, sister at 1 h of every cross clone drawn with rng.randint(1, 3); real: default_rng(101010) permutation of the clone ids,
 first 12,000 clones, N/4 twins at 1 h | N/4 twins at 20 h | N/2 cross clones, cross clone = sister 1 at 1 h and sister 2 at 20 h).

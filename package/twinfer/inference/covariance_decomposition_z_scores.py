@@ -80,9 +80,8 @@ Variance (`variance=`, every function that returns z-scores):
               of shuffles, 1e4 up to max_shuffles = 1e5 by default; B_rho_Delta = shuffles used, 0 for the normal p). Benjamini-Hochberg and the
               inference scenario use p_rho_Delta. Cross-time correlation: z_dag = rho_dag / sigma_dag with the exact re-pairing SD
               sqrt(V V' / (m - 1)), which for ranks standardised over the m cross clones is 1 / sqrt(m - 1) (= the package value); the direction
-              test z_rho_dag_minus_rho_s_xy = (|rho_dag_xy| - |rho_s_tb|) / sqrt(sigma_dag^2 + sigma_rho_s_tb^2 - 2 sign(rho_dag) sign(rho_s) Cov) (z_rho_dag_minus_rho_s, with Cov
-              the delete-one-clone jackknife covariance of the two estimates, jackknife_covariance_rho_dag_rho_s; Cov = 0 when no clone is in both
-              the cross group and the twin pairs at t_b, which holds for the random split of this function).
+              test z_rho_dag_minus_rho_s_xy = (|rho_dag_xy| - |rho_s_tb|) / sigma_dir_xy uses the delete-one-clone
+              jackknife SE of the whole difference. Both directions use the same distinct clone IDs and recompute midranks.
               Why: the package SD of rho_Delta assumes every clone has average spread and that the sizes of x's and y's within-clone differences
               are independent; with a zero floor (mutual repression) or branches (drift) it is wrong in either direction (simulations: package SD
               1.48x the true SD in mutual repression, exact 0.99x), and with few contributing clones the bell curve fails (FM01 pairs with n_eff < 10:
@@ -104,6 +103,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.stats import norm
+
+from twinfer.inference.direction_jackknife import corrected_cross_jackknife
 
 STAT_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta", "h_x", "h_y", "rho", "rho_s", "U", "sigma_rho", "A_s", "A_u", "c", "r_delta"]
 VARIANCES = ("exact", "package")  # see "Variance" in the module header
@@ -166,7 +167,7 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True):
                               include_singletons=True)
         sigma_delta = ex["sigma_D"]
         extra.update(sigma_D=sigma_delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], B_rho_Delta=ex["B_rho_Delta"],
-                     sigma_rho_s=sigma_C)                            # package SD of rho_s (needed for z_rho_dag_minus_rho_s); sigma_C is the package value here
+                     sigma_rho_s=sigma_C)                            # marginal package SD of rho_s
     return dict(**extra,
         z_rho=rho / sigma_rho,
         z_rho_s=np.sign(rho) * C / sigma_C,
@@ -448,7 +449,6 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     #     frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_delta_{suffix}"],
     #                                                                         z_thresholds, correction, fdr)
     contexts, rows = {}, []
-    twins_of_tb = {}
     pair_index = list(combinations(range(len(genes)), 2))
     for t_a, t_b in combinations(time_points, 2):                   # pass 1: statistics of every pair at t_a and t_b
         rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
@@ -457,8 +457,6 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         rng = np.random.RandomState(seed)
         twins_a, twins_b, cross = _split_clones(both, split, rng)
         sister_a = rng.randint(1, 3, len(cross))                    # which sister is measured at t_a; the other one at t_b
-        contexts[(t_a, t_b)] = (rows_a, rows_b, cross, sister_a)
-        twins_of_tb[(t_a, t_b)] = twins_b  # for the z_rho_dag_minus_rho_s covariance (shared clones)
         stats = {}
         for suffix, rows_t, twins, cross_sister in (("ta", rows_a, twins_a, sister_a), ("tb", rows_b, twins_b, 3 - sister_a)):
             # all cells measured at this time: both sisters of its twin pairs (clones of 2) + one sister of each cross pair (singletons)
@@ -468,6 +466,10 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
             with np.errstate(all="ignore"):
                 stats[suffix] = clone_twin_stats_matrix(values, values, cells.index.get_level_values(0).to_numpy(), variance=variance,
                                                         include_singletons=True, shuffle_seed=seed, max_shuffles=max_shuffles)   # the cells are chosen above
+            if suffix == "tb":
+                # Twin rows precede any singleton rows. Reuse this exact split in every deletion.
+                late_pairs = values[:2 * len(twins_b)].reshape(len(twins_b), 2, len(genes))
+                contexts[(t_a, t_b)] = (rows_a, rows_b, cross, sister_a, twins_b, late_pairs)
             constant = values.std(axis=0) == 0                       # a gene without variance: no correlation defined
             for key in stats[suffix]:
                 stats[suffix][key] = np.where(constant[:, None] | constant[None, :], np.nan, stats[suffix][key])
@@ -495,18 +497,22 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
     else:                                                            # "regulation": scenario 2 or 3 at t_b
         chosen = frame["inference_scenario_tb"].isin([2, 3]).fillna(False).to_numpy(dtype=bool)
     cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta", "z_gamma"]
-    if variance == "exact":  # exact re-pairing SD of rho_dag, z_rho_dag_minus_rho_s with covariance
-        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "cov_dir_xy", "cov_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
+    if variance == "exact":  # exact re-pairing SD of rho_dag, jackknife SE of the corrected statistic
+        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "sigma_dir_xy", "sigma_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
     for column in cross_columns:
         frame[column] = np.nan
+    gene_index = {g: j for j, g in enumerate(genes)}
     ranks = lambda v: (lambda r: r - r.mean())(average_rank(v))
-    for (t_a, t_b), (rows_a, rows_b, cross, sister_a) in contexts.items():   # pass 2: cross-time correlation of the chosen pairs
+    for (t_a, t_b), (rows_a, rows_b, cross, sister_a, twins_b, late_pairs) in contexts.items():   # pass 2: cross-time correlation of the chosen pairs
         perm_rng = np.random.RandomState(seed + 1)
         at_a = lambda gene: rows_a[gene].reindex(list(zip(cross, sister_a))).values
         at_b = lambda gene: rows_b[gene].reindex(list(zip(cross, 3 - sister_a))).values
         for i in np.flatnonzero(chosen & (frame["t_a"] == t_a).to_numpy() & (frame["t_b"] == t_b).to_numpy()):
             gx, gy = frame.at[i, "gene_x"], frame.at[i, "gene_y"]
-            xa, ya, xb, yb = ranks(at_a(gx)), ranks(at_a(gy)), ranks(at_b(gx)), ranks(at_b(gy))      # centred ranks, cross group
+            early = np.column_stack((at_a(gx), at_a(gy)))
+            late = np.column_stack((at_b(gx), at_b(gy)))
+            xa, ya = map(ranks, early.T)
+            xb, yb = map(ranks, late.T)
             norm_xy, norm_yx = np.sqrt((xa ** 2).sum() * (yb ** 2).sum()), np.sqrt((ya ** 2).sum() * (xb ** 2).sum())
             if norm_xy == 0 or norm_yx == 0:
                 for k in range(n_permutations):
@@ -530,16 +536,17 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
                 # exact re-pairing SD of rho_dag: sqrt(V V' / (m - 1)) with V, V' the variances of the standardised cross-group ranks = 1,
                 # i.e. 1 / sqrt(N_cross - 1) (= the package value; z_dag unchanged)
                 sd_dag = 1 / np.sqrt(len(cross) - 1)
-                cov_xy = jackknife_covariance_rho_dag_rho_s(cross, None, twins_of_tb[(t_a, t_b)], None)   # 0: cross group and twins at t_b are different clones
-                cov_yx = cov_xy
-                rs_tb, sd_rs = frame.at[i, "rho_s_tb"], frame.at[i, "sigma_rho_s_tb"]
-                values += [sd_dag, sd_dag, cov_xy, cov_yx, z_rho_dag_minus_rho_s(rho_xy, rs_tb, sd_dag, sd_rs, cov_xy), z_rho_dag_minus_rho_s(rho_yx, rs_tb, sd_dag, sd_rs, cov_yx)]
+                pair = [gene_index[gx], gene_index[gy]]
+                jk = corrected_cross_jackknife(cross, early, late, twins_b, late_pairs[:, :, pair],
+                                               include_singletons=include_singletons)
+                values += [sd_dag, sd_dag, jk["sigma_dir_xy"], jk["sigma_dir_yx"],
+                           jk["z_rho_dag_minus_rho_s_xy"], jk["z_rho_dag_minus_rho_s_yx"]]
             frame.loc[i, cross_columns] = values
     return frame[stat_columns + cross_columns + [c for c in frame.columns if c not in stat_columns + cross_columns]]
 
 
 def jackknife_covariance_rho_dag_rho_s(cross_clones, cross_terms, twin_clones, twin_terms):
-    """Delete-one-clone jackknife covariance of rho_dag (cross clones) and rho_s (twin clones at t_b), for z_rho_dag_minus_rho_s.
+    """Legacy fixed-rank covariance for reproducing the earlier delta-method calculation.
 
     rho_dag = sum_c ab_c / sqrt(sum_c aa_c sum_c bb_c) over the cross clones and rho_s = sum_c cxy_c / sqrt(sum_c mx_c sum_c my_c) over the
     twin clones (per-clone sums of centred ranks, ranks fixed). Deleting clone c removes its terms from whichever estimate it is in; over the
@@ -564,7 +571,9 @@ def jackknife_covariance_rho_dag_rho_s(cross_clones, cross_terms, twin_clones, t
 
 
 def z_rho_dag_minus_rho_s(rho_dag, rho_s, sd_dag, sd_rho_s, cov=0.0):
-    """Direction test z_rho_dag_minus_rho_s = (|rho_dag| - |rho_s|) / sqrt(sd_dag^2 + sd_rho_s^2 - 2 sign(rho_dag) sign(rho_s) cov)
+    """Legacy delta-method score for reproducing old tables. For S13 use corrected_cross_jackknife.
+
+    z_rho_dag_minus_rho_s = (|rho_dag| - |rho_s|) / sqrt(sd_dag^2 + sd_rho_s^2 - 2 sign(rho_dag) sign(rho_s) cov)
     (Var(|A| - |B|) to first order; cov from jackknife_covariance_rho_dag_rho_s, 0 when the clone sets are disjoint)."""
     var = sd_dag ** 2 + sd_rho_s ** 2 - 2 * np.sign(rho_dag) * np.sign(rho_s) * cov
     return (np.abs(rho_dag) - np.abs(rho_s)) / np.sqrt(var)

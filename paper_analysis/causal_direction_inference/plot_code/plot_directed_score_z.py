@@ -3,7 +3,7 @@
 Figure   : causal_direction_inference (same style, scenarios and 100 replicates as plot_z_scores_cross_correlation.py).
 Produces : z_directed_score_bootstrap.pdf   z = T / SD of the clone bootstrap
 
-           z_rho_cross_minus_rho_s.pdf      z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / exact SD, the direction test (z_h = h-corrected SD: ..._h_corrected.pdf) (see directed_score_z_scores.py)
+           z_rho_cross_minus_rho_s.pdf      z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / jackknife SE, the direction test (z_h = h-corrected SD: ..._h_corrected.pdf) (see directed_score_z_scores.py)
            z_signed_rho_cross_minus_rho_s.pdf   sign(rho_cross) * z_rho_dag_minus_rho_s of the same direction (user)
            (a statistic missing or empty in the table is skipped: no bootstrap at 12,000 clones)
            solid boxes: X(t1) -> Y(t2) (xy), dashed boxes: Y(t1) -> X(t2) (yx); dashed horizontal lines at +-1.96.
