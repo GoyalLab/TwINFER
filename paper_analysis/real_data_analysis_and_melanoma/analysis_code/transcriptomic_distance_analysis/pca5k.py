@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PCA on the top 5,000 highly variable genes for every final dataset + elbow plots.
 
-FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/pca5k.py; the logic is
+FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Ported from the earlier dataset QC check (archived); the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
 final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 
@@ -75,26 +75,13 @@ def load_counts(name):
         ok = np.allclose(X.data, np.round(X.data))
         return X, list(of.index), list(vf.index), of["timepoint"].astype(str).to_numpy(), \
             f"counts from {os.path.basename(f_cnt)} reordered to the final obs (integer={ok})"
-    if name == "hPSC_Novo_Nordisk":
-        base = f"{FIN}/hPSC_Novo_Nordisk_data/qc_filtered"
-        mats, cells, lab = [], [], []
-        genes = None
-        for s in ["hESCs_p2_parent", "hESCs_p3_same", "hESCs_p3_sis", "PS_sis", "DE_same", "DE_sis"]:
-            m = sp.load_npz(f"{base}/{s}/counts.npz").tocsr()
-            g = [l.rstrip("\n") for l in open(f"{base}/{s}/genes.txt")]
-            o = pd.read_csv(f"{base}/{s}/obs_metadata.csv", index_col=0)
-            if genes is None:
-                genes = g
-            assert g == genes and m.shape == (len(o), len(g)), (s, m.shape, len(o), len(g))
-            mats.append(m); cells += list(o.index); lab += [s] * len(o)
-        return sp.vstack(mats).tocsr().astype(np.float32), cells, genes, np.array(lab), "per-sample counts.npz pooled"
     raise KeyError(name)
 
 
 # %% Run
 DATASETS = ["FM01", "FM03", "FM05", "FM06", "FM07", "FM08", "HS054_Sot48h",
             "Watermelon_naive", "Watermelon_lag", "Watermelon_late", "hPSC_20260927",
-            "hPSC_endo_yscher", "hPSC_undifferentiated", "hPSC_Novo_Nordisk", "LARRY",
+            "hPSC_endo_yscher", "hPSC_undifferentiated", "LARRY",
             # not in finalized_data
             "Michaels_et_al", "CellTag3", "SpaceBar", "DTT_mouse"] + [f"PeTrace_{t}" for t in PETRACE] \
            + [f"PeTrace_{s}" for s in PETRACE_STAGES]      # last 5 = all replicates of a day merged

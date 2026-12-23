@@ -9,8 +9,4 @@
    >= 2 UMIs per cell-barcode pair, < 50 % of the cell's top barcode removed), cells sharing a barcode linked into a graph, components split by
    min-cut / degree pruning -> `cell_to_clone.csv` (4,118 labelled cells).
 
-**Checks** (optional): `michaels_rebuild_qc_check.py` rebuilds the QC files with an independent implementation; `michaels_rerun_barcodes.py`
-(launcher `run_michaels_rerun.sbatch`) re-implements the barcode steps and reports each filter; `michaels_step8_only.py`, `michaels_step8_seeds.py`
-rerun the graph step with 20 hash seeds.
-
-**Limitation**: the graph step depends on Python's hash seed, so reruns give 1,359-1,372 clones (the file used has 1,371) with different ids.
+**Limitation**: the graph step depends on Python's hash seed, so reruns give 1,359-1,372 clones (20 hash seeds tested; the file used has 1,371) with different ids.

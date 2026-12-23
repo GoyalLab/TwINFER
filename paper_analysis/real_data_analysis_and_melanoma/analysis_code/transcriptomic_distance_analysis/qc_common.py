@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shared registry + loaders for the dataset QC verification (qc_verify.py) and the 5k-HVG PCA (pca5k.py).
 
-FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/qc_common.py; the logic is
+FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Ported from the earlier dataset QC check (archived); the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
 final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 

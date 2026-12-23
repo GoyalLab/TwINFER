@@ -14,7 +14,7 @@ with open(SETTINGS_FILE) as _handle:
     _SETTINGS = json.load(_handle)
 ENV = _SETTINGS["environment"]
 # random seed of the stochastic methods (GENIE3, GRNBoost2: arboreto's seed; SCODE: set.seed(seed + repeat) in R).
-# Missing or null = unseeded, as in the original BEELINE (the runs before 2026-12-02).
+# Missing or null = unseeded, as in the original BEELINE.
 SEED = _SETTINGS.get("seed")
 SEED_ARGS = [] if SEED is None else [f"--seed={int(SEED)}"]
 

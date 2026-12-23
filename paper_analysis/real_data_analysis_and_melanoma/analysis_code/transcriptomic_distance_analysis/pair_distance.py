@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PCA distance between clonal pairs vs random pairs, per sample and per (sample, cell type).
 
-FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Copy of real_data_scripts/dataset_qc_verification/pair_distance.py; the logic is
+FIGURE 5 (real_data_analysis_and_melanoma), transcriptomic distance analysis. Ported from the earlier dataset QC check (archived); the logic is
 unchanged. Only the paths differ: everything is read from final_figure_data/real_data_analysis_and_melanoma/final_data/ (symbolic links to the
 final objects) and written to .../analysis_data/transcriptomic_distance_analysis/. TWINFER_PROJECT_ROOT sets the project root (required). Environment overrides: QCV_FIN (final data folder), QCV_OUT (output folder).
 
@@ -85,13 +85,6 @@ def meta(name):
              else f"{FIN}/hPSC_undifferentiated_data/hPSC_undifferentiated.h5ad")
         o, _ = read_h5ad_obs_var(f)
         return pd.DataFrame({"sample": o["timepoint"].astype(str), "clone": o["clone_c5"].astype(object), "celltype": np.nan}, index=o.index)
-    if name == "hPSC_Novo_Nordisk":
-        fr = []
-        for s in ["hESCs_p2_parent", "hESCs_p3_same", "hESCs_p3_sis", "PS_sis", "DE_same", "DE_sis"]:
-            o = pd.read_csv(f"{FIN}/hPSC_Novo_Nordisk_data/qc_filtered/{s}/obs_metadata.csv", index_col=0)
-            fr.append(pd.DataFrame({"sample": s, "clone": o["fatemap_clone_singletcode"].astype(str),
-                                    "celltype": o["clust_annot_02"].astype(str)}, index=o.index))
-        return pd.concat(fr)
     if name == "LARRY":
         o, _ = read_h5ad_obs_var(f"{FIN}/LARRY_data/annotated/filtered_annotated_k15.h5ad")
         ids = [f"{a}:{b[:8]}-{b[8:]}" for a, b in (i.split("|") for i in o.index)]

@@ -47,11 +47,9 @@ PANELS = [  # (panel title, dataset key of pair_distance.py, sample; "MERGE" = b
     ("DTT mouse exp1", "DTT_mouse", "exp1"),
     ("hPSC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "0 h"),
 ]
-# hPSC_2timepoint_endo_20261024: pairs come from real_data_scripts/hPSC_2timepoint_endo_20261024/transcriptomic_distance.py
-# (same recipe: 5k HVG, 50 PCs, Euclidean, equal random pairs; its PCA is fit on T0 and T15 cells together)
-# 2026-11-24: latest hPSC pairs = real_data_scripts/hPSC_2timepoint_endo_20261024/pca_distance_twins_vs_random.py (yscher's singletCode clones
-# min 4 UMI / dominance 50 / diff 0, no size cap; clone-balanced pairs from pair_distance.py; same stored endo2 PCA). Columns timepoint, pair_type (twin/random).
-ENDO2_PAIRS = os.path.join(ROOT, "analysis_data", "hPSC_2timepoint_endo_20261024", "pca_distance_twins_vs_random", "pca_distance_pairs.csv.gz")
+# hPSC_2timepoint_endo_20261024: twin and random pairs of the hPSC figure, written by hpsc_data_analysis/analysis_code/pca_distance_twins_vs_random.py
+# (same recipe: 5k HVG, 50 PCs fit on the 0 h and 15 h cells together, Euclidean; clone-balanced pairs from pair_distance.py). Columns timepoint, pair_type (twin/random).
+ENDO2_PAIRS = os.path.join(ROOT, "final_figure_data", "hpsc_data_analysis", "plot_data", "endo2_pca_distance_pairs.csv.gz")
 # x-axis label of every panel ("\n" = line break; the citations go in the figure legend)
 LABELS = {
     "FM01": "Melanoma\n(vemura-\nfenib-\ntreated)",

@@ -8,7 +8,7 @@
 # Figure 5 preprocessing, Michaels T1 / T2 with yscher's ORIGINAL scripts (copied here): mich_qc.py (QC of the GEO matrices: mito <= 20 %, >= 200 genes -> michaels_T1_qc.h5ad, michaels_T2_qc.h5ad,
 # rule in qc.py) and michaels_barcodes.py (TLB amplicon FASTQs -> lineage barcodes -> clone graph -> cell_to_clone.csv). Output: <REBUILD>/Michaels_T1T2/{processed,clones}.
 # mich_qc.py reproduces her QC files exactly (checked 2026-10-23). The clone ids of michaels_barcodes.py depend on PYTHONHASHSEED (step 8), so a rerun gives about the same clones, not the same ids
-# (see michaels_step8_seeds.py); the labels of the figure are yscher's cell_to_clone.csv.   Usage: sbatch run_michaels_barcodes_and_qc.sbatch
+# (tested with 20 hash seeds); the labels of the figure are yscher's cell_to_clone.csv.   Usage: sbatch run_michaels_barcodes_and_qc.sbatch
 set -uo pipefail
 ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma

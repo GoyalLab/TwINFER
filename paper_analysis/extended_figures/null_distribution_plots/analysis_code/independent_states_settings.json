@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Settings of independent_states_null.py (extended figure: null distributions, calibration of z_rho_s). This is the only file to edit.",
+    "project_root      : TwINFER_KA folder (holds final_figure_data/).",
+    "archives_dir      : the Figure 2 12,000-clone systems (A_B_low_k_on.tar.gz, A_B_high_k_on.tar.gz).",
+    "out_dir           : folder for independent_states_null_z_scores.csv and independent_states_null_summary.csv.",
+    "replicates        : systems scored (system k = replicate k = clones 0-5999 of the 12,000-clone system k, as in Figure 2).",
+    "n_twins           : pseudo-clones per replicate (3000 as in Figure 2).",
+    "cell_factor_cvs   : CV of the per-cell factor (log-normal, mean 1, one factor per cell, drawn independently in each sister, applied to both",
+    "                    genes; 0 = none). It gives a within-cell X-Y correlation rho-hat without any cross-sister link.",
+    "seed              : base seed; replicate r uses [seed, r] for the pseudo-clones and [seed, r, cv index] for the cell factor.",
+    "workers           : processes; the two archives are read in parallel (one pass each), so more than 2 does not help."
+  ],
+  "project_root": "/gpfs/projects/b1255/hzhang/TwINFER_KA",
+  "archives_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k",
+  "out_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/extended_figures/null_distribution_plots/analysis_data",
+  "replicates": [0, 99],
+  "n_twins": 3000,
+  "cell_factor_cvs": [0.0, 1.0, 3.0, 10.0],
+  "seed": 20261217,
+  "workers": 2
+}

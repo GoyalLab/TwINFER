@@ -1,6 +1,6 @@
 # real_network
 
-Seven published gene regulatory networks (3 to 36 genes), simulated with Boolean-rule regulation: each gene's promoter is switched by a function of its regulators, as in BoolODE / BEELINE. For every network, 10 replicate simulations of 12,000 cells run for 600 h (B cell: 1,500 h); at 200 h and 600 h (B cell also 1,500 h) all cells divide into 12,000 pairs of identical twin cells that are followed for 48 h.
+Seven published gene regulatory networks (3 to 36 genes), simulated with Boolean-rule regulation: each gene's promoter is switched by a function of its regulators, as in BoolODE / BEELINE. For every network, 10 replicate simulations of 12,000 cells run for 200 h (EMT: 600 h); then all cells divide once into 12,000 pairs of identical twin cells that are followed for 48 h.
 
 | network | genes | edges | rules from | starts with |
 |---|---|---|---|---|
@@ -18,21 +18,21 @@ Edges are counted without self-edges (autoregulation); `GroundTruthNetwork.csv` 
 - **mCAD, VSC, HSC, GSD**: the curated Boolean models shipped with BoolODE (https://github.com/Murali-group/BoolODE, folder `data/`, commit ba8884a). Rule files and initial conditions are used unchanged.
 - **B_cell_activation, Pluripotent**: no curated rules exist for these gene sets. The rules are generated from a signed matrix with one convention: `target = (activator_1 or activator_2 ...) and not (repressor_1 or repressor_2 ...)`. A signed network contains no information on AND/OR between regulators, so regulators are treated as independent.
 - **EMT** is the 17 transcription-factor genes of the EMT model with miRNAs (100 edges, 26 nodes). Transcription-factor edges follow the same convention, for the miRNA nodes too. Edges whose source is a miRNA act on the mRNA of the target gene (see Model).
-- A gene that is never a target keeps its own state in the rule file and is simulated as unregulated (promoter rate b): Ikaros and PU_1 in B_cell_activation; SMARCC1, SOX2, SALL2, TEAD2, ZBTB12, ZNF286A and ZNF286B in Pluripotent.
+- A gene that is never a target keeps its own state in the rule file and is simulated as unregulated (promoter rate k_on): Ikaros and PU_1 in B_cell_activation; SMARCC1, SOX2, SALL2, TEAD2, ZBTB12, ZNF286A and ZNF286B in Pluripotent.
 
 `make_rule_files.py` writes the rule files from these sources, so the inputs can be rebuilt from scratch.
 
 ## Model
 Promoter, mRNA and protein of every gene follow the benchmark parameters (k_off 8.6 /h, mRNA half-life 4 h, protein half-life 45 h, mRNA production 2 /h while the promoter is on, protein production 560 /h per mRNA).
 
-The promoter switches on with rate
+The promoter switches on with the effective rate
 
-`k_on = (b + D a)(1 - r) + phi r`, with b = 2.64 /h (resting rate), phi = 0.66 /h (fully repressed) and D = 5.28 /h (so a fully activated gene has b + D = 7.92 /h = 3 b).
+`k_on_eff = (k_on + k_add_max a)(1 - r) + k_floor r`, with k_on = 2.64 /h (resting rate: the rate of an unregulated gene), k_floor = 0.66 /h (fully repressed) and k_add_max = 5.28 /h (so a fully activated gene has k_on + k_add_max = 7.92 /h = 3 k_on). In the script these are `RESTING_RATE`, `REPRESSED_RATE` and `ACTIVATION_AMPLITUDE`.
 
 - The activity of a regulator is its Hill value `H = (P/K)^4 / (1 + (P/K)^4)`, P being its protein.
-- A rule is evaluated as continuous logic: `a and b = ab`, `a or b = 1 - (1 - a)(1 - b)`, `not a = 1 - a`.
+- A rule is evaluated as continuous logic: `x and y = xy`, `x or y = 1 - (1 - x)(1 - y)`, `not x = 1 - x`.
 - The activation a is the rule evaluated with every repressor of the gene at activity 0 (a = 0 if the gene has no activator); the repression r is 1 minus the rule evaluated with every activator at activity 1 (r = 0 if the gene has no repressor).
-- A gene with repressors only therefore runs from phi (fully repressed) up to b; a gene with activators only from b up to b + D; an unregulated gene stays at b.
+- A gene with repressors only therefore runs from k_floor (fully repressed) up to k_on; a gene with activators only from k_on up to k_on + k_add_max; an unregulated gene stays at k_on.
 - K of a gene is its protein level when every regulator of the network is at activity 0.5 (no calibration run); all outgoing edges of a gene use its K.
 
 EMT with miRNAs: the 9 miRNAs have a promoter and an RNA but no protein (RNA production 5 times an mRNA, half-life 12 h). A miRNA edge multiplies the mRNA degradation rate of the target by `1 + C * mean(H of its miRNAs)`, C = 2. The miRNA columns are saved as `mirna_<name>_{A,I,RNA}` and are not used for inference.

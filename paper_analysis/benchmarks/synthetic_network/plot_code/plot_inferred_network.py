@@ -46,6 +46,7 @@ for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
         font_manager.fontManager.addfont(str(FONTS / font))
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
+plt.rcParams["lines.scale_dashes"] = False                         # dash / dot lengths in absolute points: with thin edges the scaled pattern (0.25 pt dots) looks solid
 
 BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 SIGNED_BEELINE = ["SPEARMAN", "PPCOR", "SCSGL"]

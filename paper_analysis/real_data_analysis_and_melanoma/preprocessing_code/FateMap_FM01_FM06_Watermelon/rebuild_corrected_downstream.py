@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Corrected-rescue / full-sheet rebuild of the downstream files, written to <REBUILD>/FateMap (NEW, see fig5_paths.py). final_data is never overwritten.
 The criterion-4 rescue is applied with a cell identified by (sample, cellID) and matched by barcode combination across samples
-(check_rescue_logic.py: the original pools rows by cellID alone).
+(the original rescue pooled rows by cellID alone).
 usage: rebuild_corrected_downstream.py wm_qc | wm_split | larry | larry_table1 | fm_integrated <FM01|FM06|FM08> | wm_stage <naive|lag|late>
 """
 # %% Imports

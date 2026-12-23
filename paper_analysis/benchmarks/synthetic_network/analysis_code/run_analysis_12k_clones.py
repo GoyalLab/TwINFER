@@ -118,7 +118,7 @@ def main():
              "--synthetic_analysis_data", analysis, "--synthetic_plot_data", s["plot_data"]], env)
     if step == "inferred_network":
         run([py, HERE.parent / "plot_code" / "plot_inferred_network.py", "--grid", "--network", "grn_n10_e10_c5_a0_pos50_rep1", "--set", "cycle_chain_autoreg_networks",
-             "--natural_order", "--best_by", "topk_f1", "--edge_linewidth", "0.25", "--input_folder", s["input_folder"], "--analysis_data", analysis,
+             "--natural_order", "--best_by", "topk_f1", "--edge_linewidth", "0.5", "--input_folder", s["input_folder"], "--analysis_data", analysis,
              "--beeline_folder", analysis / "beeline_output" / "t1_t20", "--plot_data", s["plot_data"], "--output", s["final_plots"]], env)
     print(f"step {step} finished")
 

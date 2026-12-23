@@ -14,14 +14,14 @@ The figure has two parts:
 | `preprocessing_code/` | one folder per dataset | how each raw dataset was turned into the count matrix and the clone (or sister-pair) labels: raw-data sources, scripts in run order, outputs |
 | `analysis_code/transcriptomic_distance_analysis/` | `pca5k.py` | PCA on the top 5,000 highly variable genes of every dataset |
 | | `pair_distance.py` | PCA distance of clonal pairs and of random pairs (clone-balanced), per dataset |
-| | `run_pca5k_and_pair_distance.sbatch`, `run_*_PeTrace_E9.5.sbatch` | SLURM launchers of the two steps (PeTrace needs a large-memory node) |
+| | `run_pca5k_and_pair_distance.sbatch`, `run_pca5k_and_pair_distance_PeTrace_E9.5.sbatch` | SLURM launchers of the two steps (PeTrace needs a large-memory node) |
 | | `build_distance_plot_data.py` | the distances of the figure's panels → `plot_data/transcriptomic_distance_{pairs.csv.gz,panels.csv}` |
 | `analysis_code/melanoma_tf_enrichment_gsea/` | `score_tf_target_pairs.py` | z-scores of every candidate pair: Lambert TFs × genes, both detected in ≥ 5 % of the barcoded cells (`--plan`, `--part`, `--combine`) |
 | | `run_score_tf_target_pairs.sbatch` | SLURM array of the scoring (32 parts FM01, 2 parts FM06) |
 | | `build_pair_lists.py` | pairs scored in both datasets, Stage I (BH on `z_rho`), Lambert regulators, gene filter; top-1000 lists; Venn regions; detection-matched TF enrichment; per-target best \|z\| → `plot_data/melanoma_venn_regions.csv`, `melanoma_tf_butterfly.csv`, `melanoma_tf_coexpression.csv` |
+| | `build_melanoma_gene_sets.py` | the 17-set melanoma-specific library (Verfaillie 2015 proliferative / invasive, SOX10 and MITF targets, neural crest) from `input_folder/gene_set_sources/` → `input_folder/melanoma_specific.v2024.1.Hs.symbols.gmt` |
 | | `gsea_target_sets.py` | preranked GSEA of the target rankings (Hallmark, melanoma-specific sets) → `plot_data/melanoma_gsea_heatmap_{hallmark,melanoma_specific}.csv` |
 | `analysis_code/melanoma_example_pairs/` | `score_example_pairs.py` | shared / unshared decomposition of 16 example pairs (FM01, and the same pairs in FM06) → `plot_data/melanoma_example_pairs{,_FM06}.csv` |
-| `analysis_code/covariance_decomposition/` | `run_covariance_decomposition.py` (+ `.sbatch`), `real_data_units.py`, `download_chipatlas_targets.py` | covariance decomposition of the candidate pairs of one real-data unit (sample, time point or cell type) with the package function; ChIP-Atlas candidates |
 | `plot_code/` | `plot_transcriptomic_distance.py` | `transcriptomic_distance_clonal_vs_random.pdf` |
 | | `plot_melanoma_venn.py` | `tf_enrichment_fm01_fm06/venn_top1000_fm01_fm06_160pt_zrho_v3_common_genefilter_pct.pdf` |
 | | `plot_melanoma_tf_enrichment.py` | `tf_enrichment_fm01_fm06/tf_enrichment_butterfly_unshared_shared_genefilter_nocap.pdf` (log axis), `tf_enrichment_coexpression_genefilter_nocap.pdf` |
@@ -58,6 +58,7 @@ python $A/melanoma_tf_enrichment_gsea/score_tf_target_pairs.py --dataset FM01 --
 python $A/melanoma_tf_enrichment_gsea/score_tf_target_pairs.py --dataset FM06 --combine --n-parts 2
 
 # melanoma: lists, TF enrichment, GSEA (a few minutes each), then the plots
+python $A/melanoma_tf_enrichment_gsea/build_melanoma_gene_sets.py                            # gene-set library of the GSEA (seconds)
 python $A/melanoma_tf_enrichment_gsea/build_pair_lists.py
 python $A/melanoma_tf_enrichment_gsea/gsea_target_sets.py
 python $P/plot_melanoma_venn.py

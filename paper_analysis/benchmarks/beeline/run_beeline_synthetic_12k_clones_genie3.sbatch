@@ -1,6 +1,6 @@
 #!/bin/bash
 # GENIE3 tasks (2,5,8,11,14,17) of the 12k synthetic set on genomics: 6 GENIE3 processes at a time (settings: genie3 workers 6),
-#   measured 1.5 min, 17.7 GB, ~4 cores per 10-gene 24,000-cell piece (job 4541218) -> 6 x 18 GB = 106 GB; cycle_chain (480 pieces) ~2 h.
+#   measured 1.5 min, 17.7 GB, ~4 cores per 10-gene 24,000-cell piece -> 6 x 18 GB = 106 GB; cycle_chain (480 pieces) ~2 h.
 #   Copy of run_beeline_synthetic_12k_clones.sbatch with account/partition/memory/time changed.
 # BEELINE methods on the benchmark inputs (run_beeline.py; settings in beeline_settings.json). One array task = one (run, group) pair:
 #   python run_beeline.py <settings> list   prints them (6 runs x 3 groups = 18 tasks).

@@ -47,7 +47,8 @@ Every pair also gets an inference scenario (column `inference_scenario`, see `cl
   4  heterogeneity (shared state)    z_rho significant, z_rho_s significant, z_rho_Delta not significant
 Significant means |z| above 1.96 for z_rho, z_rho_s and z_rho_Delta. For many pairs at once (the "clones" scenario, real data) z_rho is
 instead tested with Benjamini-Hochberg over all pairs scored (significant when q_rho <= 0.05), and z_rho_Delta with Benjamini-Hochberg over the
-pairs whose z_rho is significant (q_rho_Delta <= 0.05), as Stages I and III of the TwinScore procedure (`correction`, `fdr`; z_rho_s keeps its threshold). The twin-pair scenarios score one pre-specified pair per simulated system and use no correction by default.
+pairs whose z_rho is significant (q_rho_Delta <= 0.05), as Stages I and III of the TwinScore procedure (`correction`, `fdr`); z_rho_s gets the same
+Benjamini-Hochberg as z_rho_Delta, over the pairs whose z_rho is significant (q_rho_s <= 0.05; 2026-12-18, before: fixed |z_rho_s| threshold). The twin-pair scenarios score one pre-specified pair per simulated system and use no correction by default.
 
 Cells used (`include_singletons=`): by default (False) only cells of clones with >= 2 cells are used, ranked among themselves,
 so rho, rho_s and rho_Delta describe the same cells and rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) holds exactly (unfloored h).
@@ -238,6 +239,16 @@ def q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr=0.05, p_rho_Delta=None):
     return q
 
 
+def q_values_of_z_rho_s(z_rho_s, z_rho, fdr=0.05):
+    """BH q-values of z_rho_s (two-sided normal p-values ``2 * P(Z > |z_rho_s|)``), corrected over the pairs whose z_rho passes BH
+    (q_rho <= fdr); NaN for the other pairs. The same correction as `q_values_of_z_rho_Delta` (added 2026-12-18)."""
+    z_rho_s = np.atleast_1d(np.asarray(z_rho_s, float))
+    passing = q_values_of_z_rho(z_rho) <= fdr
+    q = np.full(len(z_rho_s), np.nan)
+    q[passing] = benjamini_hochberg(2 * norm.sf(np.abs(z_rho_s[passing])))
+    return q
+
+
 def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1.96, 1.96), correction="none", fdr=0.05, p_rho_Delta=None):
     """Inference scenario (1-4) of each pair from its three z-scores (arrays or scalars); NaN in a needed z-score gives <NA>.
 
@@ -255,9 +266,9 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1
 
     correction : {"none", "bh"}
         - "none": every threshold as above (one pre-specified pair).
-        - "bh": z_rho is significant when its Benjamini-Hochberg q-value over ALL pairs given is <= fdr; z_rho_Delta is
-          significant when its BH q-value over the pairs whose z_rho is significant is <= fdr (thresholds[0] and
-          thresholds[2] are not used); z_rho_s keeps its threshold. Use for many pairs at once (real data).
+        - "bh": z_rho is significant when its Benjamini-Hochberg q-value over ALL pairs given is <= fdr; z_rho_s and z_rho_Delta
+          are each significant when their BH q-value over the pairs whose z_rho is significant is <= fdr (thresholds are
+          not used). Use for many pairs at once (real data). (Before 2026-12-18 z_rho_s kept its threshold with "bh".)
     fdr : float
         q-value cut-off of the "bh" correction.
     p_rho_Delta : float or array, optional
@@ -267,12 +278,14 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1
     z_rho, z_rho_s, z_rho_Delta = (np.atleast_1d(np.asarray(z, float)) for z in (z_rho, z_rho_s, z_rho_Delta))
     if correction not in ("none", "bh"):
         raise ValueError('correction must be "none" or "bh"')
-    sig_s = np.abs(z_rho_s) > thresholds[1]
+    # sig_s = np.abs(z_rho_s) > thresholds[1]   # [2026-12-18 replaced: with "bh", z_rho_s gets the BH of z_rho_Delta]
     if correction == "bh":
         sig_rho = q_values_of_z_rho(z_rho) <= fdr
+        sig_s = q_values_of_z_rho_s(z_rho_s, z_rho, fdr) <= fdr                             # NaN (z_rho not significant) -> False, not used
         sig_delta = q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr, p_rho_Delta) <= fdr   # NaN (z_rho not significant) -> False, not used
     else:
         sig_rho = np.abs(z_rho) > thresholds[0]
+        sig_s = np.abs(z_rho_s) > thresholds[1]
         if p_rho_Delta is None:
             sig_delta = np.abs(z_rho_Delta) > thresholds[2]
         else:
@@ -342,11 +355,11 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         "multiple_time_points": permutations of the cross group for the p-value of delta = ``|rho_dag_xy| - |rho_dag_yx|``; each null
         value is built the same way from the permuted correlations, ``p = (1 + #{|null| >= |delta|}) / (n + 1)``.
     correction, fdr : {"auto", "bh", "none"}, float
-        Multiple testing of z_rho in the inference scenario: "bh" = Benjamini-Hochberg over all pairs of the result, z_rho
-        significant when q_rho <= fdr, and z_rho_Delta BH over the pairs with significant z_rho, significant when q_rho_Delta <= fdr
-        (adds the columns q_rho, q_rho_Delta; with several time points with the suffix _ta / _tb); "none" = the ``|z|`` thresholds.
-        "auto" (default): "bh" for the "clones" scenario (real data, many pairs), "none" for the twin-pair scenarios (one pre-specified
-        pair per simulated system). z_rho_s always uses its threshold.
+        Multiple testing in the inference scenario: "bh" = Benjamini-Hochberg over all pairs of the result, z_rho
+        significant when q_rho <= fdr, and z_rho_s and z_rho_Delta each BH over the pairs with significant z_rho, significant when
+        q_rho_s <= fdr / q_rho_Delta <= fdr (adds the columns q_rho, q_rho_s, q_rho_Delta; with several time points with the suffix
+        _ta / _tb); "none" = the ``|z|`` thresholds. "auto" (default): "bh" for the "clones" scenario (real data, many pairs), "none"
+        for the twin-pair scenarios (one pre-specified pair per simulated system). (Before 2026-12-18 z_rho_s always used its threshold.)
     cross_correlation_pairs : {"all", "significant_rho", "regulation"}
         "multiple_time_points": which gene pairs get the cross-time correlation (z_dag_xy, z_dag_yx, delta, p_delta):
         "all" (default) every pair; "significant_rho" pairs whose z_rho is significant at t_b; "regulation" pairs in inference scenario
@@ -378,7 +391,7 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         delta (= |rho_dag_xy| - |rho_dag_yx| = gamma: > 0 = X -> Y stronger, < 0 = Y -> X stronger), z_gamma (delta minus the mean of its
         permutation null, divided by the null's standard deviation; only for pairs in inference scenario 3 at t_b, NaN otherwise) and p_delta (its two-sided permutation
         p-value, null built from the absolute correlations). Clones: rho, rho_s, U, rho_Delta, h_x, h_y, sigma_rho, sigma_rho_s, sigma_D,
-        z_rho, z_rho_s, z_rho_Delta. Every scenario adds inference_scenario (q_rho, q_rho_Delta with correction="bh").
+        z_rho, z_rho_s, z_rho_Delta. Every scenario adds inference_scenario (q_rho, q_rho_s, q_rho_Delta with correction="bh").
         A gene without variance gives NaN in the statistics of its pairs (and in the cross-time columns, including p_delta).
     """
     if save_to is not None:
@@ -427,6 +440,7 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None  # exact: p of z_rho_Delta
         if correction == "bh":
             frame["q_rho"] = q_values_of_z_rho(frame.z_rho)
+            frame["q_rho_s"] = q_values_of_z_rho_s(frame.z_rho_s, frame.z_rho, fdr)
             frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr, p_Delta)
         frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
         return frame
@@ -469,6 +483,7 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         p_Delta = frame[f"p_rho_Delta_{suffix}"] if f"p_rho_Delta_{suffix}" in frame else None  # exact: p of z_rho_Delta
         if correction == "bh":
             frame[f"q_rho_{suffix}"] = q_values_of_z_rho(frame[f"z_rho_{suffix}"])
+            frame[f"q_rho_s_{suffix}"] = q_values_of_z_rho_s(frame[f"z_rho_s_{suffix}"], frame[f"z_rho_{suffix}"], fdr)
             frame[f"q_rho_Delta_{suffix}"] = q_values_of_z_rho_Delta(frame[f"z_rho_Delta_{suffix}"], frame[f"z_rho_{suffix}"], fdr, p_Delta)
         # frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_Delta_{suffix}"],
         frame[f"inference_scenario_{suffix}"] = classify_inference_scenario(frame[f"z_rho_{suffix}"], frame[f"z_rho_s_{suffix}"], frame[f"z_rho_Delta_{suffix}"],
@@ -833,6 +848,7 @@ def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk
     p_Delta = frame["p_rho_Delta"] if "p_rho_Delta" in frame else None  # exact: p of z_rho_Delta (normal or shuffle)
     if correction == "bh":
         frame["q_rho"] = q_values_of_z_rho(frame.z_rho)
+        frame["q_rho_s"] = q_values_of_z_rho_s(frame.z_rho_s, frame.z_rho, fdr)
         frame["q_rho_Delta"] = q_values_of_z_rho_Delta(frame.z_rho_Delta, frame.z_rho, fdr, p_Delta)
     frame["inference_scenario"] = classify_inference_scenario(frame.z_rho, frame.z_rho_s, frame.z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
     return frame

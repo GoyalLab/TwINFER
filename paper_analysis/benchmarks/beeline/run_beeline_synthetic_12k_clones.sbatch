@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copy of run_beeline.sbatch for the 12,000-clone synthetic set (only SETTINGS and the log folder differ).
-# main + grnboost2 tasks (0,1,3,4,6,7,9,10,12,13,15,16) on short, 32 cores: measured per 10-gene 24,000-cell piece (job 4541218) main 3.3 min
+# main + grnboost2 tasks (0,1,3,4,6,7,9,10,12,13,15,16) on short, 32 cores: measured per 10-gene 24,000-cell piece main 3.3 min
 #   (SCODE 2.2), GRNBoost2 0.7 min, < 0.6 GB; largest task (cycle_chain main, 480 pieces) ~1 h. GENIE3 tasks: run_beeline_synthetic_12k_clones_genie3.sbatch.
 # BEELINE methods on the benchmark inputs (run_beeline.py; settings in beeline_settings.json). One array task = one (run, group) pair:
 #   python run_beeline.py <settings> list   prints them (6 runs x 3 groups = 18 tasks).

@@ -8,7 +8,7 @@ tfnum <- as.numeric(args[4])
 pnum <- as.numeric(args[5])
 cnum <- as.numeric(args[6])
 maxite <- as.numeric(args[7])
-if (length(args) >= 8) set.seed(as.integer(args[8]))   # [2026-12-02] optional random seed (run_R.rb passes seed + repeat); none = unseeded
+if (length(args) >= 8) set.seed(as.integer(args[8]))   # optional random seed (run_R.rb passes seed + repeat); none = unseeded
 
 maxB <- 2.0
 minB <- -10.0

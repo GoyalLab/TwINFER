@@ -13,7 +13,7 @@ GSEA     : classic preranked GSEA (weight p = 0: every hit counts the same; targ
            library and one ranking.
 Libraries: input_folder/h.all.v2024.1.Hs.symbols.gmt (MSigDB Hallmark v2024.1) and input_folder/melanoma_specific.v2024.1.Hs.symbols.gmt
            (17 melanoma sets: Verfaillie 2015 proliferative / invasive, SOX10 targets, MITF targets and regulation, neural crest; built by
-           real_data_scripts/meta_programs/build_gsea_libraries_3ca_malignant_melanoma_specific.py); short labels of the melanoma sets from
+           build_melanoma_gene_sets.py of this folder); short labels of the melanoma sets from
            input_folder/melanoma_panel_short_names.tsv.
 Outputs  : analysis_data/melanoma_tf_enrichment_gsea/gsea_results.csv   every set x ranking x library (ES, NES, p, q, leading edge)
            plot_data/melanoma_gsea_heatmap_<library>.csv                 sets with q <= 0.05 in >= 1 ranking: Term, label, panel, NES, q,

@@ -10,7 +10,7 @@ from adjustText import adjust_text
 
 from twinfer.inference.ranked_edges import pair_directions
 
-__version__ = "2026-07-16-one-reciprocal-edge-curved-v6"
+__version__ = "2026-12-15-reciprocal-curve-away-from-partner-v7"
 
 
 # ============================================================
@@ -1397,8 +1397,24 @@ def plot_grn(
         if curve_this_edge:
             # Bow the curved edge farther toward its current shifted
             # side rather than bending it back toward the straight edge.
+            # Old rule (2026-07-16): used only this edge's own shift, so when crowding at a node had shifted it toward its straight partner the
+            # curve was bent across the partner (wrong direction). Replaced 2026-12-15 by the side of the curved edge relative to its partner.
+            # if np.isclose(
+            #     shift_fraction,
+            #     0.0,
+            # ):
+            #     curve_sign = 1.0
+            # else:
+            #     # For Matplotlib arc3, positive rad bows toward
+            #     # -perpendicular, hence the negative sign.
+            #     curve_sign = -np.sign(
+            #         shift_fraction
+            #     )
+            # Side of the curved edge relative to its straight partner, along this edge's perpendicular: the partner's perpendicular is the
+            # opposite one, so the offset is shift_fraction + partner shift. Bow toward that side, i.e. away from the partner.
+            pair_offset = shift_fraction + edge_shift_fractions.get((target, source), 0.0)
             if np.isclose(
-                shift_fraction,
+                pair_offset,
                 0.0,
             ):
                 curve_sign = 1.0
@@ -1406,7 +1422,7 @@ def plot_grn(
                 # For Matplotlib arc3, positive rad bows toward
                 # -perpendicular, hence the negative sign.
                 curve_sign = -np.sign(
-                    shift_fraction
+                    pair_offset
                 )
 
             curve_radius = (

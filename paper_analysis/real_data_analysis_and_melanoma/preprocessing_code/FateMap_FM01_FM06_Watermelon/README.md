@@ -15,6 +15,7 @@
 3. `rebuild_corrected_downstream.py fm_integrated FM01|FM06`: integrated `.h5ad` (log1p CP10k, PCA, Harmony/Scanorama embeddings; counts kept in `layers['counts']`).
    Launcher for 2 and 3: `run_fs_all.sbatch` (after step 1).
 Helpers: `fatemap_qc_utils.py` (loading, QC filters, sample sheet), `fatemap_integration_utils.py`; `build_fm01_qc_matrix.py`, `build_fm06_qc_matrix.py`,
-`build_watermelon_qc_matrix.py` hold the per-dataset settings; `check_rescue_logic.py` reports what the rescue changes.
+`build_watermelon_qc_matrix.py` hold the per-dataset QC settings; `build_fm01_integrated.py`, `build_fm06_integrated.py`, `build_watermelon_stage_integrated.py`
+the integration of step 2 / 3 (loaded by `rebuild_corrected_downstream.py`); `prep_watermelon_stage_qc.py` the stage split of step 2.
 
 **Output** (`<FIG5_REBUILD_DIR>/FateMap/`): FM01 10,475 cells / 4,583 clones; FM06 12,865 / 5,394; Watermelon naive 10,322, lag 12,689, late 10,268 cells.

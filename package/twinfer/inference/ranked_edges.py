@@ -74,7 +74,7 @@ def ranked_edge_lists(result, scores=None, time="tb", significant_rho_only=True,
     Returns
     -------
     dict
-        {score: DataFrame} with the columns rank (1 = largest ``|score|``), gene_x, gene_y, the score, z_rho, and q_rho, q_rho_Delta,
+        {score: DataFrame} with the columns rank (1 = largest ``|score|``), gene_x, gene_y, the score, z_rho, and q_rho, q_rho_s, q_rho_Delta,
         inference_scenario where present. The z_dag list has one row per direction (`pair_directions`): source, target, directed,
         z_dag (of that direction), z_dag_xy, z_dag_yx, delta, p_delta instead of gene_x, gene_y. Pairs with a missing score are left
         out; tied rows keep their order in `result`.
@@ -91,7 +91,8 @@ def ranked_edge_lists(result, scores=None, time="tb", significant_rho_only=True,
             table = table[table["q_rho"] <= fdr]
         else:
             table = table[np.abs(table["z_rho"]) > z_rho_threshold]
-    extra = [c for c in ("z_rho", "q_rho", "q_rho_Delta", "inference_scenario") if c in table.columns]
+    # extra = [c for c in ("z_rho", "q_rho", "q_rho_Delta", "inference_scenario") if c in table.columns]   # [2026-12-18 replaced: + q_rho_s]
+    extra = [c for c in ("z_rho", "q_rho", "q_rho_s", "q_rho_Delta", "inference_scenario") if c in table.columns]
     lists = {}
     if "z_dag" in scores:
         if not has_cross:

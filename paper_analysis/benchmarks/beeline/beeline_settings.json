@@ -9,11 +9,10 @@
     "              null = the cores of the job. GENIE3 uses about 8 cores and up to 33 GB per process, so it runs one piece at a time.",
     "runs        : input_dir/<network>/simrep<k>/{ExpressionData.csv, PseudoTime.csv} (+ <network>/GroundTruthNetwork.csv)",
     "              -> output_dir/<network>/simrep<k>/<METHOD>/rankedEdges.csv. The inputs are written next to the simulations",
-    "              (synthetic: synthetic_network/analysis_code/build_beeline_inputs.py; real: as copied from code/Beeline/inputs on 2026-12-01).",
+    "              (synthetic: synthetic_network/analysis_code/build_beeline_inputs.py; real: real_network/analysis_code/build_beeline_inputs.py).",
     "tasks       : SLURM array task i = (run, group) pair i of: every run in the order below x every group in the order above (python run_beeline.py list).",
     "only        : restrict the pieces (empty = all): runs, networks, replicates. config_dir: where the per-piece BEELINE yaml files and logs are written.",
-    "seed        : random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (runs before 2026-12-02).",
-    "environment moved to TwINFER_KA/envs/beeline (envs rebuilt from beeline/environments/*_explicit.txt; was ~/.conda/envs/{BEELINE,grnboost310,scsgl} and code/Beeline/{julia_depot,r_lib})."
+    "seed        : random seed of GENIE3 / GRNBoost2 (arboreto seed) and SCODE (set.seed(seed + repeat)); null = unseeded (as in the original BEELINE)."
   ],
   "environment": {
     "beeline_python": "/gpfs/projects/b1255/hzhang/TwINFER_KA/envs/beeline/BEELINE/bin/python",
