@@ -342,7 +342,7 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
         are scored instead when given.
     time_points : list, optional
         Time steps to use. Twin-pair scenarios: one value -> "single_time_point", several -> "multiple_time_points".
-        "clones": optional, selects the single time step of the cells.
+        "clones": one value, the time step whose cells are used; can be left out if the table has no time_step column or only one time step.
     scenario : str
         "auto" (default: "clones" when the table has no replicate column, otherwise by the number of time points) or one of SCENARIOS.
     seed, split : int, tuple
@@ -408,7 +408,14 @@ def infer_with_twinfer(table, genes, time_points=None, scenario="auto", seed=101
                         saved=datetime.now().isoformat(timespec="seconds"))
         save_result(result, save_to, settings)
         return result
+    if time_points is None and "time_step" in table.columns:
+        found = sorted(table["time_step"].dropna().unique().tolist())
+        if len(found) > 1:
+            raise ValueError(f"the time points found in the table are {', '.join(map(str, found))}: specify which to use for the inference, "
+                             f"e.g. time_points=[{found[0]!r}]")
     if scenario == "auto":
+        if "replicate" in table.columns and time_points is None:
+            raise ValueError("time_points is required for twin-pair tables")
         scenario = "clones" if "replicate" not in table.columns else ("single_time_point" if len(time_points) == 1 else "multiple_time_points")
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}")
@@ -822,6 +829,8 @@ def _infer_clones(table, genes, time_points, regulators, targets, chunk_x, chunk
     """Real-data scenario: clone-size aware statistics for all gene pairs (or regulators x targets) at one time point."""
     if time_points is not None and len(time_points) > 1:
         raise NotImplementedError("several time points are not implemented for the clones scenario (cross-time direction needs the real-data spec)")
+    if regulators is None and targets is not None:
+        raise ValueError("targets needs regulators: give both lists to score regulators x targets, or neither to score all pairs of genes")
     cells = table
     if time_points is not None:
         cells = table[table["time_step"] == time_points[0]]

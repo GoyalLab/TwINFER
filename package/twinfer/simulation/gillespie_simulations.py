@@ -890,7 +890,7 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
 
 @numba.njit(parallel=True, fastmath=True)
 def gillespie_simulation_all_cells(update_propensities, update_matrix,
-                                   pop0_mat, time_points, verbose_flags):
+                                   pop0_mat, time_points, verbose_flags, cell_seeds=None):
     
     """Gillespie simulation of every cell (numba, parallel over cells): at each of ``time_points`` the molecule counts of the cell are stored.
 
@@ -901,6 +901,8 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix,
     pop0_mat : (n_species, n_cells) starting counts.
     time_points : sorted times at which the state is recorded.
     verbose_flags : (n_cells,) array set to 1 for a cell whose propensities stayed zero (stuck cell).
+    cell_seeds : optional (n_cells,) array of unsigned integers, one random seed per cell. The result then does not depend on the
+        number of threads. None (default): numba's own random state, a different result in every run.
 
     Returns
     -------
@@ -914,6 +916,8 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix,
 
     for cell in prange(n_cells):
 
+        if cell_seeds is not None:
+            np.random.seed(cell_seeds[cell])
         pop = pop0_mat[:, cell].copy()
         t = time_points[0]
         i_time = 0
@@ -960,7 +964,7 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
                                    pop0_mat, time_points, verbose_flags,
                                    promoter_indices,
                                    event_times_all, event_genes_all, event_states_all,
-                                   log_pi_on):
+                                   log_pi_on, cell_seeds=None):
     """As ``gillespie_simulation_all_cells`` (serial over cells), and with ``log_pi_on`` also records every promoter switch of the genes in ``promoter_indices`` (time, gene index, new state) in the preallocated ``event_times_all``, ``event_genes_all`` and ``event_states_all`` lists. Returns the sampled counts, (n_cells, n_time_points, n_species)."""
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
@@ -971,6 +975,8 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 
     for cell in range(n_cells):
 
+        if cell_seeds is not None:
+            np.random.seed(cell_seeds[cell])
         pop = pop0_mat[:, cell].copy()
         t = time_points[0]
         i_time = 0
@@ -1322,7 +1328,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     return steady_match
 
 # %% Wrapping functions 
-def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cells=1000, promoter_indices = None, pop0_mat = None):
+def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cells=1000, promoter_indices = None, pop0_mat = None, cell_seeds = None):
     """
     Simulates the dynamics of a population of cells using the Gillespie algorithm.
 
@@ -1332,7 +1338,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
         pop0 (numpy.ndarray): Initial population vector for all species (shape: [n_species]).
         time_points (numpy.ndarray): Array of time points at which to sample the population.
         n_cells (int, optional): Number of cells to simulate. Defaults to 1000.
-        
+        cell_seeds (numpy.ndarray, optional): One random seed per cell, see `gillespie_simulation_all_cells`.
 
     Returns:
         numpy.ndarray: A 3D array containing the simulated population data. 
@@ -1358,7 +1364,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
     verbose_flags = np.zeros(n_cells, dtype=np.int64)
 
     samples = gillespie_simulation_all_cells(update_propensities, update_matrix,
-                                   pop0_mat, time_points, verbose_flags)
+                                   pop0_mat, time_points, verbose_flags, cell_seeds)
                                    
     for cell in range(n_cells):
         if verbose_flags[cell] == 1:
@@ -1671,6 +1677,13 @@ def process_param_set(rows, label, base_config):
     validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index)
                                
+    # Random seeds: one per mother cell, one for the division, one per twin; None = a different result in every run
+    seed = base_config.get("seed", None)
+    mother_seeds, division_seed, twin_seeds = None, 101010, None
+    if seed is not None:
+        all_seeds = np.random.SeedSequence([seed, *(int(row) for row in rows)]).generate_state(3 * n_cells + 1)
+        mother_seeds, division_seed, twin_seeds = all_seeds[:n_cells], int(all_seeds[n_cells]), all_seeds[n_cells + 1:]
+
     print("Starting base simulation")
     # 1) Run base simulation
     # Optional per-cell seeded initial population, e.g. sub-populations placed in
@@ -1680,7 +1693,7 @@ def process_param_set(rows, label, base_config):
     if callable(pop0_mat_override):
         pop0_mat_override = pop0_mat_override(species_index, gene_list, n_cells)
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells,
-                                  promoter_indices=promoter_indices, pop0_mat=pop0_mat_override)
+                                  promoter_indices=promoter_indices, pop0_mat=pop0_mat_override, cell_seeds=mother_seeds)
     flag = 0
     if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list):
         print(f"⚠️ Base simulation (basal) for {label} may not be steady. Please manually verify and increase pre-division time if it has not reached steady state.")
@@ -1713,7 +1726,7 @@ def process_param_set(rows, label, base_config):
         df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
     rep_time = sample_twins_time_points
     if divide_binomial:
-        twin_1, twin_2 = divide_mother_cell_content(final_states.T, species_index=species_index,seed=101010, p_major=p_major)
+        twin_1, twin_2 = divide_mother_cell_content(final_states.T, species_index=species_index,seed=division_seed, p_major=p_major)
         pop0_rep = np.concatenate([twin_1, twin_2], axis=1)
     else:
         pop0_rep = np.concatenate([final_states.T, final_states.T], axis=1)
@@ -1728,7 +1741,7 @@ def process_param_set(rows, label, base_config):
             update_prop, update_matrix, pop0_rep, rep_time,
             verbose_flags, promoter_indices,
             event_times_all, event_genes_all, event_states_all,
-            log_pi_on=True
+            log_pi_on=True, cell_seeds=twin_seeds
         )
 
         # ---- flatten events and save csv ----
@@ -1743,7 +1756,7 @@ def process_param_set(rows, label, base_config):
         # ---- still allocate empty lists to satisfy Numba return type ----
 
         rep_samples = gillespie_simulation_all_cells(
-            update_prop, update_matrix, pop0_rep, rep_time, verbose_flags
+            update_prop, update_matrix, pop0_rep, rep_time, verbose_flags, twin_seeds
         )
     validate_no_stuck_cells(verbose_flags, label=label)
     # 3) Extract from simulation and label
@@ -1765,6 +1778,7 @@ def process_param_set(rows, label, base_config):
         "n_cells": n_cells,
         "type": base_config['type'],
         "timestamp": timestamp,
+        "seed": seed,
         "param_dict": full_param_dict,
         "steady_state": steady_state.tolist() if hasattr(steady_state, 'tolist') else list(steady_state)
 
@@ -1809,8 +1823,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Gillespie simulation with specified inputs.")
     parser.add_argument("--path_to_connectivity_matrix", type=str, required=True, help="Path to the connectivity matrix file specifying the GRN to simulate.")
     parser.add_argument("--param_csv", type=str, required=True, help="Path to the parameters for all genes and interaction terms.")
-    parser.add_argument("--row_to_start", type=int, required=True, help="Row of parameter file to start for this batch of simulations.")
-    parser.add_argument("--row_to_end", type=int, required=False, default = None, help="Row of parameter file to end for this batch of simulations.")
+    parser.add_argument("--row_to_start", type=int, required=True, help="First parameter set to simulate (its pair_id in the parameter file).")
+    parser.add_argument("--row_to_end", type=int, required=False, default = None, help="Last parameter set to simulate (pair_id, included). Default: only --row_to_start.")
+    parser.add_argument("--seed", type=int, default=None, help="Random seed (integer >= 0) for a reproducible run. Default: a different result in every run.")
     parser.add_argument("--output_folder", type=str , required=True, help="Path to output folder to store simulation.")
     parser.add_argument("--log_file", type=str , required=True, help="Json file to save log.")
     parser.add_argument("--type", type=str , required=True, help="Name of the network used -- will be in the filename.")
@@ -1840,9 +1855,6 @@ if __name__ == "__main__":
     parser.add_argument("--combinatorial_interaction_type", type=str, default="additive",
                         choices=["additive", "AND", "OR"],
                         help="Combinatorial logic for two-regulator genes (default: additive).")
-    parser.add_argument("--k_add_matrix", type=str, default=None,
-                    help="Nested list string, per-edge k_add for opposing-sign/>2-regulator "
-                         "genes only, e.g. '[[0,6.0],[0.8,0]]'.")
     parser.add_argument("--use_csv_k_add", action="store_true", default=True,
                         help="Use CSV-provided k_add values when available (default: on).")
     parser.add_argument("--no_csv_k_add", dest="use_csv_k_add", action="store_false")
@@ -1854,6 +1866,9 @@ if __name__ == "__main__":
     base_config["path_to_connectivity_matrix"] = args.path_to_connectivity_matrix
     base_config["param_csv"] = args.param_csv
     base_config["row_to_start"] = int(args.row_to_start)
+    if args.seed is not None and args.seed < 0:
+        parser.error("--seed must be an integer >= 0")
+    base_config["seed"] = args.seed
     base_config["use_csv_k_add"] = args.use_csv_k_add
     base_config["save_before_division"] = not args.no_save_before_division
     base_config["output_folder"] = args.output_folder
@@ -1907,11 +1922,15 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"An unexpected error occurred: {e}")
         raise
+    missing_columns = [column for column in ("pair_id", "gene_id") if column not in df.columns]
+    if missing_columns:
+        parser.error(f"the parameter file {base_config['param_csv']} has no column {' and no column '.join(missing_columns)}. It needs one row per gene: "
+                     "pair_id = number of the parameter set, gene_id = order of the genes within the set.")
     if args.row_to_end is not None:
         base_config["row_to_end"] = int(args.row_to_end)
     else:
-        base_config["row_to_end"] = base_config["row_to_start"] + 1
-        print(f"row_to_end not specified, defaulting to last pair: {base_config['row_to_end']}")
+        base_config["row_to_end"] = base_config["row_to_start"]
+        print(f"row_to_end not specified: simulating only parameter set {base_config['row_to_start']}")
     # Read the connectivity matrix before using it
     path_to_connectivity_matrix = base_config["path_to_connectivity_matrix"]
     n_genes, mat = read_input_matrix(path_to_connectivity_matrix)  # Ensure mat is defined

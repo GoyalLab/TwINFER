@@ -22,7 +22,9 @@ X = X[[got.index(c) if False else i for i, c in sorted(((i, c) for i, c in enume
 got = sorted(got, key=lambda c: need[c]); assert got == order, (len(got), len(order))
 print(X.shape, 'cells x genes', X.nnz, 'nnz')
 tot = np.asarray(X.sum(1)).ravel(); det = np.bincount(X.indices, minlength=X.shape[1]) / X.shape[0]
-g = pd.read_csv(FINAL + '/DTT_mouse_data/matrix_column_to_ensembl.csv')      # column -> gene table of the authors' df_gene (input, not rebuilt); g['frac_cells_detected'] = det; g['mean_cp10k'] = np.bincount(X.indices, weights=(X.data / np.repeat(tot, np.diff(X.indptr))) * 1e4, minlength=X.shape[1]) / X.shape[0]
+g = pd.read_csv(FINAL + '/DTT_mouse_data/matrix_column_to_ensembl.csv')      # column -> gene table of the authors' df_gene (input, not rebuilt)
+g['frac_cells_detected'] = det
+g['mean_cp10k'] = np.bincount(X.indices, weights=(X.data / np.repeat(tot, np.diff(X.indptr))) * 1e4, minlength=X.shape[1]) / X.shape[0]
 e = g[(g.frac_cells_detected >= 0.05)].sort_values('frac_cells_detected', ascending=False)
 e.to_csv(F + 'expressed_genes_5pct.csv', index=False)
 print('genes detected in >=5% of cells:', len(e), '| in GEO df_gene:', int(e.in_GEO_df_gene.sum())); print(e.gene_type.value_counts().to_dict())

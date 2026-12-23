@@ -64,14 +64,14 @@ from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
 table = pd.read_csv("simulation_example_output_data/df_rows_0_0_24102026_140638_ncells_6000_A_to_B_04cf9c46.csv")
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 
-result = infer_with_twinfer(table, genes, time_points=[20])          # z_rho, z_rho_s, z_rho_Delta, inference_scenario per gene pair
-result = infer_with_twinfer(table, genes, time_points=[1, 20])       # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
+result_one_time = infer_with_twinfer(table, genes, time_points=[20])       # z_rho, z_rho_s, z_rho_Delta, inference_scenario per gene pair
+result_two_times = infer_with_twinfer(table, genes, time_points=[1, 20])   # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
 
 # Real data: one row per cell with clone_id and normalised expression (no replicate column); clones of any size
-# result = infer_with_twinfer(cells, genes)                         # or regulators=[...], targets=[...]
+# result_real = infer_with_twinfer(cells, genes)                           # or regulators=[...], targets=[...]
 
 # Network: scenarios 2-3 solid, scenario 4 dashed
-plot_kwargs, edges = network_from_scenarios(result)
+plot_kwargs, edges = network_from_scenarios(result_one_time)
 plot_grn(**plot_kwargs)
 ```
 
