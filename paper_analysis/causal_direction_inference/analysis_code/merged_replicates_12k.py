@@ -1,6 +1,6 @@
 """Does the signal improve with twice the cells? Merge two replicates into one 12,000-clone system and score it (causal_direction_inference).
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Figure   : causal_direction_inference (control analysis; not a panel).
@@ -9,7 +9,7 @@ Design   : replicate 2p and 2p+1 of a scenario (independent simulations with the
            split 1 : 1 : 2 (now 3000 twin pairs at t1, 3000 at t2, 6000 cross pairs), seed 101010 + p, no multiple-testing correction.
 Output   : analysis_data/merged_12k/twin_cross_correlation_z_scores_12k.csv   (columns of twin_cross_correlation_z_scores.csv; rep = merged-system index p)
            analysis_data/merged_12k/directed_score_z_scores_12k.csv          (columns of directed_score_z_scores.csv: r, T, D, sd_h, z_h, sd_boot, z_boot, z_rho_dag_minus_rho_s, _xy and _yx;
-                                                                              z_rho_dag_minus_rho_s = the package direction test (exact variance))
+                                                                              z_rho_dag_minus_rho_s = the package direction test (jackknife SE))
            analysis_data/merged_12k/comparison_6000_vs_12000.csv             detection rates and SD of T, 6000 vs 12000 clones (6000: 100 systems, 12000: 50)
 Note     : permutations for p_delta / z_gamma are NOT needed here (--n-permutations 2, those two columns are meaningless in this file).
 Input    : default (--source merged): the stored systems simulation_data/merged_12k/<scenario>.tar.gz (made by
@@ -104,7 +104,10 @@ def one(job):
     z.insert(0, "rep", p)
     z.insert(0, "scenario", scenario)
     d = directed_scores(table, p, z.iloc[0], *time_points, tuple(split), n_boot)
-    d["z_rho_dag_minus_rho_s_xy"], d["z_rho_dag_minus_rho_s_yx"] = (float(z.iloc[0]["z_rho_dag_minus_rho_s_xy"]), float(z.iloc[0]["z_rho_dag_minus_rho_s_yx"])) if VARIANCE == "exact" else (np.nan, np.nan)   # package direction test (exact variance)
+    for direction in ("xy", "yx"):
+        for key in ("sigma_dir", "z_rho_dag_minus_rho_s"):
+            column = f"{key}_{direction}"
+            d[column] = float(z.iloc[0][column]) if VARIANCE == "exact" else np.nan
     return z, dict(scenario=scenario, rep=p, **d)
 
 

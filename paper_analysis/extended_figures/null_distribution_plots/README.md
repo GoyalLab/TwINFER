@@ -18,22 +18,32 @@ Each draw uses the observed data. The analytical SD is used for comparison only.
 | `rho_Delta` | Swap the two Y values independently within each pair with probability 1/2. |
 | `rho_cross_xy`, `rho_cross_yx` | Permute late clone measurements against early ones in the cross group. |
 
-The default `twin_statistics.rho_s_null` is `"constrained_bootstrap"`. Fitting sets the weighted shared correlation to zero
-and retains the observed within-cell correlation and both raw sister correlations. These constraints apply to the
-**fitted distribution**, so the correlations fluctuate across draws. The exponential weights use standardized
-pair contributions to those four statistics. Least squares recomputes the weighted midranks at each step.
-Each sister receives half of its pair's mass. The method is specific to complete pairs and does not assume
-Gaussian fourth moments. Its variance can differ from the analytical approximation.
+The default `twin_statistics.rho_s_null` is `"constrained_bootstrap"`. The four targets
+are `(0, f*rho, h_x, h_y)` for the shared, within-cell and two sister correlations.
+The sister correlations are the raw estimates, including negative values. The
+constraints apply to the fitted distribution. Individual resamples fluctuate.
 
-If the maximum absolute constraint error exceeds 1e-8, the constraints violate the covariance bound, or ranks
-are undefined, the run stops with an error. Check the input pair and scenario. Setting `rho_s_null` to
-`"pair_permutation"` explicitly reproduces the older diagnostic, which also disrupts within-cell correlation.
-Other statistics retain their original random streams. The fast default inference API is unchanged.
+At zero shared correlation, the decomposition in Eq. (E9) gives
+`abs(f*rho) <= sqrt((1-h_x)*(1-h_y))`. Even a target inside that bound can
+fail to fit on the observed pairs. We find `f` numerically over those pairs.
+The fit uses exponential weights with four fixed, standardized pair contributions.
+Each least-squares evaluation recomputes weighted midranks with half the pair
+probability per sister. We require an absolute error of at most `1e-8` per target.
 
-The summary records `null_method` for each statistic. For a fitted bootstrap it includes `constraint_error`,
-`weight_ess` (1 / sum of squared probabilities) and `max_pair_probability`. The historical `z_shuffle`
-column scores the raw statistic. For rho_s, the `z_rho_s_analytical` column gives the package score and `z_rho_s_numerical` applies the sign of the observed
-within-cell correlation as in the package.
+We first test `f=1`. If this fails and `rho` is nonzero, we bisect `[0,1]` eight
+times. A successful fit raises the lower endpoint and a failed fit lowers the
+upper endpoint. If no midpoint passes, we test zero. We retain the largest
+successful fraction among those tested. Failure at every trial or an undefined
+draw raises an error. The optional `"pair_permutation"` diagnostic disrupts
+within-cell correlation and runs only when explicitly requested.
+
+The bootstrap result with `return_info=True` and the numerical summary record
+`rho_observed`, `rho_s_observed`, `rho_fraction`, `rho_0`, `h_x`, `h_y`,
+`constraint_error`, `weight_ess` (the reciprocal of the sum of squared
+probabilities), `max_pair_probability` and `z_rho_s_numerical`. The numerical
+score uses the observed sign and the resampled mean and sample standard deviation.
+The analytical package score still uses the observed within-cell correlation.
+For `f < 1` its within-cell target differs from the one used in resampling.
 
 ## Quick check with the included mRNA sample
 
@@ -48,9 +58,9 @@ from twinfer.inference.shared_null import bootstrap_rho_s
 table = pd.read_csv(next(Path("simulation_example_output_data").glob("*A_to_B*.csv")))
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 _, pairs = sister_arrays(table, genes, time_step=20)
-draws, probabilities, error = bootstrap_rho_s(pairs[genes[0]], pairs[genes[1]],
-                                              n_draws=10_000, seed=20261129)
-print(draws.mean(), draws.var(ddof=1), error)
+draws, probabilities, error, fit = bootstrap_rho_s(
+    pairs[genes[0]], pairs[genes[1]], n_draws=10_000, seed=20261129, return_info=True)
+print(fit["rho_fraction"], fit["rho_0"], fit["z_rho_s_numerical"], error)
 ```
 
 ```bash

@@ -9,8 +9,8 @@ Produces : scenario_and_direction_bars.pdf, two panels:
 CURRENT RULES (p < 0.05 two-sided everywhere, as figure 2):
 Scenario : recomputed here with twinfer's classify_inference_scenario from z_rho_tb, z_rho_s_tb, z_rho_Delta_tb with thresholds 1.96 / 1.96 / 1.96
            (--thresholds; no multiple-testing correction). The stored column inference_scenario_tb (1.96 / 2.326 / 1.96) is not used.
-Direction: z_rho_dag_minus_rho_s (exact variance) replaces z_h z_h_xy and z_h_yx (directed_score_z_scores.py: z of |rho_cross| - |rho_s| with the h-corrected variance), each direction tested on its own:
-           z_h_xy > 1.96 -> X -> Y, z_h_yx > 1.96 -> Y -> X, both -> both, neither -> none. Same rule in every scenario (no z_gamma, no mutual-inhibition rule).
+Direction: for regulated pairs, compare z_rho_dag_minus_rho_s_xy and _yx separately with the threshold (default 1.96).
+           Each score uses the jackknife SE of the full difference of magnitudes. Both directions can pass.
            Right panel: of the replicates assigned to scenario 2 or 3 (open bar), how many get exactly the true direction (filled bar).
 Input    : --data (z-score table, twin_cross_correlation_z_scores*.csv) and --directed-data (directed_score_z_scores*.csv), joined on scenario, rep.
 The rules below were used until 2026-11-17 (kept for reference):

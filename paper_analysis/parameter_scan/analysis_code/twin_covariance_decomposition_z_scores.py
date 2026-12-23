@@ -1,6 +1,6 @@
 """Twin covariance decomposition z-scores for the parameter scan (single-state simulations and two-state systems).
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Figure   : parameter_scan (used by heterogeneity_vs_regulation and causal_direction_inference).
@@ -25,7 +25,7 @@ Output   : analysis_data/twin_covariance_decomposition_z_scores.csv, one row per
            twin z-scores from N_TWINS twin pairs at t2 (the first N of a fixed random order of the clones, seed 101010; two-state: of the merged
            6,000), and the cross-time z-scores of ALL clones of the system (the same clones are reused): per clone one sister (random, seed 202020)
            at t1 = 1 h and the other at t2 = 20 h; rho_dag_xy = Spearman(gene_1 at t1, gene_2 at t2), rho_dag_yx = Spearman(gene_2 at t1, gene_1 at t2),
-           z_dag = rho_dag * sqrt(N_cross - 1) (no difference score). Extra columns N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx;
+           z_dag = rho_dag * sqrt(N_cross - 1). Extra columns N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx;
            default output analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv.
 --variance exact (default) / package: see the twinfer package; with --direction (exact) the direction test z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx is added.
 Random pairs (control): with --break-twins the twin structure is destroyed before the statistics are computed: the second sister of each
@@ -49,8 +49,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import (average_rank, sister_arrays, twin_stats_or_nan,
-                                                                 jackknife_covariance_rho_dag_rho_s, z_rho_dag_minus_rho_s)      # the statistics (shared by all figures)
+from twinfer.inference.covariance_decomposition_z_scores import average_rank, sister_arrays, twin_stats_or_nan
+from twinfer.inference.direction_jackknife import corrected_cross_jackknife
 
 # %% Settings
 TOPOLOGIES = ["A_B", "A_to_B", "A_and_B", "A_rep_B"]
@@ -95,28 +95,19 @@ def direction_stats(data):
         r = np.corrcoef(average_rank(u), average_rank(v))[0, 1] if np.std(u) > 0 and np.std(v) > 0 else np.nan
         if VARIANCE == "exact":  # exact re-pairing SD (standardised ranks): 1 / sqrt(n - 1)
             out[f"rho_dag_{d}"], out[f"sigma_dag_{d}"], out[f"z_dag_{d}"] = r, 1 / np.sqrt(n - 1), r * np.sqrt(n - 1)
-            out[f"cov_dir_{d}"] = direction_covariance(data, u, v) if (np.isfinite(r) and not BREAK_TWINS) else 0.0
         else:
             out[f"rho_dag_{d}"], out[f"z_dag_{d}"] = r, r * np.sqrt(n - 1)
+    if VARIANCE == "exact":
+        keep = twin_keep(n)
+        twins, twin_partner = paired_twins(twin_subset(data))
+        out.update(corrected_cross_jackknife(
+            rows, np.column_stack((a["x"], a["y"])), np.column_stack((b["x"], b["y"])),
+            keep, twins, cross_partner=partner if BREAK_TWINS else None, twin_partner=twin_partner))
     return out
 
 
-def direction_covariance(data, u, v):
-    """Delete-one-clone jackknife covariance of rho_dag (cross units: every clone, u at t1 and v at t2) and rho_s (the twin pairs
-    at t2 of twin_subset, a subset of the same clones), for z_rho_dag_minus_rho_s (twinfer.inference.covariance_decomposition_z_scores.jackknife_covariance_rho_dag_rho_s).
-    The twin clones are also cross clones here, so the two estimates covary. With --break-twins it is not computed (0): the random-pair
-    control mixes cells of different clones in both terms, so there is no clone to delete (documented approximation of that control only)."""
-    n = len(u); keep = twin_keep(n)
-    ru, rv = average_rank(u) - average_rank(u).mean(), average_rank(v) - average_rank(v).mean()
-    xt, yt = data[GENES[0]][keep], data[GENES[1]][keep]
-    rx = average_rank(xt.ravel()).reshape(xt.shape); rx = rx - rx.mean()
-    ry = average_rank(yt.ravel()).reshape(yt.shape); ry = ry - ry.mean()
-    cxy = 0.5 * (rx[:, 0] * ry[:, 1] + rx[:, 1] * ry[:, 0]); mx = 0.5 * (rx ** 2).sum(1); my = 0.5 * (ry ** 2).sum(1)
-    return jackknife_covariance_rho_dag_rho_s(np.arange(n), (ru * rv, ru ** 2, rv ** 2), keep, (cxy, mx, my))
-
-
 def twin_keep(n):
-    """Clone indices used by twin_subset (same rule, so the covariance uses exactly the twin pairs of the twin statistics)."""
+    """Clone indices used by twin_subset (same rule, so the jackknife uses exactly the twin pairs of the twin statistics)."""
     if N_TWINS is None or N_TWINS >= n:
         return np.arange(n)
     return np.sort(np.random.RandomState(SEED_TWINS).permutation(n)[:N_TWINS])
@@ -127,12 +118,14 @@ def twin_subset(data):
     n = len(data[GENES[0]])
     if N_TWINS is None or N_TWINS >= n:
         return {g: data[g] for g in GENES}
-    keep = np.sort(np.random.RandomState(SEED_TWINS).permutation(n)[:N_TWINS])
+    keep = twin_keep(n)
     return {g: data[g][keep] for g in GENES}
 
 
 def derangement(n, seed):
     """Random permutation of range(n) without fixed points."""
+    if n < 2:
+        raise ValueError("Breaking twin pairs requires at least two clones.")
     rng = np.random.RandomState(seed)
     permutation = rng.permutation(n)
     while (permutation == np.arange(n)).any():
@@ -140,21 +133,20 @@ def derangement(n, seed):
     return permutation
 
 
+def paired_twins(data):
+    """Use the same late pairs for the observed statistic and every deletion."""
+    twins = np.stack([data[g] for g in GENES], axis=2)
+    permutation = None
+    if BREAK_TWINS:
+        permutation = derangement(len(twins), SEED_BREAK)
+        twins[:, 1] = twins[permutation, 1]
+    return twins, permutation
+
+
 def stats_of(data):
-    """z-scores of the two genes of one system ({gene: (N, 2) sister arrays}); with BREAK_TWINS the twin pairing is destroyed first."""
-    x, y = data[GENES[0]], data[GENES[1]]
-    if BREAK_TWINS:                                             # random pairs: sister 2 comes from another clone (same for both genes)
-        permutation = derangement(len(x), SEED_BREAK)
-        x, y = np.column_stack([x[:, 0], x[permutation, 1]]), np.column_stack([y[:, 0], y[permutation, 1]])
-    return twin_stats_or_nan(x, y, VARIANCE, warn=False)
-
-
-def with_direction_test(row):
-    """Exact variance: the package direction test z_rho_dag_minus_rho_s for both directions."""
-    if VARIANCE == "exact" and "rho_dag_xy" in row:  # exact SDs + jackknife covariance (package z_rho_dag_minus_rho_s)
-        for d in ("xy", "yx"):
-            row[f"z_rho_dag_minus_rho_s_{d}"] = z_rho_dag_minus_rho_s(row[f"rho_dag_{d}"], row["rho_s"], row[f"sigma_dag_{d}"], row["sigma_rho_s"], row[f"cov_dir_{d}"])
-    return row
+    """Single-time statistics of the selected pairs at t2."""
+    twins, _ = paired_twins(data)
+    return twin_stats_or_nan(twins[:, :, 0], twins[:, :, 1], VARIANCE, warn=False)
 
 
 def single_state(job):
@@ -164,7 +156,7 @@ def single_state(job):
     row = dict(topology=topology, system="single_state", set_id=int(re.match(r"df_row_(\d+)_", name).group(1)) // 3, file1=name, file2="")
     clones, data = read_sisters(path)
     twins = twin_subset(data)
-    return with_direction_test({**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(data) if DIRECTION else {})})
+    return {**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(data) if DIRECTION else {})}
 
 
 def two_state(job):
@@ -177,7 +169,7 @@ def two_state(job):
     merged = {k: np.vstack([data1[k][:half], data2[k][half:]]) for k in data1}
     row = dict(topology=topology, system="two_state", set_id=-1, file1=name1, file2=name2)
     twins = twin_subset(merged)
-    return with_direction_test({**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(merged) if DIRECTION else {})})
+    return {**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(merged) if DIRECTION else {})}
 
 
 def safe(function, job):

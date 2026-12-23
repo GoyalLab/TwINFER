@@ -1,6 +1,6 @@
 """Run TwINFER on the real-network rule-model simulations: one score per gene pair for every network and replicate.
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife covariance;
+           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
 
 Every simulation (12,000 clones = twin pairs, mRNA only) is scored in the two designs of the BEELINE comparison (division at 200 h; EMT at 600 h, where the 200 h population is still switching):
@@ -31,27 +31,12 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import twin_stats, jackknife_covariance_rho_dag_rho_s, z_rho_dag_minus_rho_s
+from twinfer.inference.covariance_decomposition_z_scores import twin_stats
+from twinfer.inference.direction_jackknife import benchmark_direction_scores
+from twinfer.utils.paths import get_data_root
 # %% Settings
 VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / package); set in main(), inherited by the workers
 
-
-# %% Functions
-def direction_test_exact(R1, R2, st, pairs, cross_ids, twin_ids):
-    """variance="exact": exact re-pairing SD of rho_cross (standardised ranks of the m cross clones: 1 / sqrt(m - 1)), package SD of
-    rho_s (twin_stats), delete-one-clone jackknife covariance of the two (0: the cross clones and the twin pairs at t2 are different clones and
-    are ranked separately, so the covariance term vanishes; jackknife_covariance_rho_dag_rho_s checks this) and
-    z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / sqrt(sd_cross^2 + sigma_rho_s^2 - 2 sign sign cov) (package z_rho_dag_minus_rho_s)."""
-    m = len(R1); sd = 1 / np.sqrt(m - 1); cov = jackknife_covariance_rho_dag_rho_s(cross_ids, None, twin_ids, None)
-    out = {k: [] for k in ("sigma_cross_12", "sigma_cross_21", "sigma_rho_s", "cov_dir_12", "cov_dir_21", "z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21")}
-    for (a, b), q in zip(pairs, st):
-        sc, rs = q.get("sigma_rho_s", np.nan), q.get("rho_s", np.nan)
-        r12, r21 = (R1[:, a] * R2[:, b]).mean(), (R1[:, b] * R2[:, a]).mean()
-        out["sigma_cross_12"].append(sd); out["sigma_cross_21"].append(sd); out["sigma_rho_s"].append(sc)
-        out["cov_dir_12"].append(cov); out["cov_dir_21"].append(cov)
-        out["z_rho_dag_minus_rho_s_12"].append(z_rho_dag_minus_rho_s(r12, rs, sd, sc, cov)); out["z_rho_dag_minus_rho_s_21"].append(z_rho_dag_minus_rho_s(r21, rs, sd, sc, cov))
-    return out
-from twinfer.utils.paths import get_data_root
 
 # %% Run
 ROOT = get_data_root().parent
@@ -104,9 +89,9 @@ def score_run(job):
     split["rho_cross_12"], split["rho_cross_21"] = [C12[a, b] for a, b in pairs], [C12[b, a] for a, b in pairs]
     split["rho_s"], split["rho"], split["z_rho_s"] = [q["rho_s"] for q in st], [q["rho"] for q in st], [q["z_rho_s"] for q in st]
                         # | (expressed_fraction(at[(T2, 2)].loc[cross_ids][cols].to_numpy(float)) < MIN_EXPRESSED_FRACTION))
-    if VARIANCE == "exact":  # exact direction test (package z_rho_dag_minus_rho_s)
+    if VARIANCE == "exact":  # S13, shared with the package
         with np.errstate(all="ignore"):
-            for k, v in direction_test_exact(R1, R2, st, pairs, cross_ids, twin_b).items():
+            for k, v in benchmark_direction_scores(R1, R2, Y, st, pairs, cross_ids, twin_b).items():
                 split[k] = v
     for design, frame in (("same_time", same), ("cross_12000", split)):
         files[design].parent.mkdir(parents=True, exist_ok=True)
