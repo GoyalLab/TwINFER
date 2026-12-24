@@ -12,6 +12,47 @@ The cross pairs give the cross-time correlations ρ†(A(t1), B(t2)) and ρ†(B
 correlation |ρ_s| at t2 (z_rho_dag_minus_rho_s). The twin pairs give the covariance decomposition z-scores of each time point (z_ρ, z_ρs, z_ρΔ).
 There are 100 systems per scenario.
 
+## Corrected cross-time correlation (S13)
+
+In the default `variance="exact"` mode, the ordinary cross-time score (S12) still uses
+`1/sqrt(M-1)`. For each direction the corrected score is
+`D / SE_JK(D)`, where `D = abs(rho_dag) - abs(rho_s_tb)`. We keep the split fixed and
+drop one distinct clone at a time from both estimates wherever it contributes.
+We recompute midranks, centering, normalization and both absolute values for every
+deletion. If n is the size of the union of the two groups, the squared SE is
+`(n-1)/n * sum((D_leave - mean(D_leave))**2)`. In the 12,000-clone split above,
+n = 9,000. The t1-only pairs do not enter D.
+
+For the overlapping parameter scan, a reused clone has one joint deletion. In
+the random-pair control, deleting an ID removes every matched row containing
+that ID, with the remaining matching held fixed. If a deletion makes a
+correlation undefined, the score is NaN. A zero SE also gives a NaN score.
+
+The `z_rho_dag_minus_rho_s_xy` and `_yx` score names are unchanged.
+`sigma_dir_xy` and `sigma_dir_yx` replace `cov_dir_xy` and `cov_dir_yx`.
+The benchmark exports use suffixes `12` and `21`. The legacy covariance and
+delta-method helpers remain available for reproducing older results.
+The signed bootstrap diagnostic `z_boot` and h-corrected `z_h` are separate statistics.
+The normal approximation can be unreliable when either correlation is close to zero.
+
+The standalone 6,000-clone runner recomputes S13 from the original observations
+even when an older score table is supplied. Like the package, it defaults to
+ranking only twin pairs for the shared component. Use --include-singletons
+to include late cross sisters in the rank pool for that analysis and its
+auxiliary diagnostics. The 12,000-clone runner exports both directional SEs
+and scores from the same inference call.
+
+Recompute corrected-score tables before plotting. This includes downstream
+motif panels and any rankings that consume these columns. Use fresh output
+paths when a runner skips existing files. The standalone S12 scores and
+the hPSC L statistic require no change from this update.
+
+Run the direct deletion checks from the repository root.
+
+```bash
+PYTHONPATH=package python -m unittest discover -s paper_analysis/causal_direction_inference/analysis_code -v
+```
+
 ## Folders
 
 | Folder | Script | Does |

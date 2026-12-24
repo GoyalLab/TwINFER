@@ -4,22 +4,21 @@ Figure   : causal_direction_inference (box plots of the z-scores, plot_code/plot
 Score    : for each direction d in {xy, yx}:  T_d = sign(r_d) * (|r_d| - |rho_s|),   r_xy = rho_dag_xy = corr(X(t1), Y(t2)), r_yx = rho_dag_yx,
            rho_s = twin-shared correlation at t2 (rho_s_tb of the z-score table). Null: |rho_cross| = |rho_s| (T = 0).
 Design   : the same clone split as twin_cross_correlation_z_scores.py (seed 101010 + rep, split 1 : 1 : 2, which sister is measured at t_a).
-           r_d comes from the cross group (3000 pairs); C from the t_b group: the 1500 twin pairs + the cross sister measured at t_b (singletons),
-           with the package's clone-weighted statistics (clone_twin_stats_matrix), so the observed C equals rho_s_tb (checked, reported as max |difference|).
-Direction test: the package's z_rho_dag_minus_rho_s (exact variance), copied from the z table (columns z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx) when it has them.
+           r_d uses the cross group and C uses the 1500 twin pairs at t_b. With --include-singletons,
+           the late cross sisters also enter the shared rank pool. rho_s_check compares C with the source table.
+Direction test: we recompute S13 on the split with the package jackknife to avoid reusing scores from older tables.
 Two further z-scores per direction, both = T / SD(T) (z_boot) or D / SD (z_h):
-  z_boot   clone bootstrap: cross pairs and t_b twin pairs resampled with replacement (the cross sisters stay in the t_b rank set as singletons),
+  z_boot   clone bootstrap: cross pairs and t_b twin pairs resampled with replacement (same rank pools as the observed data),
            r and C recomputed, SD of T over --n-boot resamples.
-  z_h      the direction test of the figure D_d = |r_d| - |rho_s| (no sign) over
+  z_h      auxiliary h-corrected score for D_d = |r_d| - |rho_s| (no sign) over
            sd_h_d = sqrt( (1 - r_d^2)^2 / (N_cross - 1)  +  (1 - C^2)^2 (1 + h_x h_y) / (2 N_twins) )
            ρ_cross part: Spearman variance of N_cross independent pairs (one clone each). ρ_s part: each t_b twin pair gives two cross-sister products
            (2 N_twins), which share a clone, so the variance is inflated by (1 + h_x h_y) (h_x, h_y = sister correlations at t_b, floored at 0, as in
-           the package's sigma_rho_s). Checked against the spread over the 100 independent systems (6000 and 12,000 clones). Direction d is called when
-           z_h_d > 1.96 (two-sided p < 0.05 with a positive sign; a negative z means |rho_cross| < |rho_s|, no direction).
+           the package's sigma_rho_s). Checked against the spread over the 100 independent systems (6000 and 12,000 clones). Direction calls use the corrected S13 score.
 Output   : analysis_data/directed_score_z_scores.csv, one row per scenario x replicate (columns r_/T_/D_/sd_h/z_h/sd_boot/z_boot/z_rho_dag_minus_rho_s with suffix _xy and _yx, and rho_s, rho_s_check);
            analysis_data/directed_score_z_validation.csv, per scenario and direction: empirical SD of T over the replicates (the replicates are
            independent simulations, so this is the true sampling SD) next to the median analytic and bootstrap SD, and the fraction |z| > 1.96.
-Usage    : python directed_score_z_scores.py [--reps 0-99] [--jobs 8] [--n-boot 200] [--simulation-dir DIR] [--z-table CSV] [--out CSV]
+Usage    : python directed_score_z_scores.py [--reps 0-99] [--jobs 8] [--n-boot 200] [--simulation-dir DIR] [--z-table CSV] [--include-singletons] [--out CSV]
 """
 # %% Imports
 import argparse
@@ -32,6 +31,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, find_file, COLUMNS, GENES
+from twinfer.inference.direction_jackknife import corrected_cross_jackknife
 from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, clone_twin_stats_matrix
 
 
@@ -68,6 +68,7 @@ def h_corrected_z(r, C, h_x, h_y, n_cross, n_twins):
 def one(job):
     """Directed score of one replicate: the package's cross group and t_b twins are rebuilt, the shared correlation C is taken from the twins, and for both directions the score |rho_cross| - |C| gets a bootstrap SD (resampling cross and twin pairs) and an h-corrected SD; returns the row."""
     sim_dir, scenario, rep, t_a, t_b, split, n_boot, z_row = job
+    include_singletons = z_row.get("include_singletons", False)
     table = pd.read_csv(find_file(sim_dir, scenario, rep), usecols=COLUMNS)
     rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
@@ -79,7 +80,8 @@ def one(job):
     b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[GENES].to_numpy(float)      # cross group at t_b
     tw = rows_b.reindex(list(zip(np.repeat(twins_b, 2), np.tile([1, 2], len(twins_b)))))[GENES].to_numpy(float).reshape(len(twins_b), 2, 2)
     out = dict(scenario=scenario, rep=rep)
-    C = shared_C(tw, b)
+    C = shared_C(tw, b if include_singletons else b[:0])
+    out.update(corrected_cross_jackknife(cross, a, b, twins_b, tw, include_singletons=include_singletons))
     out["rho_s"] = C
     out["rho_s_check"] = abs(C - z_row["rho_s_tb"])
     pairs = {"xy": (a[:, 0], b[:, 1]), "yx": (a[:, 1], b[:, 0])}
@@ -90,13 +92,12 @@ def one(job):
         stats[d] = (r, T)
         out.update({f"r_{d}": r, f"T_{d}": T})
         out[f"D_{d}"], out[f"sd_h_{d}"], out[f"z_h_{d}"] = h_corrected_z(r, C, z_row["h_x_tb"], z_row["h_y_tb"], len(cross), len(twins_b))
-        out[f"z_rho_dag_minus_rho_s_{d}"] = float(z_row.get(f"z_rho_dag_minus_rho_s_{d}", np.nan))  # the package direction test (exact variance), from the z table
     boot = np.empty((n_boot, 2))
     brng = np.random.RandomState(10 ** 6 + 101010 + rep)
     for k in range(n_boot):
         ic = brng.randint(0, len(cross), len(cross))                               # resample cross pairs
         it = brng.randint(0, len(twins_b), len(twins_b))                           # resample t_b twin pairs
-        Cb = shared_C(tw[it], b[ic])
+        Cb = shared_C(tw[it], b[ic] if include_singletons else b[:0])
         for j, (u, v) in enumerate((("xy", (a[ic, 0], b[ic, 1])), ("yx", (a[ic, 1], b[ic, 0])))):
             rb = np.corrcoef(centred_ranks(v[0]), centred_ranks(v[1]))[0, 1]
             boot[k, j] = np.sign(rb) * (abs(rb) - abs(Cb))
@@ -129,6 +130,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--reps", default="0-99")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--include-singletons", action="store_true",
+                    help="include late cross sisters in the shared rank pool, matching the input table")
     ap.add_argument("--n-boot", type=int, default=200)
     ap.add_argument("--split", type=int, nargs=3, default=[1, 1, 2])
     ap.add_argument("--time-points", type=int, nargs=2, default=[1, 20])
@@ -138,8 +141,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     lo, hi = a.reps.split("-") if "-" in a.reps else (a.reps, a.reps)
     z = pd.read_csv(a.z_table).set_index(["scenario", "rep"])
-    cols = ["rho_s_tb", "sigma_rho_s_tb", "h_x_tb", "h_y_tb"] + [c for c in ("z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx") if c in z.columns]
-    jobs = [(a.simulation_dir, s, rep, *a.time_points, a.split, a.n_boot, z.loc[(s, rep)][cols].to_dict())
+    cols = ["rho_s_tb", "h_x_tb", "h_y_tb"]
+    jobs = [(a.simulation_dir, s, rep, *a.time_points, a.split, a.n_boot,
+             dict(z.loc[(s, rep)][cols], include_singletons=a.include_singletons))
             for rep in range(int(lo), int(hi) + 1) for s in SCENARIOS]
     with mp.Pool(a.jobs) as pool:
         table = pd.DataFrame(pool.map(one, jobs, chunksize=1))
