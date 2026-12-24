@@ -103,9 +103,11 @@ def directed(args):
             rep = int(re.search(r"_rep(\d+)$", score_file.stem).group(1))
             z = pd.read_csv(score_file)
             both = lambda f: pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": f(z.rho_cross_12)}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": f(z.rho_cross_21)})])
-            minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.rho_cross_12.abs() - z.rho_s.abs()}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.rho_cross_21.abs() - z.rho_s.abs()})])
-            if "z_rho_dag_minus_rho_s_12" in z:
-                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
+            # minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.rho_cross_12.abs() - z.rho_s.abs()}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.rho_cross_21.abs() - z.rho_s.abs()})])  # old fallback without z-scores
+            missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
+            if missing:
+                raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
+            minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
             for method, table, nonneg in (("TwINFER", minus, False), ("TwINFER |rho_cross|", both(np.abs), True)):
                 rows.append(dict(design="cross_12000", network=net, rep=rep, method=method, **score_directed(table, genes, true_edges, nonneg)))
             for method in BEELINE:

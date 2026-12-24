@@ -52,7 +52,8 @@ ax.set_xticks(x); ax.set_xticklabels([f"{l}\n$n$ = {n}" for l, n in zip(labels, 
 ax.set_xlim(-0.45, 3.45); ax.set_ylim(0, 1.08); ax.set_yticks([0, .25, .5, .75, 1]); ax.set_yticklabels(["0", "0.25", "0.50", "0.75", "1.00"])
 ax.spines["left"].set_bounds(0, 1); [ax.spines[s].set_visible(False) for s in ("top", "right")]; ax.spines["bottom"].set_color("#a5a39c")
 ax.set_ylabel("fraction TF → target"); ax.set_xlabel("TF heritability $h$ (0 h)", labelpad=5)
-h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls (BH 0.05)")]
+# h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls (BH 0.05)")]
+h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls ($h$ > 0, BH 0.1)")]
 h += [Line2D([], [], color=c, ls=ls, lw=1.5, marker=mk, ms=5, mfc=c if filled else "white", mec=c, mew=1.1 if not filled else 0, label=lab) for m, lab, c, mk, ls, filled, _ in STYLE]
 h += [Patch(fc="#efeeea", ec="none", label="pairs with TF more heritable")]
 fig.legend(handles=[h[0], h[1], h[5], h[2], h[3], h[4]], loc="upper center", bbox_to_anchor=(0.52, 0.995), ncol=2, frameon=False, fontsize=7.5, handlelength=2.2,

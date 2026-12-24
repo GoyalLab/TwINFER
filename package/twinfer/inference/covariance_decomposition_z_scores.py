@@ -118,8 +118,6 @@ SHUFFLE_MIN_EVENTS = 10  # escalate while fewer null values are at least as extr
 def expressed_fraction(values):
     """Fraction of cells with a value > 0 (one number per column of a cells x genes array, or one number for a 1-d array)."""
     return (np.asarray(values, float) > 0).mean(axis=0)
-
-
                         # "package standard deviations; they are marked in the column low_expression.", stacklevel=3)
 # 
 # 

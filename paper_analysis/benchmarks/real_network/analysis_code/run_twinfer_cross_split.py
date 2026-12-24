@@ -1,9 +1,10 @@
-"""Directed TwINFER scores on the BEELINE cross-time split design for ANY clone number N (new script; run_twinfer.py does the same for N = 6000 only and is not changed).
+"""Directed TwINFER scores on the BEELINE cross-time split design for ANY clone number N (run_twinfer.py does the same for N = 12000, design cross_12000).
 
 The first N clones of the seed-101010 permutation (clone ids in order of appearance, as in benchmarks/network_benchmarks/to_beeline/build_new_k_beeline_inputs.py) are split N/4 | N/4 | N/2:
   N/4 twin pairs at 1 h (unused here), N/4 twin pairs at 20 h (rho_s of twin_stats; S and z_rho_s as well) and N/2 cross clones (sister 1 at 1 h, sister 2 at 20 h:
   rho_cross_12 = Spearman(X at 1 h, Y at 20 h), rho_cross_21 = Spearman(Y at 1 h, X at 20 h)). Every cell used is in the BEELINE input simrep<k>_n<N>_twin_paired of the same split.
-Division 200 h (EMT 600 h). Same output columns as run_twinfer.py design cross_6000: gene_1, gene_2, rho_cross_12, rho_cross_21, rho_s, rho, z_rho_s.
+Division 200 h (EMT 600 h). Same output columns as run_twinfer.py design cross_12000: gene_1, gene_2, rho_cross_12, rho_cross_21, rho_s, rho, z_rho_s,
+sigma_cross_12, sigma_cross_21, sigma_rho_s, sigma_dir_12, sigma_dir_21, z_rho_dag_minus_rho_s_12, z_rho_dag_minus_rho_s_21 (direction test S13, benchmark_direction_scores of the package).
 Output  : <output>/cross_<N>/<network>/<network>_rep<k>.csv
 Usage   : python run_twinfer_cross_split.py --n_clones 12000 --simulation_folder <sim> --output <analysis_data>/twinfer_scores_<set> [--networks ...] [--reps ...] [--jobs 1]
 """
@@ -18,6 +19,7 @@ from scipy.stats import rankdata
 
 from run_twinfer import DIVISION, NETWORKS, SEED, T1, T2, FIGURE, pair_table, read_mrna
 from twinfer.inference.covariance_decomposition_z_scores import twin_stats
+from twinfer.inference.direction_jackknife import benchmark_direction_scores
 
 
 # %% Functions
@@ -41,6 +43,9 @@ def score_run(job):
     split = table.copy()
     split["rho_cross_12"], split["rho_cross_21"] = [C6[a, b] for a, b in pairs], [C6[b, a] for a, b in pairs]
     split["rho_s"], split["rho"], split["z_rho_s"] = [s["rho_s"] for s in st], [s["rho"] for s in st], [s["z_rho_s"] for s in st]
+    with np.errstate(all="ignore"):                                                  # direction test, as in run_twinfer.py
+        for k, v in benchmark_direction_scores(R1, R2, Y, st, pairs, cross_ids, twin_b).items():
+            split[k] = v
     out_file.parent.mkdir(parents=True, exist_ok=True); split.to_csv(out_file, index=False)
     return net, rep
 

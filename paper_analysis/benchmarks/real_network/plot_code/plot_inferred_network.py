@@ -2,7 +2,7 @@
 
 Three panels, same layout; no radial staggering of crowded arrowheads (terminal_depth_step=0), so every head ends on its node (a circular order of the genes with few crossing edges, twinfer.plotting.network_plots.low_crossing_circle) (drawn with the package's plot_grn, twinfer.plotting.network_plots):
   ground truth   the directed edges of the network: blue arrowhead = activation, red bar = repression; the self-loops (autoregulation) are drawn in this panel only, because neither method infers them
-  TwINFER        the k highest-scoring ordered pairs of the directed score (--score directed: |rho_cross| - |rho_s|, absolute values subtracted; --score cross_time: plain |rho_cross|),
+  TwINFER        the k highest-scoring ordered pairs of the directed score (--score directed: z-score z_rho_dag_minus_rho_s of |rho_cross| - |rho_s|, as in compute_metrics.py; --score cross_time: plain |rho_cross|),
                  k = number of true directed edges (self-loops excluded); the sign of a correct edge is the sign of rho_cross in that direction (positive = arrowhead, negative = bar); wrong edges are arrowheads
   best BEELINE   the same for the BEELINE method with the highest directed AUPRC x base rate on this network (no sign: arrowheads)
 Scores are averaged over the 10 simulation replicates before the top-k is taken; a pair tied with the k-th score is kept (so more than k edges can be drawn). Black solid arrow = a true edge in the
@@ -138,7 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network", default="HSC")
     parser.add_argument("--spread_wrong", type=float, default=0.0, help="> 0: circular order that also spreads the nodes with wrong predictions around the circle (weight of that term; spread_wrong_circle); 0 = the low-crossing order ")
-    parser.add_argument("--score", default="directed", choices=["directed", "cross_time"], help="directed: |rho_cross| - |rho_s|;  cross_time: plain |rho_cross|")
+    parser.add_argument("--score", default="directed", choices=["directed", "cross_time"], help="directed: z-score of |rho_cross| - |rho_s|;  cross_time: plain |rho_cross|")
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
@@ -177,12 +177,21 @@ def main():
     reps = sorted(int(re.search(r"_rep(\d+)\.csv$", f.name).group(1)) for f in (Path(args.analysis_data) / "twinfer_scores" / "cross_12000" / args.network).glob(f"{args.network}_rep*.csv"))
     tw, rho = [], []
     for r in reps:
-        z = pd.read_csv(Path(args.analysis_data) / "twinfer_scores" / "cross_12000" / args.network / f"{args.network}_rep{r}.csv")
+        score_file = Path(args.analysis_data) / "twinfer_scores" / "cross_12000" / args.network / f"{args.network}_rep{r}.csv"
+        z = pd.read_csv(score_file)
         a, b = z.gene_1.str[5:].astype(int) - 1, z.gene_2.str[5:].astype(int) - 1
-        shared = z.rho_s.abs() if args.score == "directed" else 0.0
+        # shared = z.rho_s.abs() if args.score == "directed" else 0.0  # old directed score: plain |rho_cross| - |rho_s|
         rho.append(pd.concat([pd.Series(z.rho_cross_12.to_numpy(), index=pd.MultiIndex.from_arrays([a, b])), pd.Series(z.rho_cross_21.to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]))
-        tw.append(pd.concat([pd.Series((z.rho_cross_12.abs() - shared).to_numpy(), index=pd.MultiIndex.from_arrays([a, b])),
-                             pd.Series((z.rho_cross_21.abs() - shared).to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]))
+        # tw.append(pd.concat([pd.Series((z.rho_cross_12.abs() - shared).to_numpy(), index=pd.MultiIndex.from_arrays([a, b])),
+        #                      pd.Series((z.rho_cross_21.abs() - shared).to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]))
+        if args.score == "directed":                                           # z-score of |rho_cross| - |rho_s|, the score of compute_metrics.py
+            missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
+            if missing:
+                raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
+            s12, s21 = z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21
+        else:                                                                  # cross_time: plain |rho_cross|
+            s12, s21 = z.rho_cross_12.abs(), z.rho_cross_21.abs()
+        tw.append(pd.concat([pd.Series(s12.to_numpy(), index=pd.MultiIndex.from_arrays([a, b])), pd.Series(s21.to_numpy(), index=pd.MultiIndex.from_arrays([b, a]))]))
     twinfer_score = pd.concat(tw, axis=1).mean(axis=1)
     rho_cross = pd.concat(rho, axis=1).mean(axis=1)                        # signed cross-time correlation of X at 1 h with Y at 20 h, mean over the replicates
     table = pd.read_csv(Path(args.plot_data) / "replicates_directed.csv")
@@ -226,7 +235,7 @@ def main():
     page = 230 + 2 * args.side_margin_pt + 2 * args.panel_gap_pt  # + the extra gaps between the panels (default 0: as before)
     fig, axes = plt.subplots(1, 3, figsize=(page / 72, 100 / 72))
     draw(axes[0], matrix_all, names, "ground truth", pos=layout)
-    twinfer_name = r"TwINFER $|\hat{\rho}^{\dagger}| - |\rho_{s}|$" if args.score == "directed" else r"TwINFER $|\hat{\rho}^{\dagger}|$"
+    twinfer_name = r"TwINFER $z(|\hat{\rho}^{\dagger}| - |\hat{\rho}_{s}|)$" if args.score == "directed" else r"TwINFER $|\hat{\rho}^{\dagger}|$"
     labels = {"TwINFER": twinfer_name, best: f"{CHOSEN_LABEL.get(best, best)} \n(BEELINE)" if args.beeline_method else f"{LABEL.get(best, best)} \n(best BEELINE)"}
     rows = []
     for ax, method in zip(axes[1:], ["TwINFER", best]):

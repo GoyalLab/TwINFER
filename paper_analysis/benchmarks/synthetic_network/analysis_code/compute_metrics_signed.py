@@ -35,7 +35,7 @@ DESIGNS = {"t20_all": dict(scores="t20_all", directed=False), "directed": dict(s
 
 
 # %% Functions
-def twinfer_items(z, design):
+def twinfer_items(z, design, score_file="score table"):
     """Scores of TwINFER for the signed metrics: {pair or directed pair: (|score|, sign)} for the design (t20_all, cross time, directed)."""
     if design == "t20_all":
         return {frozenset((a, b)): (abs(v), 1 if v >= 0 else -1) for a, b, v in zip(z.gene_1, z.gene_2, z.z_rho_Delta) if np.isfinite(v)}
@@ -46,16 +46,19 @@ def twinfer_items(z, design):
                 out[(a, b)] = (abs(r12), 1 if r12 >= 0 else -1)
                 out[(b, a)] = (abs(r21), 1 if r21 >= 0 else -1)
         return out
-    if "z_rho_dag_minus_rho_s_12" in z:  # S13 jackknife scores ranked using the sign of rho_cross
-        for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
-            if np.isfinite(d12) and np.isfinite(d21):
-                out[(a, b)] = (d12, 1 if r12 >= 0 else -1)
-                out[(b, a)] = (d21, 1 if r21 >= 0 else -1)
-        return out
-    for a, b, r12, r21, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.rho_s):
-        if np.isfinite(r12) and np.isfinite(c):
-            out[(a, b)] = (abs(r12) - abs(c), 1 if r12 >= 0 else -1)
-            out[(b, a)] = (abs(r21) - abs(c), 1 if r21 >= 0 else -1)
+    missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
+    if missing:
+        raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
+    # S13 jackknife scores ranked using the sign of rho_cross
+    for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
+        if np.isfinite(d12) and np.isfinite(d21):
+            out[(a, b)] = (d12, 1 if r12 >= 0 else -1)
+            out[(b, a)] = (d21, 1 if r21 >= 0 else -1)
+    # old fallback without z-scores:
+    # for a, b, r12, r21, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.rho_s):
+    #     if np.isfinite(r12) and np.isfinite(c):
+    #         out[(a, b)] = (abs(r12) - abs(c), 1 if r12 >= 0 else -1)
+    #         out[(b, a)] = (abs(r21) - abs(c), 1 if r21 >= 0 else -1)
     return out
 
 
@@ -79,7 +82,7 @@ def main():
                 genes = [f"gene_{i + 1}" for i in range(len(matrix))]
                 true_positions = {((genes[i], genes[j]) if directed else frozenset((genes[i], genes[j])), 1 if matrix[i, j] > 0 else -1)
                                   for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
-                runs = {"TwINFER": (twinfer_items(pd.read_csv(f), design), False)}
+                runs = {"TwINFER": (twinfer_items(pd.read_csv(f), design, f), False)}
                 root = Path(args.directed_beeline) if directed else Path(args.analysis_data) / "beeline_output" / "t20_all"
                 sp = root / name / network / f"simrep{rep}" / "SPEARMAN" / "rankedEdges.csv"
                 signs = spearman_signs(pd.read_csv(sp, sep="\t"), directed) if sp.exists() else None       # sign of the Spearman correlation: the sign of the methods without a sign

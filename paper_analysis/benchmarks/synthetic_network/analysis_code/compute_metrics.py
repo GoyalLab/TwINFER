@@ -115,9 +115,11 @@ def directed(args):
             def both(f12, f21):
                 """Edge table in both directions: (gene_1, gene_2) with ``f12`` and (gene_2, gene_1) with ``f21`` as scores."""
                 return pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": f12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": f21})])
-            minus = both(z.rho_cross_12.abs() - z.rho_s.abs(), z.rho_cross_21.abs() - z.rho_s.abs())
-            if "z_rho_dag_minus_rho_s_12" in z:
-                minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
+            # minus = both(z.rho_cross_12.abs() - z.rho_s.abs(), z.rho_cross_21.abs() - z.rho_s.abs())  # old fallback without z-scores
+            missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
+            if missing:
+                raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
+            minus = pd.concat([pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "score": z.z_rho_dag_minus_rho_s_12}), pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_21})])
             cross = both(z.rho_cross_12.abs(), z.rho_cross_21.abs())
             base = dict(design="directed", set=name, network_type=re.sub(r"_rep\d+$", "", network), network=network, sim_rep=int(replicate))
             rows.append(dict(base, method="TwINFER", **score_directed(minus, genes, true_edges, False)))
