@@ -123,7 +123,7 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True, max_shuffles=SHUFFLE_
     dict
         z_rho, z_rho_s, z_rho_Delta   the three z-scores
         rho, rho_s, rho_Delta         the correlations they are built from
-        h_x, h_y                      similarity of the sisters in each gene
+        h_x, h_y                      similarity of the sisters in each gene; negative values are chance and are returned as 0
         U                             rho - rho_s, the part of rho that is not shared
         sigma_rho                     standard deviation of rho
         With variance="exact" also sigma_D and sigma_rho_s (standard deviations), n_eff (pairs that really contribute to rho_Delta),
@@ -154,17 +154,16 @@ def _twin_stats(x, y, variance, max_shuffles, shuffle_seed):
     rho = ((rx[:, 0] * ry[:, 0] + rx[:, 1] * ry[:, 1]) / 2).mean() / norm
     # Across sisters: X of one sister with Y of the other. This is rho_s.
     C = ((rx[:, 0] * ry[:, 1] + rx[:, 1] * ry[:, 0]) / 2).mean() / norm
-    # How similar the sisters are in each gene. Negative values are chance and count as 0 below.
-    h_x = (rx[:, 0] * rx[:, 1]).mean() / mean_product(rx, rx)
-    h_y = (ry[:, 0] * ry[:, 1]).mean() / mean_product(ry, ry)
-    hx_pos, hy_pos = max(0., h_x), max(0., h_y)
+    # How similar the sisters are in each gene. Negative values are chance and count as 0.
+    h_x = max(0., (rx[:, 0] * rx[:, 1]).mean() / mean_product(rx, rx))
+    h_y = max(0., (ry[:, 0] * ry[:, 1]).mean() / mean_product(ry, ry))
     # Standard deviations of the correlations when there is no effect.
-    sigma_rho = np.sqrt((0.5 + 0.5 * hx_pos * hy_pos) / n)
+    sigma_rho = np.sqrt((0.5 + 0.5 * h_x * h_y) / n)
     sigma_delta = 1 / np.sqrt(n)
     # Differences between the sisters: what they share cancels out.
     dx, dy = rx[:, 0] - rx[:, 1], ry[:, 0] - ry[:, 1]
     rho_Delta = (dx * dy).sum() / np.sqrt((dx ** 2).sum() * (dy ** 2).sum())
-    sigma_C = np.sqrt((1 + rho * rho + hx_pos * hy_pos) / (2 * n))
+    sigma_C = np.sqrt((1 + rho * rho + h_x * h_y) / (2 * n))
     extra = {}
     # Twin pairs are clones of two cells, so the general function gives the exact values.
     if variance == "exact":

@@ -4,7 +4,7 @@ The first N clones of the seed-101010 permutation (clone ids in order of appeara
   N/4 twin pairs at 1 h (unused here), N/4 twin pairs at 20 h (rho_s of twin_stats; S and z_rho_s as well) and N/2 cross clones (sister 1 at 1 h, sister 2 at 20 h:
   rho_cross_12 = Spearman(X at 1 h, Y at 20 h), rho_cross_21 = Spearman(Y at 1 h, X at 20 h)). Every cell used is in the BEELINE input simrep<k>_n<N>_twin_paired of the same split.
 Division 200 h (EMT 600 h). Same output columns as run_twinfer.py design cross_12000: gene_1, gene_2, rho_cross_12, rho_cross_21, rho_s, rho, z_rho_s,
-sigma_cross_12, sigma_cross_21, sigma_rho_s, sigma_dir_12, sigma_dir_21, z_rho_dag_minus_rho_s_12, z_rho_dag_minus_rho_s_21 (direction test S13, benchmark_direction_scores of the package).
+sigma_cross_12, sigma_cross_21, sigma_rho_s, sigma_dir_12, sigma_dir_21, z_rho_dag_minus_rho_s_12, z_rho_dag_minus_rho_s_21 (direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, benchmark_direction_scores of the package).
 Output  : <output>/cross_<N>/<network>/<network>_rep<k>.csv
 Usage   : python run_twinfer_cross_split.py --n_clones 12000 --simulation_folder <sim> --output <analysis_data>/twinfer_scores_<set> [--networks ...] [--reps ...] [--jobs 1]
 """

@@ -122,7 +122,7 @@ def save_box_plot(fig, ax, path):
 
 PAPER_YLABELS = {"rho_cross": "cross-time\ncorrelation $\\hat{\\rho}^{\\dagger}$", "minus": "$|\\hat{\\rho}^{\\dagger}| - |\\hat{\\rho}_s|$",
                  "plus": "$|\\hat{\\rho}^{\\dagger}| + |\\hat{\\rho}_\\Delta|$ (test)"}
-# significance used for the colour: rho_cross -> |rho| > 1.96 / sqrt(N_cross - 1) (= |z_dag| > 1.96); |rho_cross| - |rho_s| -> z_h (directed-score table
+# significance used for the colour: rho_cross -> |rho| > 1.96 / sqrt(N_cross - 1) (= |z_dag| > 1.96); |rho_cross| - |rho_s| -> z_rho_dag_minus_rho_s, the direction test with its jackknife standard error (directed-score table
 # of the same systems, next to --data); the test plot stays grey
 directed_name = "directed_score_z_scores_12k.csv" if args.data.endswith("_12k.csv") else "directed_score_z_scores.csv"
 directed = pd.read_csv(os.path.join(os.path.dirname(args.data), directed_name)).set_index(["scenario", "rep"])

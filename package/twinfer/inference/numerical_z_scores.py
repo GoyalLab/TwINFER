@@ -18,7 +18,7 @@ Direction test: does gene X early predict gene Y late better than the state shar
 The cross-time correlation rho_dag compares X in cells at the first time with Y in cells of the same clone at the second time. A shared
 state alone also makes the two correlate, about as much as rho_s at the second time. The test therefore uses the difference
 
-    D = |rho_dag| - |rho_s|        z = D / standard error of D        (equation S13)
+    D = |rho_dag| - |rho_s|        z = D / standard error of D
 
 The standard error is a jackknife: leave out one clone, rank the remaining cells again, compute D again, and repeat for every clone. The
 more D changes, the larger its error. A clone used in both correlations is left out of both at once.
@@ -159,7 +159,7 @@ def shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, rng):
 
     Returns
     -------
-    delta (the difference), p_delta (two-sided p-value), z_gamma (its z-score; NaN if the shuffles do not vary)
+    delta (the difference), p_delta (two-sided p-value)
     """
     n_cross = len(xa)
     delta = abs((xa * yb).sum() / norm_xy) - abs((ya * xb).sum() / norm_yx)
@@ -168,8 +168,7 @@ def shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, rng):
         perm = rng.permutation(n_cross)
         null[k] = abs((xa * yb[perm]).sum() / norm_xy) - abs((ya * xb[perm]).sum() / norm_yx)
     p_delta = (1 + np.sum(np.abs(null) >= abs(delta))) / (n_permutations + 1)
-    null_sd = null.std(ddof=1) if n_permutations > 1 else 0.
-    return delta, p_delta, (delta - null.mean()) / null_sd if null_sd > 0 else np.nan
+    return delta, p_delta
 
 
 # --------------------------------------------------------------------------------------------------

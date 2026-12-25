@@ -12,7 +12,7 @@ Input    : default (--source merged): merged systems from simulation_data/merged
            the real 12,000-clone simulations from simulation_data/motifs_12k_clones. --source replicates stacks the 6,000-clone files of
            twin_cross_correlation_z_scores_motifs.py instead (same result).
 Output   : analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv  (columns of twin_cross_correlation_z_scores_motifs.csv; rep = merged-system index p)
-Note     : n_permutations=2, so the permutation-based p_delta / z_gamma columns are meaningless in this file (not used by any plot).
+Note     : n_permutations=2, so the permutation-based p_delta column is meaningless in this file (not used by any plot).
 All clones: --time-points 20 scores all 12,000 twin pairs at t2 (no cross group, no z_dagger) -> analysis_data/twin_z_scores_motifs_all_clones_12k.csv.
 100 systems per motif (--n-systems 100, the default): feed-forward and mutual regulation = 50 merged 6k pairs (rep 0-49, the rows of
            the earlier 50-system file) + the 50 real 12,000-clone simulations of simulation_data/motifs_12k_clones (rep 50-99); fan-out = 100 merged

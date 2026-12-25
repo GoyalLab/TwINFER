@@ -11,7 +11,7 @@ Output   : analysis_data/merged_12k/twin_cross_correlation_z_scores_12k.csv   (c
            analysis_data/merged_12k/directed_score_z_scores_12k.csv          (columns of directed_score_z_scores.csv: r, T, D, sd_h, z_h, sd_boot, z_boot, z_rho_dag_minus_rho_s, _xy and _yx;
                                                                               z_rho_dag_minus_rho_s = the package direction test (jackknife SE))
            analysis_data/merged_12k/comparison_6000_vs_12000.csv             detection rates and SD of T, 6000 vs 12000 clones (6000: 100 systems, 12000: 50)
-Note     : permutations for p_delta / z_gamma are NOT needed here (--n-permutations 2, those two columns are meaningless in this file).
+Note     : permutations for p_delta are NOT needed here (--n-permutations 2, that column is meaningless in this file).
 Input    : default (--source merged): the stored systems simulation_data/merged_12k/<scenario>.tar.gz (made by
            paper_analysis/merge_simulations_12k.py); --source replicates stacks the 6,000-clone files here (same result).
 Usage    : python merged_replicates_12k.py [--reps 0-199] [--jobs 8] [--n-boot 0] [--source merged]

@@ -23,7 +23,8 @@ are `(0, f*rho, h_x, h_y)` for the shared, within-cell and two sister correlatio
 The sister correlations are the raw estimates, including negative values. The
 constraints apply to the fitted distribution. Individual resamples fluctuate.
 
-At zero shared correlation, the decomposition in Eq. (E9) gives
+At zero shared correlation, the decomposition
+`rho = rho_s + rho_Delta * sqrt((1-h_x)*(1-h_y))` gives
 `abs(f*rho) <= sqrt((1-h_x)*(1-h_y))`. Even a target inside that bound can
 fail to fit on the observed pairs. We find `f` numerically over those pairs.
 The fit uses exponential weights with four fixed, standardized pair contributions.

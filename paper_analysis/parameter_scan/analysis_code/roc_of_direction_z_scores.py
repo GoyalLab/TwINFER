@@ -18,9 +18,6 @@ Selection: with --min-abs-z-rho T only the systems whose z_rho has |z_rho| > T a
 Scenario : with --inference-scenario 2 only the systems assigned to inference scenario 2 (regulation in a single state: z_rho significant,
            z_rho_s not) are used, from column inference_scenario_tb of the twin-pair file; the same systems are used for the random-pair control.
            The output file names then end in _scenario_2. (Cannot be combined with --min-abs-z-rho.)
-z_gamma  : with --z-gamma (scenario 3, twins only) each system is scored by the signed z_gamma instead of the two |z_dag|: the true direction
-           (X -> Y) scores z_gamma, the opposite direction scores -z_gamma (z_gamma > 0 favours X -> Y; it is only computed for systems in inference
-           scenario 3). The output file names then end in _z_gamma.
 Twins only: with --twins-only the random-pair control is left out (the random-pair file is not read); the output file names then end in
            _twins_only (after the scenario / z_rho suffix).
 Output   : plot_data/direction_roc_summary.csv  topology, source (twins / random_pairs), positives, negatives, AUROC
@@ -33,9 +30,9 @@ Input    : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direc
 Gate     : --gate T (default 1.96): only the systems of the twin-pair table with |z_rho| > T AND |z_rho_s| < T; the same systems (topology, system,
            file1, file2) are used for the random-pair control. --gate 0 = no gate (suffix _no_gate).
 System   : --system single_state (default; outputs without suffix) or two_state (suffix _two_states).
-           The old options --inference-scenario / --min-abs-z-rho / --z-gamma need the old tables (twin_cross_correlation_z_scores*.csv,
-           columns file, z_rho_tb, inference_scenario_tb, z_gamma) and switch the gate and --system off.
-Usage    : python roc_of_direction_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR (default plot_data)] [--max-points 2000] [--min-abs-z-rho 1.96 | --inference-scenario 2] [--twins-only] [--z-gamma]
+           The old options --inference-scenario / --min-abs-z-rho need the old tables (twin_cross_correlation_z_scores*.csv,
+           columns file, z_rho_tb, inference_scenario_tb) and switch the gate and --system off.
+Usage    : python roc_of_direction_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR (default plot_data)] [--max-points 2000] [--min-abs-z-rho 1.96 | --inference-scenario 2] [--twins-only]
 Requires : numpy, pandas, scikit-learn.
 """
 # %% Imports
@@ -72,19 +69,16 @@ if __name__ == "__main__":
     ap.add_argument("--system", default="single_state", choices=["single_state", "two_state"], help="")
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
-    ap.add_argument("--z-gamma", action="store_true", help="score by the signed z_gamma (scenario 3; needs --twins-only)")
     ap.add_argument("--twins-only", action="store_true", help="no random-pair control")
     ap.add_argument("--inference-scenario", type=int, default=None, help="only systems assigned to this inference scenario (twin-pair analysis)")
     ap.add_argument("--min-abs-z-rho", type=float, default=None, help="only systems with |z_rho| above this in the twin-pair analysis")
     args = ap.parse_args()
 
-    if args.z_gamma and not args.twins_only:
-        raise SystemExit("--z-gamma needs --twins-only (z_gamma exists only for systems in scenario 3 of the twin-pair analysis)")
     sources = {"twins": pd.read_csv(args.twins)}
     if not args.twins_only:
         sources["random_pairs"] = pd.read_csv(args.random_pairs)
     suffix = ""
-    old_selection = args.inference_scenario is not None or args.min_abs_z_rho is not None or args.z_gamma
+    old_selection = args.inference_scenario is not None or args.min_abs_z_rho is not None
     if not old_selection:  # new tables: one system type + the gate
         key = lambda d: list(zip(d.topology, d.system, d.file1.fillna(""), d.file2.fillna("")))
         twins = sources["twins"]
@@ -110,15 +104,11 @@ if __name__ == "__main__":
             d = data[(data.topology == topology) & data.z_dag_xy.notna() & data.z_dag_yx.notna()]
             y = np.r_[np.ones(len(d)), np.zeros(len(d))]                                  # true direction = positive, opposite direction = negative
             value = np.r_[d.z_dag_xy.abs().to_numpy(), d.z_dag_yx.abs().to_numpy()]
-            if args.z_gamma:                                                              # signed asymmetry: X -> Y scores z_gamma, Y -> X scores -z_gamma
-                d = d[d.z_gamma.notna()]
-                y = np.r_[np.ones(len(d)), np.zeros(len(d))]
-                value = np.r_[d.z_gamma.to_numpy(), -d.z_gamma.to_numpy()]
             fpr, tpr, _ = roc_curve(y, value)                                             # rank by |z|: a larger |z| means 'more positive'
             summary.append(dict(topology=topology, source=source, positives=len(d), negatives=len(d), AUROC=roc_auc_score(y, value)))
             fpr, tpr = thin(fpr, tpr, args.max_points)
             curves.append(pd.DataFrame(dict(topology=topology, source=source, fpr=fpr, tpr=tpr)))
-    suffix += ("_z_gamma" if args.z_gamma else "") + ("_twins_only" if args.twins_only else "")
+    suffix += "_twins_only" if args.twins_only else ""
     pd.DataFrame(summary).to_csv(os.path.join(args.out_dir, f"direction_roc_summary{suffix}.csv"), index=False)
     pd.concat(curves).to_csv(os.path.join(args.out_dir, f"direction_roc_curves{suffix}.csv"), index=False)
     print(pd.DataFrame(summary).round(4).to_string(index=False))

@@ -18,11 +18,11 @@ Direction: from the cross-time z-scores of the cross group (|z| > 1.96 is signif
            because several states make both cross-time correlations significant even for a single edge:
              both z_dag_xy and z_dag_yx significantly negative (mutual inhibition) -> both directions (each direction tested independently);
              scenario 2 (single state)   each direction tested independently: only z_dag_xy -> X -> Y, only z_dag_yx -> Y -> X, both -> both, neither -> none;
-             scenario 3 (heterogeneity)  z_gamma only (z-score of delta = |rho_dag_xy| - |rho_dag_yx| against its permutation null, computed for
-                                         scenario 3 only): z_gamma > 1.96 -> X -> Y, z_gamma < -1.96 -> Y -> X, otherwise no direction (both dropped).
+             scenario 3 (heterogeneity)  only the z-score of delta (delta = |rho_dag_xy| - |rho_dag_yx| against its permutation null, computed for
+                                         scenario 3 only): > 1.96 -> X -> Y, < -1.96 -> Y -> X, otherwise no direction (both dropped).
            Correct = X -> Y for A -> B and A -| B; both directions for the three networks with two links.
 Input    : analysis_data/twin_cross_correlation_z_scores.csv (made by analysis_code/twin_cross_correlation_z_scores.py): scenario, rep,
-           inference_scenario_tb (z_rho, z_rho_s, z_rho_Delta at t2 with thresholds 1.96 / 2.326 / 1.96, no multiple-testing correction), z_dag_xy, z_dag_yx, z_gamma.
+           inference_scenario_tb (z_rho, z_rho_s, z_rho_Delta at t2 with thresholds 1.96 / 2.326 / 1.96, no multiple-testing correction), z_dag_xy, z_dag_yx.
 Also saves plot_data/scenario_assignment_counts.csv and plot_data/direction_counts.csv (the plotted numbers).
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF).
 Usage    : python plot_scenario_and_direction_bars.py [--data CSV] [--directed-data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--z-threshold 1.96]

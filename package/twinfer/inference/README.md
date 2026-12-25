@@ -36,6 +36,6 @@ Analytical or numerical z-scores (`method`): both divide a correlation by its st
 | `z_rho_s` | formula | bootstrap of the clones, weighted so that rho_s is 0 |
 | `z_rho_Delta` | formula | gene Y shuffled among the cells of each clone |
 | `z_dag_xy`, `z_dag_yx` | formula | the late clones shuffled against the early ones |
-| `z_rho_dag_minus_rho_s`, `z_gamma` | always numerical (jackknife, shuffles) | the same |
+| `z_rho_dag_minus_rho_s`, `p_delta` | always numerical (jackknife, shuffles) | the same |
 
 The numerical z-scores are slow and meant for checking a few gene pairs. For genes detected in few cells the bootstrap of `z_rho_s` is unreliable: its standard deviation can be too small.

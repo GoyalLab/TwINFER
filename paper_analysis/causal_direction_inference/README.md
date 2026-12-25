@@ -12,10 +12,10 @@ The cross pairs give the cross-time correlations ρ†(A(t1), B(t2)) and ρ†(B
 correlation |ρ_s| at t2 (z_rho_dag_minus_rho_s). The twin pairs give the covariance decomposition z-scores of each time point (z_ρ, z_ρs, z_ρΔ).
 There are 100 systems per scenario.
 
-## Corrected cross-time correlation (S13)
+## Direction test: z = (|ρ†| - |ρ_s|) / jackknife standard error
 
-In the default `variance="exact"` mode, the ordinary cross-time score (S12) still uses
-`1/sqrt(M-1)`. For each direction the corrected score is
+In the default `variance="exact"` mode, the ordinary cross-time score `z_dag = rho_dag * sqrt(M-1)`
+(M = number of cross-time clones) still uses the standard deviation `1/sqrt(M-1)`. For each direction the corrected score is
 `D / SE_JK(D)`, where `D = abs(rho_dag) - abs(rho_s_tb)`. We keep the split fixed and
 drop one distinct clone at a time from both estimates wherever it contributes.
 We recompute midranks, centering, normalization and both absolute values for every
@@ -35,7 +35,7 @@ delta-method helpers remain available for reproducing older results.
 The signed bootstrap diagnostic `z_boot` and h-corrected `z_h` are separate statistics.
 The normal approximation can be unreliable when either correlation is close to zero.
 
-The standalone 6,000-clone runner recomputes S13 from the original observations
+The standalone 6,000-clone runner recomputes the direction test from the original observations
 even when an older score table is supplied. Like the package, it defaults to
 ranking only twin pairs for the shared component. Use --include-singletons
 to include late cross sisters in the rank pool for that analysis and its
@@ -44,7 +44,7 @@ and scores from the same inference call.
 
 Recompute corrected-score tables before plotting. This includes downstream
 motif panels and any rankings that consume these columns. Use fresh output
-paths when a runner skips existing files. The standalone S12 scores and
+paths when a runner skips existing files. The standalone cross-time scores `z_dag` and
 the hESC L statistic require no change from this update.
 
 Run the direct deletion checks from the repository root.

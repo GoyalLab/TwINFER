@@ -5,9 +5,9 @@ Figure   : identifying_motifs (companion of plot_z_scores_motifs.py and of causa
 Produces : rho_cross.pdf                     rho_dag_xy / rho_dag_yx, with dotted +-1.96/sqrt(N_cross - 1) lines (95% null range of a Spearman correlation)
            rho_cross_minus_rho_s.pdf         |rho_dag| - |rho_s|, rho_s at t2 (zero line only)
            test_rho_cross_plus_rho_delta.pdf TEST: |rho_dag| + |rho_Delta|, rho_Delta at t2 (zero line only)
-           z_rho_cross_minus_rho_s.pdf       z-score of |rho_dag| - |rho_s|: (|rho_dag| - |rho_s|) / sqrt((1 - rho_dag^2)^2 / (N_cross - 1)
+           z_rho_cross_minus_rho_s_h_corrected.pdf   z-score of |rho_dag| - |rho_s|: (|rho_dag| - |rho_s|) / sqrt((1 - rho_dag^2)^2 / (N_cross - 1)
                                              + (1 - C^2)^2 (1 + h_x h_y) / (2 N_twins)), h_corrected_z of causal_direction_inference/analysis_code/
-                                             directed_score_z_scores.py (h_x, h_y = h_x_tb, h_y_tb; N_twins = N_b); dashed lines at +-1.96 (p < 0.05)
+                                             directed_score_z_scores.py (h_x, h_y = h_x_tb, h_y_tb; N_twins = N_b); not the jackknife direction test; dashed lines at +-1.96 (p < 0.05)
 Input    : analysis_data/twin_cross_correlation_z_scores_motifs.csv (6000 clones) or ..._motifs_12k.csv (12,000 clones, merged replicate pairs);
            columns rho_dag_xy, rho_dag_yx, rho_s_tb, rho_Delta_tb, N_cross. No analysis is done here.
 Also saves the exact plotted values to plot_data/cross_correlation_scores_motifs_plot_data.csv (long format: motif, gene_pair, rep, statistic, value).
@@ -61,7 +61,7 @@ data["rho_cross_xy"], data["rho_cross_yx"] = data["rho_dag_xy"], data["rho_dag_y
 for d in ("xy", "yx"):
     data[f"abs_rho_cross_{d}_minus_abs_rho_s"] = data[f"rho_dag_{d}"].abs() - data["rho_s_tb"].abs()
     data[f"abs_rho_cross_{d}_plus_abs_rho_Delta"] = data[f"rho_dag_{d}"].abs() + data["rho_Delta_tb"].abs()
-    # z-score of |rho_cross| - |rho_s| with the h-corrected variance (the direction test of causal_direction_inference, same function)
+    # z-score of |rho_cross| - |rho_s| with the h-corrected formula of causal_direction_inference (z_h; the direction test itself uses a jackknife standard error)
     data[f"z_abs_rho_cross_{d}_minus_abs_rho_s"] = [h_corrected_z(r, C, hx, hy, nc, nt)[2] for r, C, hx, hy, nc, nt in
                                                     zip(data[f"rho_dag_{d}"], data["rho_s_tb"], data["h_x_tb"], data["h_y_tb"], data["N_cross"], data["N_b"])]
 N_CROSS = int(data["N_cross"].median())           # cross-group pairs (3000 at 6000 clones, 6000 at 12,000 clones)

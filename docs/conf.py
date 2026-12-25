@@ -40,7 +40,7 @@ _copy_tutorials()
 project = "TwINFER"
 author = "Keerthana M Arun, Yuval Scher, Yuhan D Zhang"
 copyright = "2026, " + author
-release = (REPO_ROOT / "package" / "__version__").read_text().strip()
+release = re.search(r'^__version__ = "(.+)"', (REPO_ROOT / "package" / "twinfer" / "__init__.py").read_text(), re.M).group(1)
 version = release
 
 extensions = [

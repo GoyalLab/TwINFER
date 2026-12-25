@@ -22,21 +22,24 @@ class TestSharedNull(unittest.TestCase):
         self.y = np.round(0.25*self.x + rng.normal(size=(400, 2)))
 
     def check_moments(self, x, y, p, fraction):
-        def ranks(values):
+        def ranks(values, p):
             weights = np.repeat(p / 2, 2)
             centered = weighted_ranks(values.ravel(), weights) - 0.5
             return (centered / np.sqrt(weights @ centered**2)).reshape(values.shape)
 
-        a, b = ranks(x), ranks(y)
+        a, b = ranks(x, p), ranks(y, p)
+        # Measured sister correlations, which can be negative (twin_stats returns 0 for those).
+        equal = np.full(len(x), 1 / len(x))
+        h_x, h_y = (equal @ (r[:, 0] * r[:, 1]) for r in (ranks(x, equal), ranks(y, equal)))
         obs = twin_stats(x, y, variance="normal_approximation")
         self.assertGreater(abs(obs["rho_s"]), 0.02)
         actual = [p @ (a*b[:, ::-1]).mean(1), p @ (a*b).mean(1),
                   p @ (a[:, 0]*a[:, 1]), p @ (b[:, 0]*b[:, 1])]
-        # E9 on the fitted distribution, using the raw sister correlations.
+        # rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) on the fitted distribution, with the measured sister correlations.
         dx, dy = a[:, 0] - a[:, 1], b[:, 0] - b[:, 1]
         delta = (p @ (dx * dy)) / np.sqrt((p @ dx**2) * (p @ dy**2))
         self.assertAlmostEqual(actual[1] - actual[0], delta * np.sqrt((1-actual[2]) * (1-actual[3])))
-        np.testing.assert_allclose(actual, [0, fraction * obs["rho"], obs["h_x"], obs["h_y"]],
+        np.testing.assert_allclose(actual, [0, fraction * obs["rho"], h_x, h_y],
                                    atol=1e-8, rtol=0)
 
     def test_constraints_and_reranking(self):
@@ -154,6 +157,8 @@ class TestSharedNull(unittest.TestCase):
         _, p, _, fit = bootstrap_rho_s(x, y, 12, 42, return_info=True)
         self.assertLess(fit["h_x"], 0)
         self.assertLess(fit["h_y"], 0)
+        stats = twin_stats(x, y)
+        self.assertEqual((stats["h_x"], stats["h_y"]), (0, 0))
         self.check_moments(x, y, p, fit["rho_fraction"])
 
     def test_undefined_inputs(self):

@@ -21,9 +21,6 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Bio-Informatics"
 ]
-# dependencies = [
-#     # filled from environment.yml — see below
-# ]
 # Third-party imports of package/twinfer; tested with the versions in the comments.
 dependencies = [
     "numpy",          # 2.2.0
@@ -44,8 +41,5 @@ dependencies = [
 where = ["."]
 include = ["twinfer*"]
 
-[tool.setuptools.package-data]
-twinfer = ["test_data/*.csv"]
-
 [tool.setuptools.dynamic]
-version = { file = ["__version__"] }
+version = { attr = "twinfer.__version__" }

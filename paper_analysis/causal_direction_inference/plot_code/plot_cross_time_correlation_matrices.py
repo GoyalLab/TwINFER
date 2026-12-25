@@ -195,7 +195,7 @@ print("matrix_colour_bar.pdf")
 # (user) the same ticks-only 2 x 2 matrices for the directed score: top right = A(t1) -> B(t2) (xy), bottom left = B(t1) -> A(t2) (yx),
 # diagonal grey. matrix_directed_score_<scenario>.pdf: mean sign(rho_cross) (|rho_cross| - |rho_s|) (T_xy / T_yx);
 # matrix_z_directed_score_<scenario>.pdf: mean sign(rho_cross) * z_rho_dag_minus_rho_s. A cell is white when the direction test is not significant
-# (mean z_rho_dag_minus_rho_s < --z-threshold, z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / its exact-variance SD). Each set has one symmetric colour scale and its own colour bar PDF.
+# (mean z_rho_dag_minus_rho_s < --z-threshold, z_rho_dag_minus_rho_s = (|rho_cross| - |rho_s|) / its jackknife standard error). Each set has one symmetric colour scale and its own colour bar PDF.
 # Plotted values -> plot_data/directed_score_matrix_<scenario>.csv.
 # ================================================================================================================================
 directed_path = args.directed_data or os.path.join(os.path.dirname(args.data),

@@ -132,7 +132,6 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
         z_rho_dag_minus_rho_s_xy/_yx z-score of |rho_dag| - |rho_s|: large when the early gene predicts the late gene better than the shared
                                      state alone explains
         delta, p_delta               |rho_dag_xy| - |rho_dag_yx| and its shuffle p-value
-        z_gamma                      z-score of delta, only for pairs in scenario 3
 
         With method="numerical", rho_kept is the fraction of rho that the bootstrap for z_rho_s could keep (1 = all). z_rho_s is NaN, with a
         warning, if the bootstrap is not possible for a pair.
@@ -319,10 +318,9 @@ def _infer_two_time_points(table, genes, time_points, seed, z_thresholds, n_perm
         chosen = (frame["q_rho_tb"] <= fdr).to_numpy() if correction == "bh" else (np.abs(frame["z_rho_tb"]) > z_thresholds[0]).to_numpy()
     else:
         chosen = frame["inference_scenario_tb"].isin([2, 3]).fillna(False).to_numpy(dtype=bool)
-    cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta", "z_gamma"]
+    cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta"]
     if variance == "exact":
         cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "sigma_dir_xy", "sigma_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
-    scenario_3 = frame["inference_scenario_tb"].eq(3).fillna(False).to_numpy(dtype=bool)
     # Mean rank of every clone at each time: the mean product over all early-late pairs of a clone is the product of its two means.
     n_cross, clone_means, spreads = len(cross), [], []
     for clones, values in ((clones_early, values_early), (clones_late, values_late)):
@@ -347,9 +345,8 @@ def _infer_two_time_points(table, genes, time_points, seed, z_thresholds, n_perm
         if n_draws:
             sd_xy, sd_yx = null_sd[x, y], null_sd[y, x]
             z_xy, z_yx = (rho_xy - null_mean[x, y]) / sd_xy, (rho_yx - null_mean[y, x]) / sd_yx
-        delta, p_delta, z_gamma = shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, perm_rng)
-        # In scenario 3 the shared state alone correlates both directions, so only their difference is informative.
-        result = [rho_xy, rho_yx, z_xy, z_yx, delta, p_delta, z_gamma if scenario_3[row] else np.nan]
+        delta, p_delta = shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, perm_rng)
+        result = [rho_xy, rho_yx, z_xy, z_yx, delta, p_delta]
         if variance == "exact":
             test = cross_jackknife_any_size(values_early[:, [x, y]], clones_early, values_late[:, [x, y]], clones_late, include_singletons)
             result += [sd_xy, sd_yx] + [test[name] for name in cross_columns[-4:]]

@@ -4,7 +4,7 @@ Figure   : parameter_scan (A -> B and A -| B, 25,000 single-state parameter sets
 NOW: input analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin_covariance_decomposition_z_scores.py
            --n-twins 3000 --direction): z_rho, z_rho_s, z_rho_Delta from 3,000 twin pairs at t2 = 20 h, z_dag_xy / z_dag_yx from all 6,000 clones (one
            sister at 1 h, the other at 20 h); single-state systems; scenario thresholds 1.96 / 1.96 / 1.96 (p < 0.05 two-sided, package classifier);
-           direction only for scenario 2 (|z_rho| > 1.96, |z_rho_s| < 1.96), each direction tested on its own (|z_dag| > 1.96), no z_gamma.
+           direction only for scenario 2 (|z_rho| > 1.96, |z_rho_s| < 1.96), each direction tested on its own (|z_dag| > 1.96).
            Two 100 pt wide PDFs (no text below 6 pt): scenario_bars.pdf and direction_bars.pdf. The text below describes the old version.
 Produces : scenario_and_direction_bars.pdf, two panels:
              left   percentage of the systems of each topology assigned to inference scenario 1 (no regulation), 2 (regulation), 3 (regulation +
@@ -13,10 +13,10 @@ Produces : scenario_and_direction_bars.pdf, two panels:
 Direction: |z| > 1.96 is significant.
              both z_dag_xy and z_dag_yx significantly negative (mutual inhibition) -> both directions (wrong here: a single edge);
              scenario 2  each direction tested independently: only z_dag_xy -> X -> Y, only z_dag_yx -> Y -> X, both -> both, neither -> none;
-             scenario 3  z_gamma only (z-score of |rho_dag_xy| - |rho_dag_yx| against its permutation null): > 1.96 -> X -> Y, < -1.96 -> Y -> X,
+             scenario 3  only the z-score of |rho_dag_xy| - |rho_dag_yx| against its permutation null: > 1.96 -> X -> Y, < -1.96 -> Y -> X,
                          otherwise no direction.
 Input    : analysis_data/twin_cross_correlation_z_scores.csv (analysis_code/twin_cross_correlation_z_scores.py): topology, inference_scenario_tb,
-           z_dag_xy, z_dag_yx, z_gamma. Systems without a scenario label (a gene without variance at t2) are left out.
+           z_dag_xy, z_dag_yx. Systems without a scenario label (a gene without variance at t2) are left out.
 Also saves plot_data/scenario_fractions.csv and plot_data/direction_correct_fractions.csv (the plotted numbers).
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF); colours of the two topologies as in causal_direction_inference.
 Usage    : python plot_scenario_and_direction_bars.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--z-threshold 1.96]

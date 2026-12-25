@@ -6,7 +6,7 @@ Score    : for each direction d in {xy, yx}:  T_d = sign(r_d) * (|r_d| - |rho_s|
 Design   : the same clone split as twin_cross_correlation_z_scores.py (seed 101010 + rep, split 1 : 1 : 2, which sister is measured at t_a).
            r_d uses the cross group and C uses the 1500 twin pairs at t_b. With --include-singletons,
            the late cross sisters also enter the shared rank pool. rho_s_check compares C with the source table.
-Direction test: we recompute S13 on the split with the package jackknife to avoid reusing scores from older tables.
+Direction test: we recompute z = (|r_d| - |rho_s|) / jackknife standard error on the split with the package to avoid reusing scores from older tables.
 Two further z-scores per direction, both = T / SD(T) (z_boot) or D / SD (z_h):
   z_boot   clone bootstrap: cross pairs and t_b twin pairs resampled with replacement (same rank pools as the observed data),
            r and C recomputed, SD of T over --n-boot resamples.
@@ -14,7 +14,7 @@ Two further z-scores per direction, both = T / SD(T) (z_boot) or D / SD (z_h):
            sd_h_d = sqrt( (1 - r_d^2)^2 / (N_cross - 1)  +  (1 - C^2)^2 (1 + h_x h_y) / (2 N_twins) )
            ρ_cross part: Spearman variance of N_cross independent pairs (one clone each). ρ_s part: each t_b twin pair gives two cross-sister products
            (2 N_twins), which share a clone, so the variance is inflated by (1 + h_x h_y) (h_x, h_y = sister correlations at t_b, floored at 0, as in
-           the package's sigma_rho_s). Checked against the spread over the 100 independent systems (6000 and 12,000 clones). Direction calls use the corrected S13 score.
+           the package's sigma_rho_s). Checked against the spread over the 100 independent systems (6000 and 12,000 clones). Direction calls use the direction test (jackknife).
 Output   : analysis_data/directed_score_z_scores.csv, one row per scenario x replicate (columns r_/T_/D_/sd_h/z_h/sd_boot/z_boot/z_rho_dag_minus_rho_s with suffix _xy and _yx, and rho_s, rho_s_check);
            analysis_data/directed_score_z_validation.csv, per scenario and direction: empirical SD of T over the replicates (the replicates are
            independent simulations, so this is the true sampling SD) next to the median analytic and bootstrap SD, and the fraction |z| > 1.96.

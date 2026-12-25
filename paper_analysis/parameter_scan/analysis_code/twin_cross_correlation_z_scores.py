@@ -11,12 +11,12 @@ Design   : t_a = 1 h and t_b = 20 h after division. The twin pairs of a system a
            twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer (two time points) after sample_cells_once (split (twins at t_a, twins at t_b, cross) = (1, 1, 2)):
              z_dag_xy  cross-time correlation X(t_a) with Y(t_b)   (the true direction: gene_1 regulates gene_2)
              z_dag_yx  cross-time correlation Y(t_a) with X(t_b)   (the opposite direction)
-             delta, z_gamma, p_delta  asymmetry |rho_dag_xy| - |rho_dag_yx|, its z-score and p-value from the permutation null (--n-permutations, default 1000)
+             delta, p_delta  asymmetry |rho_dag_xy| - |rho_dag_yx| and its p-value from the permutation null (--n-permutations, default 1000)
 Random pairs (control): with --break-twins the twin structure is destroyed before the analysis: the second sister of each clone, at
            both time steps, is replaced by the second sister of another clone (random permutation of the clones without fixed points,
            seed 12345; the same permutation for both genes and both time points), so the cross group no longer contains cells of one clone.
 Output   : analysis_data/twin_cross_correlation_z_scores.csv (twin pairs) or ..._random_pairs.csv (--break-twins), one row per system:
-           topology, set_id, file, N_a, N_b, N_cross, z_dag_xy, z_dag_yx, rho_dag_xy, rho_dag_yx, z_rho_ta, z_rho_tb, z_rho_s_tb, z_rho_Delta_tb, delta, z_gamma, p_delta,
+           topology, set_id, file, N_a, N_b, N_cross, z_dag_xy, z_dag_yx, rho_dag_xy, rho_dag_yx, z_rho_ta, z_rho_tb, z_rho_s_tb, z_rho_Delta_tb, delta, p_delta,
            inference_scenario_tb (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity; thresholds 1.96 / 1.96 / 1.96,
            no multiple-testing correction; z_rho_s and z_rho_Delta come from the 1500 twin pairs at t_b, z_rho from all 4500 clones at t_b)
            A system in which a gene has no variance in the cross group gets empty statistics.
@@ -48,7 +48,7 @@ TOPOLOGIES = ["A_to_B", "A_rep_B"]
 TIME_POINTS = [1, 20]
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 SEED_BREAK = 12345
-KEEP = ["N_a", "N_b", "N_cross", "z_dag_xy", "z_dag_yx", "rho_dag_xy", "rho_dag_yx", "z_rho_ta", "z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "inference_scenario_tb", "delta", "z_gamma", "p_delta"]
+KEEP = ["N_a", "N_b", "N_cross", "z_dag_xy", "z_dag_yx", "rho_dag_xy", "rho_dag_yx", "z_rho_ta", "z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "inference_scenario_tb", "delta", "p_delta"]
 BREAK_TWINS = False                 # set from --break-twins in the main block; inherited by the worker processes
 SPLIT = (1, 1, 2)
 SEED_SPLIT = 101010                                          # seed of the split, and of the permutations
@@ -120,7 +120,7 @@ if __name__ == "__main__":
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--limit", type=int, default=None, help="only the first n files of each topology (testing)")
     ap.add_argument("--break-twins", action="store_true", help="random-pair control: destroy the twin structure (see header)")
-    ap.add_argument("--n-permutations", type=int, default=1000, help="permutations of the cross group for z_gamma and p_delta")
+    ap.add_argument("--n-permutations", type=int, default=1000, help="permutations of the cross group for p_delta")
     ap.add_argument("--split", type=int, nargs=3, default=list(SPLIT), help="twins at t_a : twins at t_b : cross group")
     ap.add_argument("--simulation-dir", default=os.path.join(figure_data, "simulation_data"))
     ap.add_argument("--out", default=None, help="default analysis_data/twin_cross_correlation_z_scores[_random_pairs].csv")

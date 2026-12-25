@@ -89,7 +89,7 @@ def score_run(job):
     split["rho_cross_12"], split["rho_cross_21"] = [C12[a, b] for a, b in pairs], [C12[b, a] for a, b in pairs]
     split["rho_s"], split["rho"], split["z_rho_s"] = [q["rho_s"] for q in st], [q["rho"] for q in st], [q["z_rho_s"] for q in st]
                         # | (expressed_fraction(at[(T2, 2)].loc[cross_ids][cols].to_numpy(float)) < MIN_EXPRESSED_FRACTION))
-    if VARIANCE == "exact":  # S13, shared with the package
+    if VARIANCE == "exact":  # direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, shared with the package
         with np.errstate(all="ignore"):
             for k, v in benchmark_direction_scores(R1, R2, Y, st, pairs, cross_ids, twin_b).items():
                 split[k] = v

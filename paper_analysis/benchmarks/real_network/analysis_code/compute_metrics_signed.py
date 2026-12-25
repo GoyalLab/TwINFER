@@ -48,7 +48,7 @@ def twinfer_items(z, design, score_file="score table"):
     missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
     if missing:
         raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
-    # S13 jackknife scores ranked using the sign of rho_cross
+    # Direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, ranked using the sign of rho_cross
     for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
         if np.isfinite(d12) and np.isfinite(d21):
             out[(a, b)] = (d12, 1 if r12 >= 0 else -1)

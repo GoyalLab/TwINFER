@@ -8,7 +8,7 @@ Used for : box plots of z_rho, z_rho_s, z_rho_Delta (twin pairs at t2) and of th
 Input    : raw simulations, 100 replicates per motif (6000 clones, 48 h twins, median parameter row 0; file names "<type>_<rep>_<id>.csv",
            newest file is used if a replicate has more than one):
              fan_out           final_figure_data/identifying_motifs/simulation_data/fan_out_6k   (Fan_out_0; no gene has two regulators of one sign, so it was not re-run)
-             feed_forward      final_figure_data/identifying_motifs/simulation_data/feed_forward_mutual_regulation_6k   (Feed_forward_1; re-simulated with the corrected k_on_eff, supplement E5-E7)
+             feed_forward      final_figure_data/identifying_motifs/simulation_data/feed_forward_mutual_regulation_6k   (Feed_forward_1; re-simulated with the corrected k_on_eff = max(0, k_on + sum(sign * k_add * H / n_same_sign)))
              mutual_regulation final_figure_data/identifying_motifs/simulation_data/feed_forward_mutual_regulation_6k   (Mutual_regulation_2; same)
              moved there from simulation_data/figure_4/1k_per_motif_v2 and simulation_data/e7_rerun/motifs (those paths are now links)
            Columns used: time_step, clone_id, replicate, gene_1_mRNA, gene_2_mRNA, gene_3_mRNA.

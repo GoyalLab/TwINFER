@@ -90,7 +90,7 @@ def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
     st = [twin_stats(X[:, :, a], X[:, :, b], variance=VARIANCE, warn=False) if X[:, :, a].std() and X[:, :, b].std() else dict(rho_s=np.nan, rho=np.nan, z_rho_s=np.nan) for a, b in pairs]
     frame = pd.DataFrame({"gene_x": [genes[a] for a, _ in pairs], "gene_y": [genes[b] for _, b in pairs], "rho_cross_12": [C[a, b] for a, b in pairs], "rho_cross_21": [C[b, a] for a, b in pairs],
                           "rho_s": [q["rho_s"] for q in st], "rho": [q["rho"] for q in st], "z_rho_s": [q["z_rho_s"] for q in st]})
-    if VARIANCE == "exact":  # S13, shared with the package
+    if VARIANCE == "exact":  # direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, shared with the package
         with np.errstate(all="ignore"):
             for k, v in benchmark_direction_scores(R1, R2, X, st, pairs, cross, twin_b).items():
                 frame[k] = v

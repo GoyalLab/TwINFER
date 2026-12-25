@@ -110,7 +110,7 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
 #     Flooring the regulatory term alone (before adding k_on) is wrong: it lets
 #     repression floor to zero contribution but never subtract below baseline.
 #     Each k_add is divided by the number of regulators of the same sign
-#     (supplement eq. E7), so all activators together reach at most k_add(+) and
+#     (sign * k_add * H / n_same_sign), so all activators together reach at most k_add(+) and
 #     all repressors together at most k_add(-).
 #     """
 #                       "propensity": expr, "time": "-"})
@@ -119,20 +119,22 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
 def _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_interaction_type="additive"):
     """
     The single definition of a gene's regulated activation rate k_on_eff
-    (supplement eqs. E5-E7), as a string in the parameter placeholders and
+    (formulas below), as a string in the parameter placeholders and
     <gene>_protein. The reactions, the K calculation and is_steady_state all use
     this string, so they cannot disagree.
+
+    H = protein**n / (K**n + protein**n) is the Hill term of a regulator.
 
     - no regulator: k_on
     - one regulator: k_on +/- k_add*H
     - two same-sign regulators, OR or AND: k_on +/- k_add*pre_factor*(r1*h1 + r2*h2 + r12*h1*h2)/(1 + h1 + h2 + h1*h2),
       h = (protein/K)**n, pre_factor = 0.5*xi with xi = 4/3 (OR), 4 (AND)
     - every other case with two or more regulators (additive): k_on + sum(sign*k_add_edge*H/n_same_sign),
-      n_same_sign = number of regulators with that sign (E6, E7).
+      n_same_sign = number of regulators with that sign.
 
     The mean of k_add_edge over the regulators of one sign is the gene's total k_add for that sign:
     together they saturate at that mean. Unequal k_add_edge values only divide this total between
-    them, as weights k_add_edge/sum(k_add_edge). With equal values this is E6/E7 exactly.
+    them, as weights k_add_edge/sum(k_add_edge).
 
     Regulated genes are floored at 0 after everything is summed: flooring the
     regulatory term alone would stop repression from going below the baseline.
