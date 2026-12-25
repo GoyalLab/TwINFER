@@ -31,8 +31,9 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, find_file, COLUMNS, GENES
-from twinfer.inference.direction_jackknife import corrected_cross_jackknife
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, clone_twin_stats_matrix
+from twinfer.inference.numerical_z_scores import corrected_cross_jackknife
+from twinfer.inference.covariance_decomposition_z_scores import average_rank, clone_twin_stats_matrix
+from twinfer.simulation.sample_cells import split_clones
 
 
 # %% Functions
@@ -74,7 +75,7 @@ def one(job):
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
     rng = np.random.RandomState(101010 + rep)
-    twins_a, twins_b, cross = _split_clones(both, split, rng)
+    twins_a, twins_b, cross = split_clones(both, split, rng)
     sister_a = rng.randint(1, 3, len(cross))
     a = rows_a.reindex(list(zip(cross, sister_a)))[GENES].to_numpy(float)          # cross group at t_a (cells x 2 genes)
     b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[GENES].to_numpy(float)      # cross group at t_b

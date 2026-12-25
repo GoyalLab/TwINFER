@@ -30,7 +30,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, find_file, COLUMNS, GENES
 from twin_cross_correlation_z_scores import load_merged_systems, MERGED_FOLDER  # reader of the 12,000-clone systems
 from directed_score_z_scores import shared_C, corr, centred_ranks, validation, h_corrected_z
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, infer_with_twinfer
+from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 # %% Settings
 VARIANCE = "exact"  # --variance; set in main(), inherited by the workers
 INCLUDE_SINGLETONS = False  # --include-singletons: cross sisters also in the t_b statistics (as before 2026-11-22)
@@ -60,7 +61,7 @@ def directed_scores(table, p, z_row, t_a, t_b, split, n_boot):
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
     rng = np.random.RandomState(101010 + p)
-    twins_a, twins_b, cross = _split_clones(both, split, rng)
+    twins_a, twins_b, cross = split_clones(both, split, rng)
     sister_a = rng.randint(1, 3, len(cross))
     a = rows_a.reindex(list(zip(cross, sister_a)))[GENES].to_numpy(float)
     b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[GENES].to_numpy(float)
@@ -99,7 +100,8 @@ def one(job):
     """Score system ``p`` of a scenario with the package (``infer_with_twinfer``) and with the directed score; returns the package row and the directed-score row."""
     sim_dir, scenario, p, time_points, split, n_boot, n_perm = job
     table = merged_table(sim_dir, scenario, p, time_points)
-    z = infer_with_twinfer(table, GENES, time_points=time_points, split=tuple(split), seed=101010 + p, correction="none", n_permutations=n_perm, variance=VARIANCE,
+    cells = sample_cells_once(table, time_points, split=tuple(split), seed=101010 + p)            # every cell measured once
+    z = infer_with_twinfer(cells, GENES, time_points=time_points, seed=101010 + p, correction="none", n_permutations=n_perm, variance=VARIANCE,
                            include_singletons=INCLUDE_SINGLETONS)
     z.insert(0, "rep", p)
     z.insert(0, "scenario", scenario)
@@ -138,7 +140,7 @@ if __name__ == "__main__":
     ap.add_argument("--out-dir", default=os.path.join(fd, "analysis_data", "merged_12k_100systems"))
     ap.add_argument("--source", default="merged", choices=["merged", "replicates"],
                     help="merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default); replicates = stack replicates 2p, 2p+1 of the 6,000-clone files")
-    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    ap.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     ap.add_argument("--include-singletons", action="store_true", help="cross sisters also enter the statistics at t_a / t_b (package include_singletons; before 2026-11-22 always)")
     a = ap.parse_args()
     VARIANCE = a.variance; INCLUDE_SINGLETONS = a.include_singletons

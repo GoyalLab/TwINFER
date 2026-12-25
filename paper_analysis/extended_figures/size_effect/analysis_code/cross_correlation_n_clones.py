@@ -1,18 +1,18 @@
-"""Effect of the number of clones on the cross-time correlation of the Figure 3 scenarios (extended figure: size effect).
+"""Effect of the number of clones on the cross-time correlation of the causal_direction_inference scenarios (extended figure: size effect).
 
-Figure   : extended_figures / size_effect (companion of plot_code/plot_n_twins_effect.py, which shows the same for the Figure 2 twin statistics).
-Data     : the Figure 3 (causal_direction_inference) 12,000-clone systems, final_figure_data/causal_direction_inference/simulation_data/merged_12k/
+Figure   : extended_figures / size_effect (companion of plot_code/plot_n_twins_effect.py, which shows the same for the heterogeneity_vs_regulation twin statistics).
+Data     : the Figure 2 (causal_direction_inference) 12,000-clone systems, final_figure_data/causal_direction_inference/simulation_data/merged_12k/
            <scenario>.tar.gz, systems 0-99 of the six scenarios (A_B, A_to_B, A_rep_B, A_and_B_both_repress, A_rep_B_B_to_A, A_and_B), time
            points 1 h and 20 h. Gene X = gene_1_mRNA (A), gene Y = gene_2_mRNA (B).
 Design   : only the cross-time correlation is computed, so every clone can be a cross clone (one sister measured at t1 = 1 h, the other at t2 = 20 h).
            For each scenario and system the 12,000 clones get one fixed random order (seed 101010 + system) and one fixed random choice of the
            sister measured at t1; the cross group of size N is the first N clones of that order, so every smaller N is a subset of the larger
-           ones (as the twin pairs of the Figure 2 size effect). N = 250, 500, 1000, 3000, 6000, 12000 (the numbers of the Figure 2 plot).
+           ones (as the twin pairs of the heterogeneity_vs_regulation size effect). N = 250, 500, 1000, 3000, 6000, 12000 (the numbers of the heterogeneity_vs_regulation plot).
 Statistics (Spearman, average ranks, as the package):
            rho_dag_xy = corr(X at t1, Y at t2), rho_dag_yx = corr(Y at t1, X at t2) over the N cross clones;
            z_dag = rho_dag / sigma_dag, sigma_dag = 1 / sqrt(N - 1) (the package's exact re-pairing SD for ranks).
-Check    : for every system the cross group of the package's own split (infer_with_twinfer: 1 : 1 : 2, seed 101010 + system, 6000 cross clones) is
-           rebuilt and its rho_dag_xy / rho_dag_yx are compared with the shipped Figure 3 table
+Check    : for every system the cross group of the package's own split (sample_cells_once: 1 : 1 : 2, seed 101010 + system, 6000 cross clones) is
+           rebuilt and its rho_dag_xy / rho_dag_yx are compared with the shipped causal_direction_inference table
            (final_figure_data/causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv);
            the script stops if a difference exceeds 1e-10.
 Inputs   : analysis_code/cross_correlation_n_clones_settings.json (systems, N values, processes).
@@ -33,7 +33,8 @@ import tarfile
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank
+from twinfer.inference.covariance_decomposition_z_scores import average_rank
+from twinfer.simulation.sample_cells import split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
@@ -41,10 +42,10 @@ FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inferenc
 ARCHIVES = os.path.join(FIG3_DIR, "simulation_data", "merged_12k")
 FIG3_TABLE = os.path.join(FIG3_DIR, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv")
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "size_effect", "analysis_data", "cross_correlation_n_clones.csv")
-SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # Figure 3 order
+SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # causal_direction_inference order
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 T1, T2 = 1, 20
-SPLIT = (1, 1, 2)                                                        # the package's split of the final Figure 3 run (for the check)
+SPLIT = (1, 1, 2)                                                        # the package's split of the final causal_direction_inference run (for the check)
 TOLERANCE = 1e-10
 
 
@@ -63,13 +64,13 @@ def cross_values(at1, at2, clones, sister1):
 
 
 def one_system(scenario, p, table, n_values, shipped):
-    """Cross-time z-scores of one system for every number of clones N in ``n_values``: first N clones of a fixed clone order and sister choice; first checks that the package's cross group reproduces the shipped Figure 3 values."""
+    """Cross-time z-scores of one system for every number of clones N in ``n_values``: first N clones of a fixed clone order and sister choice; first checks that the package's cross group reproduces the shipped causal_direction_inference values."""
     at1 = table[table.time_step == T1].set_index(["clone_id", "replicate"])
     at2 = table[table.time_step == T2].set_index(["clone_id", "replicate"])
     clones = sorted(set(at1.index.get_level_values(0)) & set(at2.index.get_level_values(0)))
-    # check: the package's own cross group reproduces the shipped Figure 3 values
+    # check: the package's own cross group reproduces the shipped causal_direction_inference values
     rng = np.random.RandomState(101010 + p)
-    _, _, cross = _split_clones(clones, SPLIT, rng)
+    _, _, cross = split_clones(clones, SPLIT, rng)
     a, b = cross_values(at1, at2, cross, rng.randint(1, 3, len(cross)))
     for name, value in (("rho_dag_xy", spearman(a[:, 0], b[:, 1])), ("rho_dag_yx", spearman(a[:, 1], b[:, 0]))):
         if not abs(value - shipped[name]) <= TOLERANCE:
@@ -110,7 +111,7 @@ def scenario_job(job):
     missing = sorted(systems - done)
     if missing:
         raise SystemExit(f"{scenario}: systems {missing[:5]} not in the archive")
-    print(f"{scenario}: {len(done)} systems, package cross group = shipped Figure 3 table (|diff| <= {TOLERANCE:g})", flush=True)
+    print(f"{scenario}: {len(done)} systems, package cross group = shipped causal_direction_inference table (|diff| <= {TOLERANCE:g})", flush=True)
     return rows
 
 

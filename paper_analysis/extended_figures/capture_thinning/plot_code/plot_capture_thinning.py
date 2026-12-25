@@ -1,13 +1,13 @@
-"""Distribution plots: how the z-scores of Figures 2, 3 and 4 shift under capture thinning and a cell-level capture factor.
+"""Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor.
 
 Input    : the tables of score_capture_thinning.py in --data-dir (fig<F>_<condition>.csv).
-Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x = scenario (Fig 2, 3) or motif : gene pair (Fig 4),
+Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x = scenario (heterogeneity_vs_regulation, causal_direction_inference) or motif : gene pair (identifying_motifs),
            one box per condition inside each group (100 systems per box; whiskers 1.5 IQR, no outliers drawn), dashed lines at +-1.96.
            Series  uniform   : none, uniform p 0.9 / 0.8 / 0.5
                    cell_raw  : none, cell factor (CV 0.3), cell factor + p 0.9 / 0.8 / 0.5 (raw counts)
                    cell_norm : the same, counts divided by the cell factor (the best library-size normalisation)
-           Figure 2: N = 3,000 twin pairs (the final setting), statistics z_rho, z_rho_s, z_rho_Delta.
-           Figures 3, 4: z_rho_tb, z_rho_s_tb, z_rho_Delta_tb (twin pairs at 20 h), z_dag_xy, z_dag_yx (cross pairs), z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx
+           heterogeneity_vs_regulation: N = 3,000 twin pairs (the final setting), statistics z_rho, z_rho_s, z_rho_Delta.
+           causal_direction_inference, identifying_motifs: z_rho_tb, z_rho_s_tb, z_rho_Delta_tb (twin pairs at 20 h), z_dag_xy, z_dag_yx (cross pairs), z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx
            (direction test).
 Tables   : <out-dir>/plot_data/<figure>_<series>_plot_data.csv (the plotted values: group, condition, statistic, value) and
            <out-dir>/summary_<figure>.csv: per group, condition and statistic the median z and the fraction with |z| > 1.96, plus the
@@ -62,7 +62,7 @@ GROUP_ORDER = {2: ["A_B (single state)", "A_to_B (single state)", "A_to_B (two s
 
 
 def load(data_dir, figure):
-    """Read the z-score tables of one figure (fig<N>_*.csv, not the directed ones) and add the ``group`` column (scenario, or motif : gene pair); Figure 2 keeps N = 3000."""
+    """Read the z-score tables of one figure (fig<N>_*.csv, not the directed ones) and add the ``group`` column (scenario, or motif : gene pair); heterogeneity_vs_regulation keeps N = 3000."""
     frames = [pd.read_csv(f) for f in sorted(glob.glob(os.path.join(data_dir, f"fig{figure}_*.csv"))) if "_directed_" not in f]
     t = pd.concat(frames, ignore_index=True)
     if figure == 2:

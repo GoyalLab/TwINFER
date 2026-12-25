@@ -4,7 +4,7 @@ Simulation of the 14-gene network of Figure 1: 10 replicates of 12,000 clones. O
 
 Network (all activations; gene 9 is isolated): 1 → 2, 1 → 3, 2 → 4; 5 → 6, 5 → 7, 6 → 7, 6 → 8; 10 → 11, 11 → 12, 12 → 13, 12 → 14, 13 ↔ 14. The connectivity matrix is `simulation_example_input_data/connectivity_matrix_figure_1_network.txt`.
 
-Model: the Figure 4 motif model (`identifying_motifs/simulation_code/simulation_configs.py`): parameter row 0 of `median_parameter.csv` for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model. The activation constants K are fixed values listed in the script.
+Model: the identifying_motifs model (`identifying_motifs/simulation_code/simulation_configs.py`): parameter row 0 of `median_parameter.csv` for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model. The activation constants K are fixed values listed in the script.
 
 ## Code
 

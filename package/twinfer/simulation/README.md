@@ -6,7 +6,8 @@ Stochastic simulation (Gillespie algorithm) of gene expression on a regulatory n
 |---|---|
 | `gillespie_simulations.py` | The standard simulation. Run from the command line (`python -m twinfer.simulation.gillespie_simulations --help`) or call `process_param_set`. |
 | `gillespie_drift.py` | The same, with promoter activation rates (k_on) that ramp linearly after division, e.g. two halves of the clones drifting into a low and a high state. |
-| `shared_functions.py` | Helpers shared by the engines (reading the connectivity matrix, assigning parameters to genes). |
+| `sample_cells.py` | Not a simulation: `sample_cells_once` keeps one measurement per cell for an analysis with two time points, as in an experiment. |
+| `pulse_and_oscillation_variants/` | Two variants of the standard simulation, see below. |
 
 **Inputs**
 
@@ -17,4 +18,16 @@ For the command line, the parameter sheet also needs two columns: `pair_id` (num
 
 Examples of both are in [`simulation_example_input_data/`](../../../simulation_example_input_data/).
 
-**Output**: a table with one row per cell and time point: `cell_id`, `time_step` (hours after division), `<gene>_mRNA`, `<gene>_protein`, `replicate` (1 or 2 = which sister), `clone_id` (the twin pair). This is the input of `twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer`. An example is in [`simulation_example_output_data/`](../../../simulation_example_output_data/).
+**Output**: a table with one row per cell and time point: `cell_id`, `time_step` (hours after division), `<gene>_mRNA`, `<gene>_protein`, `replicate` (1 or 2 = which sister), `clone_id` (the twin pair). This is the input of `twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer` for one time point; for two time points, pass it through `sample_cells_once` first. An example is in [`simulation_example_output_data/`](../../../simulation_example_output_data/).
+
+## Pulse and oscillation variants
+
+The folder [`pulse_and_oscillation_variants/`](pulse_and_oscillation_variants/) holds two variants of `gillespie_simulations.py`. Each changes one rate and calls the standard simulation for everything else, so both accept the same settings (`base_config`), except `log_pi_on` and `pop0_mat`.
+
+| Module | What changes |
+|---|---|
+| `gillespie_pulse.py` | In half of the clones, k_on of the chosen genes rises to `pulse_factor` times its value and falls back once, over `pulse_duration` hours from `pulse_start`. |
+| `gillespie_oscillations.py` | The transcription rate of every gene oscillates with a period of 38 h. The cells can share one phase or not (`phi_scenario`), twins can be shifted at the division (`dephase_twins`), and cells can divide at different times (`async_division`). The parameter sheet needs a column `A`, the amplitude of each gene. |
+| `common.py` | Steps used by both. |
+
+Call `process_param_set(rows, label, base_config)`, or put the settings and `rows_to_use` in a JSON file and run `python -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_pulse settings.json`. The settings of each variant are listed in the docstring of its `process_param_set`.

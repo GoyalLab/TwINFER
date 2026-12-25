@@ -104,7 +104,7 @@ LEGEND = dict(loc="upper left", frameon=False, handlelength=2.2, borderaxespad=0
 # legend 6 pt (nothing below 6 pt, checked). Panels: g regulation vs no regulation, h multiple states vs no regulation, i multiple states vs
 # single state (twins + random pairs), j two states with vs without regulation, and the direction ROC (true vs opposite direction, single-state
 # systems with |z_rho| > 1.96 and |z_rho_s| < 1.96; plot_data/direction_roc_*.csv of analysis_code/roc_of_direction_z_scores.py).
-# [later the same day: 5 pt between panels -> 520 pt row; direction in the blue / red of the figure 3 matrices; square box; values coloured]
+# [later the same day: 5 pt between panels -> 520 pt row; direction in the blue / red of the causal_direction_inference matrices; square box; values coloured]
 # Outputs (final_plots/parameter_scan/): roc_row.pdf (the five panels), one 100 pt PDF per panel (roc_regulation_vs_scenario_1.pdf,
 # roc_multiple_states_vs_scenario_1.pdf, roc_multiple_states_vs_single_state.pdf, roc_two_states_regulation.pdf, roc_direction.pdf) and
 # roc_direction_two_states.pdf (two-state systems). Widths are measured on the written PDF.
@@ -155,7 +155,7 @@ def draw_panel(ax, panel, suffix=""):
         d_curves, d_summary = direction[suffix]
         entries = []
         for topology in ("A_to_B", "A_rep_B"):
-            colour, style = {"A_to_B": "#754c29", "A_rep_B": "#ee8d39"}[topology], "-"     # figure 3 (causal_direction_inference) brown A->B, orange A-|B
+            colour, style = {"A_to_B": "#754c29", "A_rep_B": "#ee8d39"}[topology], "-"     # figure 2 (causal_direction_inference) brown A->B, orange A-|B
             for source, st, width in (("twins", style, LINE_PT), ("random_pairs", "--", LINE_PT)):
                 points = d_curves[(d_curves.topology == topology) & (d_curves.source == source)]
                 ax.plot(points.fpr, points.tpr, st, color=colour, linewidth=width)

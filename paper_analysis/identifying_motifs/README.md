@@ -1,6 +1,6 @@
 # identifying_motifs
 
-Figure 4: "Twin cross-correlations distinguish between triplet motifs".
+Figure 2: "Twin cross-correlations distinguish between triplet motifs".
 
 Three genes in three motifs (regulator → target):
 
@@ -66,7 +66,7 @@ python paper_analysis/identifying_motifs/plot_code/plot_cross_correlation_scores
 python paper_analysis/identifying_motifs/plot_code/plot_scenario_assignment_motifs.py --data $D --out-dir $O --plot-data-dir $P
 ```
 
-The analysis uses the same design as Figure 3:
+The analysis uses the same design as causal_direction_inference:
 - t1 = 1 h, t2 = 20 h;
 - clone split 1 : 1 : 2 (3,000 twin pairs at t1, 3,000 at t2, 6,000 cross pairs), seed 101010 + system;
 - `exact` variance;

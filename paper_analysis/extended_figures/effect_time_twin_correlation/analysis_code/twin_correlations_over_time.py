@@ -4,16 +4,16 @@ Figure   : extended_figures / effect_time_twin_correlation (plot_code/plot_twin_
 Data     : the Figure 2 (heterogeneity_vs_regulation) simulations, final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/
            <config>.tar.gz, all time points 0-48 h. Scenarios: A_B (single state) = X, Y; A_to_B (single state) = X -> Y; A_B (two states) = X, Y with
            two states (3000 clones of the low-k_on and 3000 of the high-k_on simulation). x = gene_1_mRNA, y = gene_2_mRNA.
-Cells    : exactly those of the Figure 2 analysis (twin_covariance_decomposition_z_scores.py): replicate rep = the first 6000 clones of system rep,
+Cells    : exactly those of the heterogeneity_vs_regulation analysis (twin_covariance_decomposition_z_scores.py): replicate rep = the first 6000 clones of system rep,
            two-state mixing with numpy RandomState(10 rep + scenario index), the first n_twins twin pairs of the fixed order
            RandomState(100 rep + scenario index + 12345); the same twin pairs at every time point.
-Statistics: twinfer twin_stats (variance "exact", as Figure 2): rho = S (Spearman over all twin cells), rho_s (twin-shared), rho_Delta (r_delta,
+Statistics: twinfer twin_stats (variance "exact", as heterogeneity_vs_regulation): rho = S (Spearman over all twin cells), rho_s (twin-shared), rho_Delta (rho_Delta,
            twin-difference) and their z-scores, at every time point.
-Check    : at 20 h the values must equal the shipped Figure 2 table (final_figure_data/heterogeneity_vs_regulation/analysis_data/
+Check    : at 20 h the values must equal the shipped heterogeneity_vs_regulation table (final_figure_data/heterogeneity_vs_regulation/analysis_data/
            twin_covariance_decomposition_z_scores.csv, N = n_twins); the script stops otherwise.
 Inputs   : analysis_code/twin_correlations_over_time_settings.json (replicates, n_twins, processes).
 Output   : final_figure_data/extended_figures/effect_time_twin_correlation/analysis_data/twin_correlations_over_time.csv
-           (scenario, rep, time_step, N, rho, rho_s, r_delta, z_rho, z_rho_s, z_rho_Delta)
+           (scenario, rep, time_step, N, rho, rho_s, rho_Delta, z_rho, z_rho_s, z_rho_Delta)
 Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
 Runtime  : reading the four archives dominates (~10-15 min with 3 processes, one system in memory at a time).
 Usage    : python twin_correlations_over_time.py
@@ -40,9 +40,9 @@ OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "effect_tim
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 N_CLONES = 6000                                                      # clones of one replicate (the first half of a 12,000-clone system)
 CHECK_TIME = 20
-# scenario -> (archives, Figure 2 seed index = position in twin_covariance_decomposition_z_scores.SCENARIOS)
+# scenario -> (archives, heterogeneity_vs_regulation seed index = position in twin_covariance_decomposition_z_scores.SCENARIOS)
 SCENARIOS = {"A_B (single state)": (["A_B"], 0), "A_to_B (single state)": (["A_to_B"], 1), "A_B (two states)": (["A_B_low_k_on", "A_B_high_k_on"], 2)}
-COLUMNS = ["rho", "rho_s", "r_delta", "z_rho", "z_rho_s", "z_rho_Delta"]
+COLUMNS = ["rho", "rho_s", "rho_Delta", "z_rho", "z_rho_s", "z_rho_Delta"]
 
 
 def systems_of(path, wanted):
@@ -58,7 +58,7 @@ def systems_of(path, wanted):
 
 
 def job(args):
-    """Score one scenario: for every wanted system, the twin statistics at every time point from the archives (two-state scenarios mix the low and high systems as in Figure 2); returns the rows."""
+    """Score one scenario: for every wanted system, the twin statistics at every time point from the archives (two-state scenarios mix the low and high systems as in heterogeneity_vs_regulation); returns the rows."""
     scenario, wanted, n_twins = args
     archives, index = SCENARIOS[scenario]
     rows = []
@@ -67,7 +67,7 @@ def job(args):
         if len(reps) != 1:
             raise SystemExit(f"{scenario}: archives out of step {reps}")
         rep = reps.pop()
-        if len(parts) == 2:                                         # two states: the Figure 2 mixing (same picks at every time point)
+        if len(parts) == 2:                                         # two states: the heterogeneity_vs_regulation mixing (same picks at every time point)
             rng = np.random.RandomState(rep * 10 + index)
             pick_low = rng.choice(N_CLONES, N_CLONES // 2, replace=False)
             pick_high = rng.choice(N_CLONES, N_CLONES // 2, replace=False)
@@ -88,16 +88,16 @@ if __name__ == "__main__":
     with mp.Pool(settings["processes"]) as pool:
         results = pool.map(job, [(s, wanted, settings["n_twins"]) for s in SCENARIOS], chunksize=1)
     table = pd.DataFrame([r for rows in results for r in rows])
-    # check: 20 h = the shipped Figure 2 table
-    fig2 = pd.read_csv(FIG2_TABLE)
+    # check: 20 h = the shipped heterogeneity_vs_regulation table
+    fig2 = pd.read_csv(FIG2_TABLE).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # tables written before these renames
     at = table[table.time_step == CHECK_TIME].merge(fig2[fig2.N == settings["n_twins"]], on=["scenario", "rep"], suffixes=("", "_fig2"))
     if len(at) != len(wanted) * len(SCENARIOS):
-        raise SystemExit(f"check: {len(at)} rows matched the Figure 2 table, expected {len(wanted) * len(SCENARIOS)}")
+        raise SystemExit(f"check: {len(at)} rows matched the heterogeneity_vs_regulation table, expected {len(wanted) * len(SCENARIOS)}")
     worst = max(float(np.max(np.abs(at[c] - at[f"{c}_fig2"]))) for c in COLUMNS)
     if not worst < 1e-9:
-        raise SystemExit(f"check failed: the 20 h values differ from the Figure 2 table by up to {worst:.2e}")
-    print(f"check: 20 h = the shipped Figure 2 table ({len(at)} rows, max |difference| {worst:.1e})")
+        raise SystemExit(f"check failed: the 20 h values differ from the heterogeneity_vs_regulation table by up to {worst:.2e}")
+    print(f"check: 20 h = the shipped heterogeneity_vs_regulation table ({len(at)} rows, max |difference| {worst:.1e})")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     table.to_csv(OUT, index=False)
-    print(table.groupby(["scenario", "time_step"])[["rho", "rho_s", "r_delta"]].median().unstack(0).iloc[[0, 1, 2, 5, 10, 20, 30, 48]].round(3).to_string())
+    print(table.groupby(["scenario", "time_step"])[["rho", "rho_s", "rho_Delta"]].median().unstack(0).iloc[[0, 1, 2, 5, 10, 20, 30, 48]].round(3).to_string())
     print(f"wrote {OUT}: {len(table)} rows")

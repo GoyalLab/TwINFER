@@ -1,5 +1,5 @@
 #!/bin/bash
-# Capture thinning / cell-level capture factor for Figures 2, 3 and 4 (score_capture_thinning.py): 12 measurement conditions x the stored
+# Capture thinning / cell-level capture factor for Figure 2 (score_capture_thinning.py): 12 measurement conditions x the stored
 # 12,000-clone systems of each figure, scored with the final analysis code. Condition "none" must reproduce the shipped tables (checked).
 # Compute  : the 2026-11-22 scoring of the three figures took about 1.5 min on 32 cores; 12 conditions about 20-30 min.
 # Output   : $TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/

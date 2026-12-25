@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Shared / unshared decomposition of 16 example TF-target pairs in vemurafenib-treated (FM01) and untreated (FM06) melanoma (Figure 5).
+"""Shared / unshared decomposition of 16 example TF-target pairs in vemurafenib-treated (FM01) and untreated (FM06) melanoma (Figure 4).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5): plot data of plot_code/plot_melanoma_example_pairs.py.
+Figure   : real_data_analysis_and_melanoma (Figure 4): plot data of plot_code/plot_melanoma_example_pairs.py.
 Pairs    : 9 "unshared" pairs (unshared part >> shared part) and 7 "shared" pairs (shared >> unshared), see PAIRS.
-Scoring  : twinfer infer_with_twinfer(scenario="clones") with the package settings, set explicitly: variance="exact" (exact within-clone SD of
+Scoring  : twinfer infer_with_twinfer(setting="single_time_point") with the package settings, set explicitly: variance="exact" (exact within-clone SD of
            rho_Delta) and include_singletons=False (only cells of clones with >= 2 cells, so rho = rho_s + U). Values: CP10k (counts x 1e4 /
            total counts of the cell) of the barcoded cells. A pair's statistics do not depend on the other genes, so only these genes are scored.
 Columns  : rho = co-expression (Spearman over the cells of clones with >= 2 cells), rho_s = shared part, U = unshared part (rho_Delta x sqrt((1 - h_x)(1 - h_y))),
@@ -57,7 +57,7 @@ def score(sample):
     table = pd.DataFrame(values.astype(np.float64), columns=names)
     table.insert(0, "clone_id", clone)
     print(f"{sample}: {len(clone):,} barcoded cells, {pd.Series(clone).nunique():,} clones", flush=True)
-    res = infer_with_twinfer(table, names, scenario="clones", regulators=tfs, targets=names, variance="exact", include_singletons=False)
+    res = infer_with_twinfer(table, names, setting="single_time_point", regulators=tfs, targets=names, variance="exact", include_singletons=False)
     res = res.rename(columns={"gene_x": "TF", "gene_y": "gene"})
     P = pd.DataFrame(PAIRS, columns=["panel", "TF", "gene"]).merge(res, on=["TF", "gene"], how="left", validate="one_to_one")
     assert P.rho.notna().all(), "a pair was not scored"

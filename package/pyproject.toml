@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "TwINFER"
 dynamic = ["version"]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 authors = [
     { name = "Keerthana M Arun", email = "keerthana.01.arun@gmail.com" },
     { name = "Yuval Scher", email = "yuval.scher@northwestern.edu" }

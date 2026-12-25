@@ -96,6 +96,22 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
     return param_dict
 
 
+def _default_k_add(connectivity_matrix, i, j):
+    """Regulation strength k_add when none is given: 6.0 for activation, 0.8 for repression, as in `gillespie_simulations`."""
+    return 6.0 if connectivity_matrix[i, j] > 0 else 0.8
+
+
+def _signed_share(connectivity_matrix, i, j):
+    """Sign of the regulation of gene j by gene i, divided by the number of regulators of j with that sign.
+
+    Regulators of one gene that act in the same direction are averaged, as in gillespie_simulations:
+    k_on_eff = max(0, k_on + sum(sign * k_add * H / n_same_sign)).
+    """
+    sign = int(np.sign(connectivity_matrix[i, j]))
+    n_same_sign = int((np.sign(connectivity_matrix[:, j]) == sign).sum())
+    return sign / n_same_sign
+
+
 def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray):
     """
     Generate a reaction network from a given connectivity matrix.
@@ -133,7 +149,7 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray):
     n_genes = connectivity_matrix.shape[0]
     gene_list = [f"gene_{i+1}" for i in range(n_genes)]
     prop = {
-        "regulatory": "(({sign}*{k_add})*({tf}_protein**{n})/({k}**{n}+{tf}_protein**{n}))*{curr_gene}_I",
+        "regulatory": "(({share}*{k_add})*({tf}_protein**{n})/({k}**{n}+{tf}_protein**{n}))*{curr_gene}_I",
         "activation": "{k_on}*{curr_gene}_I",
         "inactivation": "{k_off}*{curr_gene}_A",
         "mRNA_prod": "{k_prod_mRNA}*{curr_gene}_A",
@@ -154,10 +170,10 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray):
         regulators_index = np.where(connectivity_matrix[:,j]!=0)[0]
         for i in regulators_index:
             regulator = gene_list[i]
-            sign = int(np.sign(connectivity_matrix[i,j]))
+            share = _signed_share(connectivity_matrix, i, j)
             edge = f"{regulator}_to_{curr_gene}"
             expr = prop["regulatory"]\
-                .replace("{sign}",str(sign))\
+                .replace("{share}",repr(share))\
                 .replace("{k_add}",f"{{k_add_{edge}}}")\
                 .replace("{n}",f"{{n_{edge}}}")\
                 .replace("{k}",f"{{k_{edge}}}")\
@@ -273,77 +289,9 @@ def generate_k_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
         for r in regs:
             edge = f"{gene_list[r]}_to_{gene}"
             k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-            sign = connectivity_matrix[r,i]
-            reg_eff += target_hill * k_add * sign
+            reg_eff += target_hill * k_add * _signed_share(connectivity_matrix, r, i)
         
-        k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        burst_prob = k_on_eff/(k_on_eff+k_off)
-        m = k_prod_mRNA * burst_prob / k_deg_mRNA
-        protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
-    
-    # assign k values
-    for i, src in enumerate(gene_list):
-        for j, tgt in enumerate(gene_list):
-            if connectivity_matrix[i,j]!=0:
-                key = f"{{k_{src}_to_{tgt}}}"
-                param_dict[key] = protein_levels[i]*scale_k[i,j]
-    return protein_levels, param_dict
-
-def generate_k_from_max_expression(param_dict, connectivity_matrix, gene_list,
-                                      target_hill=0.5, scale_k=None):
-    """
-    Calculate steady-state protein levels and assign rate constants (k values) 
-    for gene interactions based on the provided parameters and interaction 
-
-    Args:
-        param_dict (dict): Dictionary containing parameters for gene regulation, 
-            including burst probabilities, production rates, degradation rates, 
-            and interaction strengths.
-        connectivity_matrix (numpy.ndarray): Matrix representing gene interactions, 
-            where non-zero values indicate regulatory relationships and their signs 
-            (positive for activation, negative for repression).
-        gene_list (list): List of gene names corresponding to the rows and columns 
-            of the connectivity matrix.
-        target_hill (float, optional): Hill coefficient used to scale regulatory 
-            effects. Default is 0.5.
-        scale_k (numpy.ndarray, optional): Scaling matrix for rate constants. If 
-            None, defaults to a matrix of ones with the same dimensions as the 
-            interaction 
-    Returns:
-        tuple: A tuple containing:
-            - protein_levels (numpy.ndarray): Array of steady-state protein levels 
-              for each gene.
-            - param_dict (dict): Updated dictionary with assigned rate constants 
-              (k values) for gene intera
-    Notes:
-        - The function calculates steady-state protein levels based on burst 
-          probabilities and production/degradation rates.
-        - Regulatory effects are computed using the connectivity matrix and scaled 
-          by the target Hill coefficient (default is 0.5).
-        - Rate constants (k values) are assigned based on steady-state protein 
-          levels and multiplied by the scaling matrix.
-    """
-    n_genes = len(gene_list)
-    if scale_k is None:
-        scale_k = np.ones((n_genes, n_genes))
-    protein_levels = np.zeros(n_genes)
-    for i,gene in enumerate(gene_list):
-        k_on = param_dict[f'{{k_on_{gene}}}']
-        k_off = param_dict[f'{{k_off_{gene}}}']
-        k_prod_mRNA = param_dict[f'{{k_prod_mRNA_{gene}}}']
-        k_deg_mRNA  = param_dict[f'{{k_deg_mRNA_{gene}}}']
-        k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
-        k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
-        regs = np.where(connectivity_matrix[:,i]!=0)[0]
-
-        reg_eff = 0.0
-        for r in regs:
-            edge = f"{gene_list[r]}_to_{gene}"
-            k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-            sign = connectivity_matrix[r,i]
-            reg_eff += target_hill * k_add * sign
-        
-        k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
+        k_on_eff = max(k_on + reg_eff, 0.0)  # strong repression switches the gene off, as in the simulation
         burst_prob = k_on_eff/(k_on_eff+k_off)
         m = k_prod_mRNA * burst_prob / k_deg_mRNA
         protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
@@ -370,8 +318,8 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
         n_matrix (numpy.ndarray, optional): Matrix specifying the 'n' parameter for each 
                                             interaction. Defaults to a matrix filled with 2.0.
         k_add_matrix (numpy.ndarray, optional): Matrix specifying the 'k_add' parameter for 
-                                                each interaction. Defaults to a matrix filled 
-                                                with 1
+                                                each interaction. Defaults to 6.0 for activation
+                                                and 0.8 for repression
     Returns:
         dict: Updated parameter dictionary with interaction terms added.
     """
@@ -379,7 +327,7 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
     if n_matrix is None:
         n_matrix = np.full((n,n),2.0)
     if k_add_matrix is None:
-        k_add_matrix = np.full((n,n),6.0)
+        k_add_matrix = np.array([[_default_k_add(connectivity_matrix, i, j) for j in range(n)] for i in range(n)])
     for i in range(n):
         for j in range(n):
             if connectivity_matrix[i,j]!=0:
@@ -457,7 +405,7 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
 # %% Vectorized extraction
 
 def convert_samples_to_df(samples: np.ndarray, species_index: dict,
-                              types=('mRNA','protein')) -> pd.DataFrame:
+                              types=('mRNA','protein'), time_points=None) -> pd.DataFrame:
     """
     Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataF
     Parameters:
@@ -466,10 +414,11 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
         species_index (dict): A dictionary mapping species names to their respective indices in the samples array.
         types (tuple, optional): A tuple of strings specifying the types of species to extract (e.g., 'mRNA', 'protein').
                                  Defaults to ('mRNA', 'prote
+        time_points (np.ndarray, optional): Time of every measurement in hours, one per entry of the second axis of samples.
     Returns:
         pd.DataFrame: A pandas DataFrame containing the extracted data. The DataFrame includes the following columns:
                       - 'cell_id': The ID of the cell (integer).
-                      - 'time_step': The time step (integer).
+                      - 'time_step': The time of the measurement in hours (time_points); without time_points, 0, 1, 2, ...
                       - Columns for each extracted species, named according to the species_index keys.
     """
     n_cells, n_time, _ = samples.shape
@@ -478,11 +427,51 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
     names, idxs = zip(*sel)
     data = samples[:,:,idxs].reshape(n_cells*n_time, len(idxs))
     cell_ids   = np.repeat(np.arange(n_cells), n_time)
-    time_steps = np.tile(np.arange(n_time), n_cells)
+    if time_points is None:
+        time_points = np.arange(n_time)
+    elif len(time_points) != n_time:
+        raise ValueError(f"samples has {n_time} time points, but time_points has {len(time_points)}")
+    time_steps = np.tile(time_points, n_cells)
     df = pd.DataFrame(data, columns=names)
     df.insert(0,'time_step',time_steps)
     df.insert(0,'cell_id',cell_ids)
     return df
+
+@numba.njit
+def _first_reaction_with_same_change(update_matrix):
+    """For every reaction, the index of the first reaction with the same species changes.
+
+    A gene's promoter is switched on by several reactions, its own k_on and one per regulator. They all
+    make the same change (inactive -> active), so they share one index.
+    """
+    n_rxns = update_matrix.shape[0]
+    first = np.arange(n_rxns)
+    for r in range(n_rxns):
+        for q in range(r):
+            if np.all(update_matrix[q] == update_matrix[r]):
+                first[r] = q
+                break
+    return first
+
+
+@numba.njit
+def _floor_activation_rates(prop, first_same):
+    """Apply k_on_eff = max(0, k_on + regulation), the rule of gillespie_simulations, to ``prop`` in place.
+
+    Repression is a negative rate of its own here, so that the drift can scale k_on without scaling the
+    regulation. A negative rate cannot be drawn as a reaction: all switch-on rates of the gene are added
+    up in one reaction, and the sum is floored at 0. Without repression nothing is changed.
+    """
+    if prop.min() >= 0.0:
+        return
+    for r in range(prop.shape[0]):
+        if first_same[r] != r:
+            prop[first_same[r]] += prop[r]
+            prop[r] = 0.0
+    for r in range(prop.shape[0]):
+        if prop[r] < 0.0:
+            prop[r] = 0.0
+
 
 @numba.njit(parallel=True, fastmath=True)
 def gillespie_meanfield_K_all_cells(base_update, update_matrix, pop0_mat, time_points, verbose_flags,
@@ -493,12 +482,14 @@ def gillespie_meanfield_K_all_cells(base_update, update_matrix, pop0_mat, time_p
     Like gillespie_simulation_all_cells, but every dt_K hours all cells are
     synchronised, the gene_1->gene_2 Hill K is set to the CURRENT population-mean
     gene_1 protein, and the k_on ramp factor is updated -- i.e. a live mean-field
-    feedback.  Exact SSA within each dt_K window (constant K, k_on); the residual
+    feedback.  ``sign`` is +1 for activation and -1 for repression, divided by the
+    number of regulators of gene_2 with that sign.  Exact SSA within each dt_K window (constant K, k_on); the residual
     waiting time is discarded at the window edge (memoryless -> unbiased).
     """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
+    first_same = _first_reaction_with_same_change(update_matrix)
     samples = np.empty((n_cells, n_time, n_species), dtype=np.int64)
 
     pop = np.empty((n_cells, n_species), dtype=np.int64)
@@ -547,6 +538,7 @@ def gillespie_meanfield_K_all_cells(base_update, update_matrix, pop0_mat, time_p
                     x = float(pop[c, g1_prot_idx])
                     xn = x ** hill_n
                     prop[reg_idx] = (sign * k_add) * xn / (Kn + xn) * float(pop[c, g2_I_idx])
+                _floor_activation_rates(prop, first_same)
                 total = prop.sum()
                 if total <= 0.0:
                     stuck += 1
@@ -596,6 +588,7 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0] #Number of time points to sample
     n_rxns = update_matrix.shape[0]
+    first_same = _first_reaction_with_same_change(update_matrix)
     samples = np.empty((n_cells, n_time, n_species), dtype=np.int64)
 
     for cell in prange(n_cells):
@@ -609,6 +602,7 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
 
         while i_time < n_time:
             update_propensities(prop, pop, t)
+            _floor_activation_rates(prop, first_same)
             total = prop.sum()
 
             if total <= 0:  # no events possible
@@ -731,13 +725,12 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
                 p_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
                 n_val = param_dict.get(f"{{n_{edge}}}", 1.0)
                 k_val = param_dict.get(f"{{k_{edge}}}", 1.0)
-                sign = interaction_matrix[r, i]
                 x_vals = proteins_at_t[:, r]
                 hill_vals = hill_fn(x_vals, n_val, k_val)
-                reg_eff += p_add * hill_vals * sign
+                reg_eff += p_add * hill_vals * _signed_share(interaction_matrix, r, i)
 
             
-            p_on_eff = p_on + reg_eff
+            p_on_eff = np.maximum(p_on + reg_eff, 0.0)          # the same floor as in the simulation
             denom = np.where(p_on_eff + p_off <= 0, 1e-12, p_on_eff + p_off)
             burst_prob = float(np.mean(p_on_eff / denom))
             
@@ -804,14 +797,6 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
 #%%
 import numpy as np
 import numba
-
-def time_dependent_kon(k_on_base, t, t_switch=950, tau=100, scale=3.0):
-    """
-    Smoothly scales k_on after t_switch using a tanh function.
-    k_on(t) = k_on_base * [1 + (scale - 1) * 0.5 * (1 + tanh((t - t_switch) / tau))]
-    """
-    return k_on_base * (1 + (scale - 1) * 0.5 * (1 + np.tanh((t - t_switch) / tau)))
-
 
 def make_time_scaled_update(update_func, k_on_genes, final_value=2.0, t_start=950, tau=100,
                             t_offset=0.0, start_value=1.0):
@@ -914,7 +899,7 @@ def process_param_set(rows, label, base_config):
             if connectivity_matrix[i, j] != 0:
                 edge = f"{gene_list[i]}_to_{gene_list[j]}"
                 n_matrix[i,j]     = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i,j] = param_dict.get(f"{{k_add_{edge}}}", 6.0)
+                k_add_matrix[i,j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
     print("Done until addition of interaction terms")
     steady_state, full_param_dict = add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                                                           n_matrix=n_matrix,
@@ -1016,8 +1001,8 @@ def process_param_set(rows, label, base_config):
         with open(log_file_path, "a") as log_file:
             log_file.write(json.dumps(error_record) + "\n")
         
-    df_base_up = convert_samples_to_df(base_samples_up, species_index)
-    df_base_down = convert_samples_to_df(base_samples_down, species_index)
+    df_base_up = convert_samples_to_df(base_samples_up, species_index, time_points=time_points)
+    df_base_down = convert_samples_to_df(base_samples_down, species_index, time_points=time_points)
     df_base_up['state'] = "up"
     df_base_down['state'] = "down"
     df_base = pd.concat([df_base_up, df_base_down])
@@ -1046,7 +1031,7 @@ def process_param_set(rows, label, base_config):
     rep_samples = np.concatenate([rep_samples_up, rep_samples_down], axis=0)
 
     # Convert to dataframe
-    df_rep = convert_samples_to_df(rep_samples, species_index)
+    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
 
     # ------------------------------- 
     # CELL-LEVEL METADATA
@@ -1184,7 +1169,7 @@ def process_param_set_lowmid(rows, label, base_config):
             if connectivity_matrix[i, j] != 0:
                 edge = f"{gene_list[i]}_to_{gene_list[j]}"
                 n_matrix[i, j] = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", 6.0)
+                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
 
     ss_burnin, fpd_burnin = add_interaction_terms(
         param_dict, connectivity_matrix, gene_list,
@@ -1199,7 +1184,8 @@ def process_param_set_lowmid(rows, label, base_config):
     # gene_1 -> gene_2 regulation reaction (Hill term with {k_gene_1_to_gene_2}); -1 if none
     _reg = np.where(reactions_df['propensity'].str.contains(r"\{k_gene_1_to_gene_2\}", regex=True))[0]
     reg_idx = int(_reg[0]) if len(_reg) else -1
-    k_add_e = float(param_dict.get("{k_add_gene_1_to_gene_2}", 6.0))
+    k_add_e = float(param_dict.get("{k_add_gene_1_to_gene_2}", _default_k_add(connectivity_matrix, 0, 1)))
+    share_e = _signed_share(connectivity_matrix, 0, 1) if reg_idx >= 0 else 1.0      # negative for repression
     hill_n_e = float(param_dict.get("{n_gene_1_to_gene_2}", 2.0))
     K_burnin = float(fpd_burnin.get("{k_gene_1_to_gene_2}", 1.0))
     g1p_idx = species_index["gene_1_protein"]
@@ -1222,11 +1208,11 @@ def process_param_set_lowmid(rows, label, base_config):
 
     # k_on ramp only (low half always; mid half when K is NOT live)
     low_twins = make_lowmid_mid_update(
-        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, 1.0, hill_n_e,
+        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, share_e, hill_n_e,
         kon_factor_final=k_on_low / k_on_burnin,
         t_start=t_start, tau=tau, t_offset=t_parent_end)
     mid_twins = make_lowmid_mid_update(
-        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, 1.0, hill_n_e,
+        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, share_e, hill_n_e,
         kon_factor_final=k_on_mid / k_on_burnin,
         t_start=t_start, tau=tau, t_offset=t_parent_end)
     mid_update_matrix = update_matrix
@@ -1258,7 +1244,7 @@ def process_param_set_lowmid(rows, label, base_config):
             print(f"⚠️ burn-in for {label} may not be steady (expected for a deeply suppressed state).")
         final_low = base_samples[:n_half, -1, :]        # parents -> "low"
         final_mid = base_samples[n_half:, -1, :]        # parents -> "mid"
-        df_base = convert_samples_to_df(base_samples, species_index)
+        df_base = convert_samples_to_df(base_samples, species_index, time_points=time_points)
         df_base['state'] = np.where(df_base['cell_id'] < n_half, "low", "mid")
 
     # ---- 2) twins ----
@@ -1273,13 +1259,13 @@ def process_param_set_lowmid(rows, label, base_config):
             update_prop, update_matrix, pop0_mid, rep_time,
             np.zeros(2 * (n_cells - n_half), dtype=np.int64),
             np.asarray(k_on_idx, dtype=np.int64), int(reg_idx), int(g1p_idx), int(g2i_idx),
-            float(k_add_e), 1.0, float(hill_n_e), float(k_on_mid / k_on_burnin),
+            float(k_add_e), float(share_e), float(hill_n_e), float(k_on_mid / k_on_burnin),
             float(t_start), float(tau), float(t_parent_end), dt_K)
     else:
         rep_mid = gillespie_simulation_all_cells(mid_twins, mid_update_matrix, pop0_mid, rep_time,
                                                  np.zeros(2 * (n_cells - n_half), dtype=np.int64))
     rep_samples = np.concatenate([rep_low, rep_mid], axis=0)
-    df_rep = convert_samples_to_df(rep_samples, species_index)
+    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
 
     # ---- metadata ----
     n_low_p, n_mid_p = n_half, n_cells - n_half
@@ -1349,7 +1335,7 @@ def process_param_set_single(rows, label, base_config):
             if connectivity_matrix[i, j] != 0:
                 edge = f"{gene_list[i]}_to_{gene_list[j]}"
                 n_matrix[i, j] = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", 6.0)
+                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
 
     ss, fpd = add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                                     n_matrix=n_matrix, k_add_matrix=k_add_matrix, scale_k=scale_k)
@@ -1374,7 +1360,7 @@ def process_param_set_single(rows, label, base_config):
     if not is_steady_state(samples=base_samples, time_points=time_points, param_dict=fpd,
                            interaction_matrix=connectivity_matrix, gene_list=gene_list):
         print(f"⚠️ burn-in for {label} may not be steady (mean-field tolerance is tight).")
-    df_base = convert_samples_to_df(base_samples, species_index)
+    df_base = convert_samples_to_df(base_samples, species_index, time_points=time_points)
     df_base['state'] = "single"
 
     print("[single] twins ...", flush=True)
@@ -1382,7 +1368,7 @@ def process_param_set_single(rows, label, base_config):
     pop0_tw = np.concatenate([final.T, final.T], axis=1)
     rep_samples = gillespie_simulation_all_cells(update_prop, update_matrix, pop0_tw, rep_time,
                                                  np.zeros(2 * n_cells, dtype=np.int64))
-    df_rep = convert_samples_to_df(rep_samples, species_index)
+    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
     clone_ids = np.tile(np.arange(n_cells), 2)
     replicate_ids = np.concatenate([np.ones(n_cells, int), np.full(n_cells, 2, int)])
     df_rep['clone_id'] = clone_ids[df_rep['cell_id']]
@@ -1444,7 +1430,7 @@ if __name__ == "__main__":
     parser.add_argument("--path_to_connectivity_matrix", type=str, required=True, help="Path to the connectivity matrix file specifying the GRN to simulate.")
     parser.add_argument("--param_csv", type=str, required=True, help="Path to the parameters for all genes and interaction terms.")
     parser.add_argument("--row_to_start", type=int, required=True, help="Row of parameter file to start for this batch of simulations.")
-    parser.add_argument("--row_to_end", type=int, required=False, default = None, help="Row of parameter file to end for this batch of simulations.")
+    parser.add_argument("--row_to_end", type=int, required=False, default = None, help="Last parameter set to simulate (pair_id, included). Default: only --row_to_start.")
     parser.add_argument("--output_folder", type=str , required=True, help="Path to output folder to store simulation.")
     parser.add_argument("--log_file", type=str , required=True, help="Json file to save log.")
     parser.add_argument("--type", type=str , required=True, help="Name of the network used -- will be in the filename.")
@@ -1465,7 +1451,11 @@ if __name__ == "__main__":
     base_config["path_to_connectivity_matrix"] = args.path_to_connectivity_matrix
     base_config["param_csv"] = args.param_csv
     base_config["row_to_start"] = int(args.row_to_start)
-    base_config["row_to_end"] = int(args.row_to_end)
+    if args.row_to_end is not None:
+        base_config["row_to_end"] = int(args.row_to_end)
+    else:
+        base_config["row_to_end"] = base_config["row_to_start"]
+        print(f"row_to_end not specified: simulating only parameter set {base_config['row_to_start']}")
     base_config["output_folder"] = args.output_folder
     base_config["log_file"] = args.log_file
     base_config["type"] = args.type

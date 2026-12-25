@@ -1,6 +1,6 @@
 """Effect of the number of twin pairs on z_rho, z_rho_s and z_rho_Delta for the six heterogeneity_vs_regulation scenarios.
 
-Figure   : extended_figures / size_effect (moved here from heterogeneity_vs_regulation/plot_code on 2026-11-29; data = the Figure 2 table).
+Figure   : extended_figures / size_effect (moved here from heterogeneity_vs_regulation/plot_code on 2026-11-29; data = the heterogeneity_vs_regulation table).
            Defaults: plots -> final_plots/extended_figures/size_effect/, plot data -> final_figure_data/extended_figures/size_effect/plot_data/
            (before the move: final_plots/heterogeneity_vs_regulation/ and final_figure_data/heterogeneity_vs_regulation/plot_data/n_twins_effect/).
 Produces : z_rho_effect_n_twin.pdf, z_rho_s_effect_n_twin.pdf, z_rho_delta_effect_n_twin.pdf
@@ -41,7 +41,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": [
 
 #           r"$\mathrm{A,\ B}$" "\ndrift", r"$\mathrm{A} \rightarrow \mathrm{B}$" "\ndrift"]            # upright math text (Computer Modern), second line in Arial
 N_TWINS = [500, 1000, 3000, 6000, 12000]
-# Figure 2 scenario colours (plot_z_scores_twins.py COLOURS, same order), used for the x tick numbers 1-4
+# heterogeneity_vs_regulation scenario colours (plot_z_scores_twins.py COLOURS, same order), used for the x tick numbers 1-4
 # (SHADE / shade(): unused, from a coloured-box test the user rejected)
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]
 SHADE = [0.20, 0.40, 0.60, 0.80, 1.00]                                       # fraction of the scenario colour (rest white), per N
@@ -58,7 +58,7 @@ def shade(colour, f):
 SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]     # order of the paper's figure 2 (plot_v2.ipynb)
 #          ("z_rho_Delta", r"$z$-score of twin-difference correlation $z_{\hat{\rho}_\Delta}$", "z_rho_delta_effect_n_twin.pdf")]
 ARROW = r"$\!\rightarrow\!$"                                                 # Arial letters, Computer Modern arrow
-LABELS = ["1", "2", "3", "4"]                                               # Figure 2 inference scenarios 1-4
+LABELS = ["1", "2", "3", "4"]                                               # heterogeneity_vs_regulation inference scenarios 1-4
 XLABEL = "scenarios"
 # z_rho label: "z-score of gene co-expression" -> "z-score of co-expression" (user)
 PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_\rho$", "z_rho_effect_n_twin.pdf"),
@@ -66,7 +66,7 @@ PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_\rho$", "z_rho_effect_n
          ("z_rho_Delta", r"z-score of twin-difference" "\n" r"correlation $z_{\hat{\rho}_\Delta}$", "z_rho_delta_effect_n_twin.pdf")]
 BOX_SPACING = 0.16                                                         # distance between the boxes of one scenario
 
-# paper size (user): 234 pt wide = one Figure 2 null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
+# paper size (user): 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
 # the p-value key moved from the right of the axes into a row above them (no room at 234 pt)
 plt.rcParams.update({"axes.labelsize": 8, "axes.titlesize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "legend.title_fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
@@ -124,7 +124,7 @@ for column, ylabel, pdf_name in PLOTS:
     ax.axhline(0, color="#898781", lw=0.5, ls=":", zorder=1)
     ax.set_xticks(range(len(SCENARIOS)))
     ax.set_xticklabels(LABELS)
-    for tick, colour in zip(ax.get_xticklabels(), COLOURS):  # scenario numbers in the Figure 2 colours (user)
+    for tick, colour in zip(ax.get_xticklabels(), COLOURS):  # scenario numbers in the heterogeneity_vs_regulation colours (user)
         tick.set_color(colour)
     ax.set_xlabel(XLABEL, labelpad=1.5)  # common x label (user)
     ax.set_xlim(-0.55, len(SCENARIOS) - 0.45)

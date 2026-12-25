@@ -6,7 +6,7 @@
 #SBATCH --mem 32GB
 #SBATCH -t 2:00:00
 #SBATCH --job-name=larry_matrix
-# Figure 5 preprocessing, LARRY stage 1: the 15 inDrops libraries of the authors + their barcode FASTQ -> combined cell x gene matrix and the UMI table of the lineage barcodes
+# Figure 4 preprocessing, LARRY stage 1: the 15 inDrops libraries of the authors + their barcode FASTQ -> combined cell x gene matrix and the UMI table of the lineage barcodes
 # (>= 10 reads per (library, cell, UMI, barcode), barcodes merged within Hamming distance 3). Input: raw_data/LARRY_authors_zips_and_barcode_fastq.
 # Output: <REBUILD>/LARRY/processed (override with LARRY_PROCESSED). Run on a compute node: the login node kills it (~2.7 GB).
 # Usage: sbatch run_build_larry_matrix.sh

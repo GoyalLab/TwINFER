@@ -53,7 +53,7 @@ Run from the repository root after installing the package, or set `PYTHONPATH=pa
 from pathlib import Path
 import pandas as pd
 from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
-from twinfer.inference.shared_null import bootstrap_rho_s
+from twinfer.inference.numerical_z_scores import bootstrap_rho_s
 
 table = pd.read_csv(next(Path("simulation_example_output_data").glob("*A_to_B*.csv")))
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
@@ -64,7 +64,7 @@ print(fit["rho_fraction"], fit["rho_0"], fit["z_rho_s_numerical"], error)
 ```
 
 ```bash
-PYTHONPATH=package python -m unittest discover -s paper_analysis/extended_figures/null_distribution_plots/analysis_code -v
+cd package && python -m unittest -v tests.test_bootstrap_rho_s
 ```
 
 ## plot_null_distributions.py
@@ -74,8 +74,8 @@ PYTHONPATH=package python -m unittest discover -s paper_analysis/extended_figure
 ```
 final_plots/extended_figures/null_distribution_plots/null_distribution_<metric>.pdf, one per metric
 (rho, rho_s, rho_Delta, rho_cross_xy = X(t1)->Y(t2), rho_cross_yx = Y(t1)->X(t2)), one 105.6 pt panel per scenario:
-rho / rho_s / rho_Delta: the four Figure 2 scenarios (X, Y | X -> Y | X -> Y, 2 states | X, Y, 2 states; 431.4 pt row);
-rho_cross: the three Figure 3 scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y).
+rho / rho_s / rho_Delta: the four heterogeneity_vs_regulation scenarios (X, Y | X -> Y | X -> Y, 2 states | X, Y, 2 states; 431.4 pt row);
+rho_cross: the three causal_direction_inference scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y).
 Above each panel a framed legend: scenario, observed value, threshold, analytical z and shuffle z.
 ```
 
@@ -101,7 +101,7 @@ n_shuffles, bin_width, sd_ratio (shuffle SD / sigma)
 
 ## Run the full figure
 
-Requires the Figure 2 and 3 merged simulation archives and reference tables under `final_figure_data/`.
+Requires the heterogeneity_vs_regulation and causal_direction_inference merged simulation archives and reference tables under `final_figure_data/`.
 
 ```bash
 source env.sh                                 # from the repository root

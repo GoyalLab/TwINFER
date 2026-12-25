@@ -1,5 +1,5 @@
 #!/bin/bash
-# Chan et al. / BEELINE dropout (q = 0, 50, 70) on the Figure 2 and Figure 3 simulations (score_dropout.py, settings dropout_settings.json):
+# Chan et al. / BEELINE dropout (q = 0, 50, 70) on the heterogeneity_vs_regulation and causal_direction_inference simulations (score_dropout.py, settings dropout_settings.json):
 # 100 systems per scenario, scored with the final figure code; q = 0 must reproduce the shipped tables (checked, the job stops otherwise).
 # Compute  : reading 12 archives of 100 systems dominates (~10-20 min); scoring a few minutes on 32 cores.
 # Output   : final_figure_data/extended_figures/dropout/analysis_data/ (the run of record, job 4268798: analysis_data/dropout_20261129/)

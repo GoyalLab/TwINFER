@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=01:30:00
-# Figure 5 preprocessing: FM01 and FM06 rebuilt from the raw GEO matrices and the barcode tables with the paper mito cutoffs (FM01 26 %, FM06 21 %),
+# Figure 4 preprocessing: FM01 and FM06 rebuilt from the raw GEO matrices and the barcode tables with the paper mito cutoffs (FM01 26 %, FM06 21 %),
 # singletCode run ONCE on the whole barcode sheet and the criterion-4 rescue per (sample, cellID). Output: <REBUILD>/FateMap/<FM>_data/qc_filtered
 # (final_data is never touched; compare with final_data/<FM>_data/qc_filtered afterwards). Logs: <REBUILD>/logs.
 # Usage: sbatch run_rebuild_fullsheet.sbatch      (paths: see fig5_paths.py; override with TWINFER_PROJECT_ROOT, FIG5_RAW_DATA, FIG5_REBUILD_DIR)

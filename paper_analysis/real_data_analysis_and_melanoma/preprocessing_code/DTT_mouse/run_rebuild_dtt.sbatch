@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=02:00:00
-# Figure 5 preprocessing, DTT mouse: runs run_dtt_rebuild.sh (see there).  Usage: sbatch run_rebuild_dtt.sbatch
+# Figure 4 preprocessing, DTT mouse: runs run_dtt_rebuild.sh (see there).  Usage: sbatch run_rebuild_dtt.sbatch
 set -euo pipefail
 ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma

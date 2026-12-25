@@ -12,39 +12,43 @@
    infer_with_twinfer
    classify_inference_scenario
    q_values_of_z_rho
+   q_values_of_z_rho_s
    q_values_of_z_rho_Delta
+   sister_arrays
+   save_result
+```
+
+```{eval-rst}
+.. currentmodule:: twinfer.inference.analytical_z_scores
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
    twin_stats
    clone_twin_stats
    clone_twin_stats_matrix
-   sister_arrays
    drop_singletons
+```
+
+```{eval-rst}
+.. currentmodule:: twinfer.inference.numerical_z_scores
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
    exact_shuffle_p_rho_Delta
-   z_rho_dag_minus_rho_s
-   jackknife_covariance_rho_dag_rho_s
-```
-
-```{eval-rst}
-.. currentmodule:: twinfer.inference.shared_null
-
-.. autosummary::
-   :toctree: generated
-   :nosignatures:
-
-   bootstrap_rho_s
-```
-
-```{eval-rst}
-.. currentmodule:: twinfer.inference.direction_jackknife
-
-.. autosummary::
-   :toctree: generated
-   :nosignatures:
-
+   cross_jackknife_any_size
    corrected_cross_jackknife
+   bootstrap_rho_s
+   bootstrap_null_rho_s
+   shuffle_nulls
+   shuffle_cross_time_null
 ```
 
 ```{eval-rst}
-.. currentmodule:: twinfer.inference.ranked_edges
+.. currentmodule:: twinfer.utils.ranked_edges
 
 .. autosummary::
    :toctree: generated
@@ -77,4 +81,14 @@
 
    process_param_set
    run_simulation
+```
+
+```{eval-rst}
+.. currentmodule:: twinfer.simulation.sample_cells
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+
+   sample_cells_once
 ```

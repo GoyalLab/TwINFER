@@ -21,7 +21,7 @@ Each gene pair is then assigned an inference scenario:
 
 | scenario | $z_\rho$ | $z_s$ | $z_\Delta$ | reading |
 |---|---|---|---|---|
-| 1 nothing | not significant | | | no correlation |
+| 1 no regulation | not significant | | | no correlation |
 | 2 regulation | significant | not significant | | correlation not shared by twins |
 | 3 regulation + heterogeneity | significant | significant | significant | a shared part and a twin-difference part |
 | 4 heterogeneity | significant | significant | not significant | correlation only through a shared state |
@@ -34,7 +34,7 @@ The same statistics can be extended to lineage-tracing data with clones of any s
 
 ## Installation
 
-Requires Python ≥ 3.10.
+Requires Python ≥ 3.12.
 
 ```bash
 git clone https://github.com/GoyalLab/TwINFER.git
@@ -59,18 +59,23 @@ python -c "import twinfer; print(twinfer.__file__)"
 import pandas as pd
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
+from twinfer.simulation.sample_cells import sample_cells_once
 
-# Twin pairs: one row per cell and time point, columns clone_id, replicate (1 or 2 = which sister), time_step, one column per gene
-table = pd.read_csv("simulation_example_output_data/df_rows_0_0_24102026_140638_ncells_6000_A_to_B_04cf9c46.csv")
+# Simulated twin pairs (12,000 clones, gene 1 activates gene 2): one row per cell and time point (1 and 20 hours after division)
+table = pd.read_csv("simulation_example_output_data/A_to_B_12000_clones_1h_20h.csv.gz")
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 
 result_one_time = infer_with_twinfer(table, genes, time_points=[20])       # z_rho, z_rho_s, z_rho_Delta, inference_scenario per gene pair
-result_two_times = infer_with_twinfer(table, genes, time_points=[1, 20])   # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
 
-# Real data: one row per cell with clone_id and normalised expression (no replicate column); clones of any size
+# Two time points: every cell can be measured only once, so first choose the measured cells of the simulation
+measured_cells = sample_cells_once(table, time_points=[1, 20])
+result_two_times = infer_with_twinfer(measured_cells, genes, time_points=[1, 20])   # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
+
+# Real data: one row per cell with clone_id and normalised expression; clones of any size
 # result_real = infer_with_twinfer(cells, genes)                           # or regulators=[...], targets=[...]
+# result_real = infer_with_twinfer(cells, genes, time_points=[2, 4])       # two time points (column time_step): adds the direction
 
-# Network: scenarios 2-3 solid, scenario 4 dashed
+# Network: scenario 2 solid, scenarios 3 and 4 dashed (cell-state heterogeneity); use result_two_times to draw the direction
 plot_kwargs, edges = network_from_scenarios(result_one_time)
 plot_grn(**plot_kwargs)
 ```
@@ -96,7 +101,7 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 | [`tutorials/`](tutorials/) | worked examples |
 | [`paper_analysis/`](paper_analysis/) | the code behind each figure of the paper (simulation, analysis and plot scripts), one folder per figure |
 | `simulation_example_input_data/` | connectivity matrices and a parameter sheet for example simulations |
-| `simulation_example_output_data/` | an example simulation (gene 1 → gene 2, 6,000 twin pairs) used by the simulation tutorials |
+| `simulation_example_output_data/` | example simulations of gene 1 → gene 2: 6,000 twin pairs over 48 hours (simulation tutorials) and 12,000 twin pairs at 1 and 20 hours (quick start; one simulation of the paper) |
 | `real_data/` | an example lineage-tracing dataset: LARRY, mouse haematopoietic progenitors on days 2, 4 and 6 (Weinreb et al., *Science* 2020), `LSK_d2_d4_d6.h5ad`, stored with Git LFS; used by the real-data tutorial |
 
 ## Citation

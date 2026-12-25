@@ -66,7 +66,7 @@ Each has its own README with the run commands (all under `paper_analysis/extende
 
 | Folder | What | Relation to this folder |
 |---|---|---|
-| `size_effect/` | effect of the number of twin pairs on the z-scores (`plot_code/plot_n_twins_effect.py`) | reads the csv made in step 2 here, so run step 2 first (the folder's other scripts belong to Figure 3) |
+| `size_effect/` | effect of the number of twin pairs on the z-scores (`plot_code/plot_n_twins_effect.py`) | reads the csv made in step 2 here, so run step 2 first (the folder's other scripts belong to causal_direction_inference) |
 | `null_distribution_plots/` | shuffle (scrambled) nulls of z_rho, z_rho_s and z_rho_Delta next to the analytical null SD | re-shuffles the cells of the four scenarios read from the stored `simulation_data/merged_12k/` with this folder's loader; the first N twin pairs are the cells of the N row of the step 2 csv |
 | `effect_time_twin_correlation/` | twin correlations at every time 0-48 h after division | same stored systems and the same cells as step 2; at 20 h it must reproduce the step 2 csv, otherwise it stops |
 | `dropout/` | z-scores after inducing dropout | scores the stored systems with this folder's scoring code; at no dropout (q = 0) it must reproduce the step 2 csv, otherwise it stops |

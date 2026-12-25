@@ -6,7 +6,7 @@ Produces : scenario_and_direction_bars.pdf, two panels:
                     3 (regulation + heterogeneity) or 4 (heterogeneity); one group per network (coloured as in the box plots), 4 bars per group, scenario 1 to 4 with decreasing tint; the inferred scenario number is the tick label under each bar.
              right  of the replicates assigned to scenario 2 or 3 (open bar), how many had the direction identified correctly by the
                     cross-time correlation (filled bar). No bar for A,B (no regulation, no direction to find).
-CURRENT RULES (p < 0.05 two-sided everywhere, as figure 2):
+CURRENT RULES (p < 0.05 two-sided everywhere, as heterogeneity_vs_regulation):
 Scenario : recomputed here with twinfer's classify_inference_scenario from z_rho_tb, z_rho_s_tb, z_rho_Delta_tb with thresholds 1.96 / 1.96 / 1.96
            (--thresholds; no multiple-testing correction). The stored column inference_scenario_tb (1.96 / 2.326 / 1.96) is not used.
 Direction: for regulated pairs, compare z_rho_dag_minus_rho_s_xy and _yx separately with the threshold (default 1.96).

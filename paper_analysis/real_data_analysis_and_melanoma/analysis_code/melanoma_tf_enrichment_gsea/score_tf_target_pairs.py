@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Twin-clone covariance decomposition z-scores of every candidate TF-target pair of one melanoma dataset (Figure 5, melanoma panels).
+"""Twin-clone covariance decomposition z-scores of every candidate TF-target pair of one melanoma dataset (Figure 4, melanoma panels).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5): input of the Venn diagram and the TF enrichment plots (build_pair_lists.py).
+Figure   : real_data_analysis_and_melanoma (Figure 4): input of the Venn diagram and the TF enrichment plots (build_pair_lists.py).
 Datasets : FM01 = vemurafenib-treated melanoma, FM06 = untreated melanoma (FateMap, Goyal et al.); cells with a clone barcode only.
 Candidates
          : every TF of the Lambert et al. list (TF_names_v_1.01.txt) detected in >= 5 % of the barcoded cells, paired with every gene
@@ -46,7 +46,7 @@ TF_FILE = os.path.join(FIGURE_DATA, "input_folder", "TF_names_v_1.01.txt")
 DETECTION_MIN = 0.05                                     # fraction of barcoded cells with >= 1 count, for TFs and targets
 NOT_TARGETS = {"MALAT1", "NEAT1"}                        # plus every gene starting with MT-
 KEYS = ["rho", "rho_s", "rho_Delta", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta",
-        "n_eff", "p_rho_Delta", "B_rho_Delta"]
+        "n_eff", "p_rho_Delta", "n_shuffles"]
 SEED_BASE = 7500
 COST_PAIR, COST_SHUFFLE = 0.0025, 1.1                    # seconds per pair and per pair that needs shuffles (for balancing the parts)
 T0 = time.time()

@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Settings of the binomial-division version of the Figure 2 simulations (run with paper_analysis/heterogeneity_vs_regulation/simulation_code/simulate_12k_systems.py <full path of this file>).",
+    "Settings of the binomial-division version of the heterogeneity_vs_regulation simulations (run with paper_analysis/heterogeneity_vs_regulation/simulation_code/simulate_12k_systems.py <full path of this file>).",
     "Same six configurations and model as simulation_settings.json (simulation_configs.py); only the division differs:",
     "divide_binomial : true = every mRNA and protein count of the mother is doubled and split binomially between the two sisters",
     "                  (false = both sisters get the mother's counts, the figure).",

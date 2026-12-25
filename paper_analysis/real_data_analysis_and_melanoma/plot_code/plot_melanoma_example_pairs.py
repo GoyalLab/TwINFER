@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Shared (rho_s) vs unshared (rho_Delta) part of 16 example TF-target pairs in vemurafenib-treated melanoma: ratio bars and scatter (Figure 5).
+"""Shared (rho_s) vs unshared (rho_Delta) part of 16 example TF-target pairs in vemurafenib-treated melanoma: ratio bars and scatter (Figure 4).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5).
+Figure   : real_data_analysis_and_melanoma (Figure 4).
 Produces : melanoma_example_pairs_ratio_bars.pdf (+ .png): per pair the ratio of the larger to the smaller part on a log axis; rho_Delta pairs
            (ratio = |rho_Delta term| / |rho_s|) above, rho_s pairs (|rho_s| / |rho_Delta term|) below, each formula written above its group;
            the value is printed next to each bar.

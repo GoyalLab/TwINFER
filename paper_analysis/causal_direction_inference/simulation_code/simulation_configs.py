@@ -1,4 +1,4 @@
-"""Settings of the four two-gene simulations of the causal_direction_inference figure that were run for figure 3 (figure_3_1k).
+"""Settings of the four two-gene simulations of the causal_direction_inference figure that were run for figure 2 (figure_3_1k).
 
 Figure  : causal_direction_inference. Used by `simulate_causal_direction_scenarios.py`, which runs them.
 Content : `get_base_configs()` returns the four configurations (a list of dictionaries, index = configuration number):

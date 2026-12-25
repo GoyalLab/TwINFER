@@ -1,7 +1,7 @@
 """Two-state systems scored like the drift systems: z_rho, z_rho_Delta, z_dag and the persistence-adjusted cross-correlation z (z_L columns) (extended figure: drift_simulation).
 
-Figure   : extended_figures / drift_simulation (the Figure 2 two-state scenarios next to the drift systems, 2026-12-09).
-Data     : Figure 2 two-state systems: per system 6,000 random clones of <network>_low_k_on and 6,000 of <network>_high_k_on
+Figure   : extended_figures / drift_simulation (the heterogeneity_vs_regulation two-state scenarios next to the drift systems, 2026-12-09).
+Data     : heterogeneity_vs_regulation two-state systems: per system 6,000 random clones of <network>_low_k_on and 6,000 of <network>_high_k_on
            (merged_12k archives, two_state_settings.json); sisters of a clone are kept, the high-k_on clone ids are shifted so they stay unique.
 Method   : exactly drift_simulation_analysis.score() (imported: same package z-scores at t_a = 1 h / t_b = 20 h, same 1:1:2 clone split, same
            heritability rule, same 10,000 re-pairing shuffles); only the table of the system is built here.

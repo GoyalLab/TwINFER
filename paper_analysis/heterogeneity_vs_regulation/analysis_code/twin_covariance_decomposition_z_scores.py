@@ -23,13 +23,13 @@ N = 12,000: the 6,000 twin pairs of replicate rep + 100 (an independent simulati
 The figure uses N = 3000 (3000 twin pairs at t2 of the 12,000-clone design).
 
 --variance exact (default): package SDs for z_rho and z_rho_s, the exact within-clone SD for z_rho_Delta (normal p if n_eff >= 20, else exact
-           shuffle p); twin-clone cells only. --variance package gives the package's earlier formulas.
+           shuffle p); twin-clone cells only. --variance normal_approximation uses 1 / sqrt(number of twin pairs) for z_rho_Delta.
 
 
 
 Requires : numpy, pandas, twinfer. Reading the six archives takes most of the time; the replicates are scored in --jobs processes.
 Usage    : python twin_covariance_decomposition_z_scores.py [--reps 0-99] [--n-twins 250 500 1000 3000 6000] [--jobs 8]
-                                                          [--simulation-dir DIR] [--out CSV] [--variance exact|package] [--source merged|replicates]
+                                                          [--simulation-dir DIR] [--out CSV] [--variance exact|normal_approximation] [--source merged|replicates]
            (defaults: final_figure_data/heterogeneity_vs_regulation/{simulation_data, analysis_data}, N = 250 500 1000 1500 2000 2500 3000 6000 12000)
 """
 # %% Imports
@@ -52,7 +52,7 @@ N_CLONES = 6000                 # twin pairs per simulation
 TIME_STEP = 20                  # hours after division used for the analysis
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 DEFAULT_N_TWINS = [250, 500, 1000, 1500, 2000, 2500, 3000, 6000, 12000]
-VARIANCE = "exact"  # variance of the z-scores (--variance: exact / package); set in main(), inherited by the workers
+VARIANCE = "exact"  # variance of the z-scores (--variance: exact / normal_approximation); set in main(), inherited by the workers
 SECOND_REP_OFFSET = 100  # N = 12000: replicate rep + 100 is stacked behind replicate rep (reps 0-99 use 100-199)
 
 # scenario name -> (kind, source). Index in this list is part of the random seeds (drift scenarios use 7).
@@ -197,7 +197,7 @@ def main(out_name="twin_covariance_decomposition_z_scores.csv"):
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--simulation-dir", default=os.path.join(figure_data, "simulation_data"))
     ap.add_argument("--out", default=os.path.join(figure_data, "analysis_data", out_name))
-    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    ap.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     ap.add_argument("--source", default="merged", choices=["merged", "replicates"],
                     help="merged = the 12,000-clone systems in <simulation-dir>/merged_12k (default)"
                          "replicates = the 6,000-clone files, replicate rep + 100 stacked for N = 12,000 (the earlier input)")

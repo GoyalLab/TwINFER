@@ -1,0 +1,25 @@
+# Run the tests of the package (package/tests).
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4          # without Git LFS files: the tests do not need real_data/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the package
+        run: pip install ./package
+      - name: Run the tests
+        working-directory: package
+        env:
+          TWINFER_PROJECT_ROOT: ${{ github.workspace }}
+        run: python -m unittest discover -v -t . -s tests

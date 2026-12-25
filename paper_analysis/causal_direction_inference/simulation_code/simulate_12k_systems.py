@@ -1,4 +1,4 @@
-"""Figure 3 (causal_direction_inference): simulate the 100 systems of 12,000 clones of the four scenarios simulated for this figure and store
+"""Figure 2 (causal_direction_inference): simulate the 100 systems of 12,000 clones of the four scenarios simulated for this figure and store
 them as <output_dir>/<scenario>.tar.gz, the layout the analysis reads (analysis_code/merged_replicates_12k.py and
 cross_time_correlation_matrix_12k.py, --simulation-dir <folder holding merged_12k>).
 
@@ -6,7 +6,7 @@ Scenarios     : simulation_configs.py (unchanged; index = scenario):
                   0 A_rep_B (A -| B)   1 A_and_B_both_repress (A -| B, B -| A)   2 A_rep_B_B_to_A (A -| B, B -> A)   3 A_and_B (A -> B, B -> A)
                 1,500 h burn-in, twins for 48 h after division sampled hourly, parameter rows of median_parameter.csv, additive model.
                 Only n_cells (12,000, from the settings) and the output folder are set here.
-                A_B and A_to_B are the Figure 2 simulations: their archives are linked from figure_2_output_dir (see the settings) into
+                A_B and A_to_B are the heterogeneity_vs_regulation simulations: their archives are linked from figure_2_output_dir (see the settings) into
                 output_dir, so the analysis finds all six scenarios in one folder.
 Settings      : simulation_settings.json in this folder. Nothing is read from the environment except the SLURM array index.
 Run           : sbatch run_simulate_12k_systems.sbatch; by hand: python simulate_12k_systems.py <task>.
@@ -49,7 +49,7 @@ def simulate_system(c, k, raw):
 
 
 def link_figure_2_archives():
-    """Link A_B.tar.gz and A_to_B.tar.gz (and their manifests) of the Figure 2 run into output_dir, once they exist there."""
+    """Link A_B.tar.gz and A_to_B.tar.gz (and their manifests) of the heterogeneity_vs_regulation run into output_dir, once they exist there."""
     os.makedirs(SETTINGS["output_dir"], exist_ok=True)
     for name in FROM_FIGURE_2:
         for f in (f"{name}.tar.gz", f"manifest_{name}.csv"):
@@ -58,7 +58,7 @@ def link_figure_2_archives():
                 os.symlink(source, link)
                 print(f"linked {link} -> {source}", flush=True)
             elif not os.path.exists(source):
-                print(f"not linked yet (Figure 2 archive missing): {source}", flush=True)
+                print(f"not linked yet (heterogeneity_vs_regulation archive missing): {source}", flush=True)
 
 
 # %% Main

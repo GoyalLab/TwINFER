@@ -10,7 +10,7 @@ Pair state   multi_state            both genes bimodal                          
              multi_state_either     at least one gene bimodal
              multi_state_incl_shoulder  both genes bimodal or shoulder (sensitivity)
 Scenario     1 nothing, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity, from z_rho, z_rho_s, z_rho_Delta at 20 h with twinfer's classify_inference_scenario
-             (thresholds 1.96, 2.326, 1.96, no multiple-testing correction). Synthetic: z-scores read from analysis_data/twinfer_scores/t20_all (run_twinfer.py);
+             (thresholds 1.96, 1.96, 1.96, no multiple-testing correction). Synthetic: z-scores read from analysis_data/twinfer_scores/t20_all (run_twinfer.py);
              real: computed here from the mRNA with twin_stats (same cells).
 
 Inputs  : simulation_data (see run_twinfer.py of each set), synthetic analysis_data/twinfer_scores/t20_all
@@ -36,9 +36,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
 from states_common import N_CLONES, classify_gene, read_protein
-from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, twin_stats_or_nan
+from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, twin_stats
 # %% Settings
-VARIANCE = "exact"  # variance of the z-scores (twinfer option: exact / package; change here)
+VARIANCE = "exact"  # variance of the z-scores (twinfer option: exact / normal_approximation; change here)
 from twinfer.utils.paths import get_data_root
 
 ROOT = get_data_root().parent
@@ -103,7 +103,7 @@ def run_one(job):
     else:
         d = d.sort_values(["clone_id", "replicate"])
         X = {g: d[f"{g}_mRNA"].to_numpy(float).reshape(-1, 2) for g in genes}     # clones x sisters (both sisters present at 20 h)
-        st = [twin_stats_or_nan(X[genes[a]], X[genes[b]], VARIANCE, warn=False) for a, b in pairs]
+        st = [twin_stats(X[genes[a]], X[genes[b]], VARIANCE, warn=False) for a, b in pairs]
         z = pd.DataFrame({"gene_1": [genes[a] for a, _ in pairs], "gene_2": [genes[b] for _, b in pairs], "z_rho": [q["z_rho"] for q in st], "z_rho_s": [q["z_rho_s"] for q in st], "z_rho_Delta": [q["z_rho_Delta"] for q in st],
                           "p_rho_Delta": [q.get("p_rho_Delta", np.nan) for q in st], "n_eff": [q.get("n_eff", np.nan) for q in st]})
     z.insert(0, "rep", rep); z.insert(0, "network", net); z.insert(0, "set", s)

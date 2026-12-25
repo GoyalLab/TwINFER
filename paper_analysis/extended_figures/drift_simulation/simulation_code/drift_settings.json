@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Settings of the drift simulations (extended figure drift_simulation; archives also used by Figure 2) (simulate_drift_12k_systems.py). This is the only file to edit; the model (k_on ramp,",
+    "Settings of the drift simulations (extended figure drift_simulation; archives also used by heterogeneity_vs_regulation) (simulate_drift_12k_systems.py). This is the only file to edit; the model (k_on ramp,",
     "burn-in, live K) is written at the top of simulate_drift_12k_systems.py.",
     "input_dir        : connectivity matrices and median_parameter.csv.",
     "output_dir       : folder for drift_A_B.tar.gz and drift_A_to_B.tar.gz: the stored set is final_figure_data/extended_figures/drift_simulation/simulation_data/merged_12k.",

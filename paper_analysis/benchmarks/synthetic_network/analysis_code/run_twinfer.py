@@ -7,13 +7,13 @@ Every simulation file (6000 clones = twin pairs) is scored twice with twinfer.in
 using only gene_<i>_mRNA:
   t20_all  one time point (20 h after the division), all 6000 twin pairs = 12,000 cells.   Score: z_rho_Delta (z-score of the correlation of the
            sister differences; called z_U in earlier files).
-  t1_t20   two time points (1 h and 20 h), scenario "multiple_time_points" of the package: the clones are split at random (seed 101010, 1:1:2) into twin
+  t1_t20   two time points (1 h and 20 h), setting "two_time_points" of the package: the clones are split at random (seed 101010, 1:1:2) into twin
            pairs measured at 1 h, twin pairs measured at 20 h and a cross group (one sister at 1 h, the other at 20 h, drawn per clone). Score: the twin
            cross-correlation of the cross group, rho_dag_xy = Spearman(X at 1 h, Y at 20 h) and rho_dag_yx; cc = the one with the larger |value|
            (ranked by |cc|); also gamma (= delta), z_dag_xy, z_dag_yx and the permutation p_delta. build_beeline_inputs.py rebuilds the cells of this split
-           (it calls the package's own _split_clones), so every method sees the same 12,000 cells.
+           (it calls the package's own split_clones), so every method sees the same 12,000 cells.
   directed  the directed score |rho_cross| - |rho_s| (compute_metrics.py), on the clone split of the package, i.e. the same 12,000 cells as the t1_t20 BEELINE inputs (RandomState(101010),
-           _split_clones of the sorted clone ids 1 : 1 : 2; the sister of every cross clone measured at 1 h is drawn per clone, the other sister is measured at 20 h).
+           split_clones of the sorted clone ids 1 : 1 : 2; the sister of every cross clone measured at 1 h is drawn per clone, the other sister is measured at 20 h).
            rho_cross_12 = Spearman(X at 1 h, Y at 20 h) over the 3000 cross clones (= rho_dag_xy of the package), rho_cross_21 = Spearman(Y at 1 h, X at 20 h);
            rho_s of twin_stats on the 1500 twin pairs at 20 h (S and z_rho_s as well). Every cell used is in the BEELINE input of that split.
 A gene pair where one gene has no variance has NaN scores (it counts as "no evidence" in compute_metrics.py).
@@ -42,10 +42,11 @@ import pandas as pd
 
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, infer_with_twinfer, twin_stats
-from twinfer.inference.direction_jackknife import benchmark_direction_scores
+from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer, twin_stats
+from twinfer.simulation.sample_cells import sample_cells_once, split_clones
+from twinfer.inference.numerical_z_scores import benchmark_direction_scores
 # %% Settings
-VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / package); set in main(), inherited by the workers
+VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / normal_approximation); set in main(), inherited by the workers
 from twinfer.utils.paths import get_data_root
 
 ROOT = get_data_root().parent
@@ -70,11 +71,11 @@ def simulation_files(sim_dir, input_dir):
 
 
 def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
-    """rho_cross (both directions) of the cross clones and rho_s (of the twin pairs at t2) for every gene pair, on the clone split of the package (infer_with_twinfer, multiple_time_points):
-    RandomState(seed), _split_clones of the sorted clone ids (1500 twins at t1 | 1500 twins at t2 | 3000 cross), the sister of every cross clone measured at t1 drawn with rng.randint(1, 3), the other at t2.
+    """rho_cross (both directions) of the cross clones and rho_s (of the twin pairs at t2) for every gene pair, on the clone split of the package (infer_with_twinfer, two_time_points):
+    RandomState(seed), split_clones of the sorted clone ids (1500 twins at t1 | 1500 twins at t2 | 3000 cross), the sister of every cross clone measured at t1 drawn with rng.randint(1, 3), the other at t2.
     These are exactly the cells of the package-split BEELINE inputs (build_beeline_inputs.py cells_of_scheme)."""
     rng = np.random.RandomState(seed)
-    twin_a, twin_b, cross = _split_clones(sorted(table.clone_id.unique()), split, rng)
+    twin_a, twin_b, cross = split_clones(sorted(table.clone_id.unique()), split, rng)
     sister_a = rng.randint(1, 3, len(cross))
     key = table.set_index(["clone_id", "replicate", "time_step"]).sort_index()
     x1 = key.loc[[(c, s, t1) for c, s in zip(cross, sister_a)]][genes]
@@ -122,10 +123,11 @@ def score_one(job):
         if scheme == "directed":
             scores = directed_scores(table, genes, t1, t2)
         elif scheme == "t20_all":
-            result = infer_with_twinfer(table[table.time_step == t2], genes, time_points=[t2], variance=VARIANCE)
+            result = infer_with_twinfer(table[table.time_step == t2], genes, time_points=[t2], variance=VARIANCE, correction="none")
             scores = result[["gene_x", "gene_y", "z_rho_Delta", "z_rho", "z_rho_s", "rho", "rho_s"] + (["low_expression"] if "low_expression" in result else [])].copy()  # + low_expression
         else:
-            result = infer_with_twinfer(table[table.time_step.isin([t1, t2])], genes, time_points=[t1, t2], variance=VARIANCE)
+            cells = sample_cells_once(table, [t1, t2], split=(1, 1, 2), seed=101010)              # every cell measured once
+            result = infer_with_twinfer(cells, genes, time_points=[t1, t2], seed=101010, variance=VARIANCE, correction="none")
             scores = result[["gene_x", "gene_y", "rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta"]].copy()
             scores["cc"] = np.where(scores.rho_dag_xy.abs() >= scores.rho_dag_yx.abs(), scores.rho_dag_xy, scores.rho_dag_yx)
             scores = scores.rename(columns={"rho_dag_xy": "cc_12", "rho_dag_yx": "cc_21", "delta": "gamma"})
@@ -149,7 +151,7 @@ def main():
     parser.add_argument("--t1", type=int, default=1, help="first time point of the t1_t20 scheme")
     parser.add_argument("--t2", type=int, default=20, help="the time point of t20_all and the second one of t1_t20")
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    parser.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     parser.add_argument("--limit", type=int, default=None, help="only the first N simulations (test)")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()

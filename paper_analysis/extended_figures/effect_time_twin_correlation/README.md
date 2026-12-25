@@ -21,7 +21,7 @@ final_plots/extended_figures/effect_time_twin_correlation/legend_twin_correlatio
 
 ```
 final_figure_data/extended_figures/effect_time_twin_correlation/analysis_data/twin_correlations_over_time.csv
-(analysis_code/twin_correlations_over_time.py: 3000 twin pairs per replicate, the cells of the Figure 2 analysis)
+(analysis_code/twin_correlations_over_time.py: 3000 twin pairs per replicate, the cells of the heterogeneity_vs_regulation analysis)
 ```
 
 **Plot data**
@@ -43,4 +43,4 @@ python $E/analysis_code/twin_correlations_over_time.py
 python $E/plot_code/plot_twin_correlations_over_time.py
 ```
 
-At 20 h the analysis reproduces the stored Figure 2 z-score table and stops otherwise.
+At 20 h the analysis reproduces the stored heterogeneity_vs_regulation z-score table and stops otherwise.

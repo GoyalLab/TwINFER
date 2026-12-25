@@ -1,7 +1,7 @@
 #!/bin/bash
-# Figure 3 (causal_direction_inference): the four scenarios simulated for this figure, 100 systems of 12,000 clones each, stored as
+# Figure 2 (causal_direction_inference): the four scenarios simulated for this figure, 100 systems of 12,000 clones each, stored as
 # <output_dir>/<scenario>.tar.gz (simulate_12k_systems.py; settings in simulation_settings.json, models in simulation_configs.py).
-# A_B and A_to_B come from the Figure 2 run (heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch); each task links
+# A_B and A_to_B come from the heterogeneity_vs_regulation run (heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch); each task links
 # their archives into output_dir once they exist.
 #
 # Tasks    : 40 = 4 scenarios x 10 blocks of 10 systems (task t = scenario t // 10, systems 10 (t % 10) .. +9); 2 systems at a time with

@@ -1,19 +1,19 @@
 """Drift simulation (k_on ramp) for the extended figure: state trajectories and the z-scores of the twin statistics, the cross-time
-correlation and the hPSC direction score L.
+correlation and the hESC direction score L.
 
 Figure   : extended_figures / drift_simulation (new 2026-12-01; plots by plot_code/plot_drift_simulation.py).
-Data     : the Figure 2 drift systems, simulation_data/merged_12k/drift_<network>.tar.gz (12,000 clones per system = two 6,000-clone
+Data     : the heterogeneity_vs_regulation drift systems, simulation_data/merged_12k/drift_<network>.tar.gz (12,000 clones per system = two 6,000-clone
            drift_lowhigh_Kramp replicates; burn-in at k_on 0.66, then division and a linear k_on ramp to 0.12 (state "low") or 1.66
            (state "high") over 10 h; A_to_B with the live mean-field K). Networks: drift_A_B (X, Y unconnected), drift_A_to_B (X -> Y).
            X = gene_1_mRNA, Y = gene_2_mRNA.
 Per network (one SLURM array task each, settings in drift_settings.json):
   1. trajectories: system `trajectory_system`, every cell (both sisters) at every hour 0-48: mean and SD of X and Y mRNA per state
      -> trajectory_<network>.csv (network, state, gene, time_step, n_cells, mean, sd).
-  2. z-scores of every system (t_a = 1 h, t_b = 20 h; clones split 1 : 1 : 2 with seed 101010 + system, as the Figure 3 12k analysis):
+  2. z-scores of every system (t_a = 1 h, t_b = 20 h; clones split 1 : 1 : 2 with seed 101010 + system, as the causal_direction_inference 12k analysis):
      package (infer_with_twinfer, variance "exact", twins only):
        z_rho, z_rho_Delta  at t_b (the twin pairs at 20 h) and at t_a (the twin pairs at 1 h)
        z_dag_xy, z_dag_yx  cross-time correlation X(t_a) -> Y(t_b) and Y(t_a) -> X(t_b) over the cross pairs (exact SD 1 / sqrt(m - 1))
-     hPSC direction score L (direction_pipeline_endo2.py, now in _archive/hpsc_sandwich_direction_scripts_20261209/, lines 252-258, "the z_L used in hPSC"):
+     hESC direction score L (direction_pipeline_endo2.py, now in _archive/hpsc_sandwich_direction_scripts_20261209/, lines 252-258, "the z_L used in hESC"):
        k(x -> y) = rho_s(t_a) / h_y(t_a) if Y is heritable at t_a (one-sided p of h_y with s = 1 / sqrt(N_a), BH over the two genes,
                    q <= heritable_fdr), else 0
        L(x -> y) = rho_dag(x -> y) - k(x -> y) rho_dag(y -> y)       (rho_dag(y -> y) = Y(t_a) vs Y(t_b) over the cross pairs)
@@ -42,7 +42,8 @@ from scipy.stats import norm
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 sys.path.insert(0, os.path.join(PROJECT, "code", "TwINFER", "package"))
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, infer_with_twinfer
+from twinfer.inference.covariance_decomposition_z_scores import average_rank, infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 from twinfer.inference.covariance_decomposition_z_scores import benjamini_hochberg
 
 S = json.load(open(os.path.join(HERE, "drift_settings.json")))
@@ -81,14 +82,15 @@ def score(network, system, table):
     """Score one system of a network: the package z-scores at the two times plus the cross-time statistics recomputed from the package's own split; returns one row."""
     t_a, t_b = S["time_points"]
     table = table[table["time_step"].isin([t_a, t_b])]
-    pkg = infer_with_twinfer(table, S["genes"], time_points=[t_a, t_b], split=tuple(S["split"]), seed=101010 + system,
+    cells = sample_cells_once(table, [t_a, t_b], split=tuple(S["split"]), seed=101010 + system)    # every cell measured once
+    pkg = infer_with_twinfer(cells, S["genes"], time_points=[t_a, t_b], seed=101010 + system,
                              correction="none", n_permutations=2).iloc[0]
-    # the package's split (same rng calls as infer_with_twinfer): twin pairs at t_a, at t_b, and the cross group
+    # the package's split (same rng calls as sample_cells_once): twin pairs at t_a, at t_b, and the cross group
     rows_a = table[table["time_step"] == t_a].set_index(["clone_id", "replicate"])
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
     rng = np.random.RandomState(101010 + system)
-    twins_a, twins_b, cross = _split_clones(both, tuple(S["split"]), rng)
+    twins_a, twins_b, cross = split_clones(both, tuple(S["split"]), rng)
     sister_a = rng.randint(1, 3, len(cross))
     at_a = rows_a.reindex(list(zip(cross, sister_a)))[S["genes"]].to_numpy(float)       # one sister at t_a
     at_b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[S["genes"]].to_numpy(float)   # the other sister at t_b

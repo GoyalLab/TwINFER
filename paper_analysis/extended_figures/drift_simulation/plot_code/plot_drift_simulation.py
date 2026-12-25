@@ -5,17 +5,17 @@ Produces : final_plots/extended_figures/drift_simulation/
              trajectory_mRNA_y_<network>.pdf, trajectory_mRNA_x_<network>.pdf  mean +- SD of Y (X) mRNA per state over 0-48 h, system 0
                  (state alpha = the low k_on branch, state beta = the high branch; dashed line t1 = 1 h, dash-dot t2 = 20 h), as the
                  earlier drift figure (archived plot.ipynb, plot_state_dynamics)
-             z_rho_drift.pdf  z-score of the gene co-expression rho (twin pairs at t2 = 20 h, N = 3000): the Figure 2 two-state scenarios
-                 (X,Y and X->Y, Figure 2 colours, from the Figure 2 table) next to the two drift systems (X,Y teal, X->Y olive); 250 x 125 pt
+             z_rho_drift.pdf  z-score of the gene co-expression rho (twin pairs at t2 = 20 h, N = 3000): the heterogeneity_vs_regulation two-state scenarios
+                 (X,Y and X->Y, heterogeneity_vs_regulation colours, from the heterogeneity_vs_regulation table) next to the two drift systems (X,Y teal, X->Y olive); 250 x 125 pt
              z_rho_Delta_drift.pdf  the same for the z-score of the twin-difference correlation rho_Delta (column z_rho_Delta / z_rho_Delta_tb)
              z_adjusted_cross_drift.pdf + legend_z_adjusted_cross_drift.pdf  z-score of the persistence-adjusted cross-correlation of the
                  two-state and drift systems (column z_L_<d>_shuffle; the abbreviation L is not used in the figure): per network two boxes,
                  x(t1)->y(t2): rho_dag(x->y) - k_y rho_dag(y->y) (solid) and y(t1)->x(t2): rho_dag(y->x) - k_x rho_dag(x->x) (dashed).
                  k_y = rho_s(t1) / h_y(t1) if Y is heritable at t1 (one-sided test of h_y, BH over the two genes), else 0 (k_x likewise).
                  z = sign(rho(t2)) (value - mean of null) / SD of null over 10,000 re-pairings of the t2 cells against the t1 cells (k fixed).
-                 Two-state scenarios (Figure 2 colours; 6,000 + 6,000 clones of the low / high k_on simulations, analysis_code/two_state_zL_analysis.py) next to the drift systems (teal, olive).
+                 Two-state scenarios (heterogeneity_vs_regulation colours; 6,000 + 6,000 clones of the low / high k_on simulations, analysis_code/two_state_zL_analysis.py) next to the drift systems (teal, olive).
              z_scores_drift.pdf  box plots over the 100 systems per network: z_rho and z_rho_Delta (twin pairs at t2 = 20 h),
-                 z_dag X(t1) -> Y(t2) and Y(t1) -> X(t2), and the hPSC direction score z_L (both directions; shuffle z of 10,000
+                 z_dag X(t1) -> Y(t2) and Y(t1) -> X(t2), and the hESC direction score z_L (both directions; shuffle z of 10,000
                  re-pairings); dashed lines at +-1.96 (p = 0.05 two-sided)
            [2026-12-15, user] z_rho_drift, z_rho_Delta_drift and z_adjusted_cross_drift now show the two drift systems only (no two-state groups),
              each 162.7 x 125 pt incl. text: the three make one 494 pt row with 3 pt gaps; legend_z_adjusted_cross_drift 494 pt wide.
@@ -54,7 +54,7 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "drift_simula
 
 NETWORKS = ["drift_A_B", "drift_A_to_B"]
 NETWORK_TITLES = {"drift_A_B": "X, Y", "drift_A_to_B": r"X$\!\rightarrow\!$Y"}           # Arial letters, CM arrow
-NETWORK_COLOURS = {"drift_A_B": "#bc2462", "drift_A_to_B": "#754c29"}                    # Figure 2 colours of the two networks
+NETWORK_COLOURS = {"drift_A_B": "#bc2462", "drift_A_to_B": "#754c29"}                    # heterogeneity_vs_regulation colours of the two networks
 GENES = {"gene_1_mRNA": "x", "gene_2_mRNA": "y"}
 STATES = {"high": dict(label=r"state $\beta$ mean", colour="#6BAED6", fill_alpha=0.25, z=1),   # colours of the earlier drift figure
           "low": dict(label=r"state $\alpha$ mean", colour="#08519C", fill_alpha=0.25, z=2)}
@@ -82,9 +82,9 @@ def finish(fig, path):
 
 
 FIG2_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_covariance_decomposition_z_scores.csv")
-FIG2_N = 3000                                                  # twin pairs of the Figure 2 two-state scenarios (= N_b of the drift systems)
-DRIFT_COLOURS = {"drift_A_B": "#1aa6a6", "drift_A_to_B": "#9a9a1f"}     # drift: own colours (X,Y teal, X->Y olive), none of the Figure 2 / sign colours; the two-state scenarios keep their Figure 2 colours
-# z_rho plot groups: (x tick label, colour, scenario of the Figure 2 table or the drift network)
+FIG2_N = 3000                                                  # twin pairs of the heterogeneity_vs_regulation two-state scenarios (= N_b of the drift systems)
+DRIFT_COLOURS = {"drift_A_B": "#1aa6a6", "drift_A_to_B": "#9a9a1f"}     # drift: own colours (X,Y teal, X->Y olive), none of the heterogeneity_vs_regulation / sign colours; the two-state scenarios keep their heterogeneity_vs_regulation colours
+# z_rho plot groups: (x tick label, colour, scenario of the heterogeneity_vs_regulation table or the drift network)
 Z_RHO_GROUPS = [("X, Y\n2 states", "#ee8d39", "A_B (two states)"), (r"X$\!\rightarrow\!$Y" + "\n2 states", "#006838", "A_to_B (two states)"),
                 ("X, Y\ndrift", DRIFT_COLOURS["drift_A_B"], "drift_A_B"), (r"X$\!\rightarrow\!$Y" + "\ndrift", DRIFT_COLOURS["drift_A_to_B"], "drift_A_to_B")]
 # z_L plot: the exact quantity is defined in the legend (no abbreviation L in the figure)
@@ -100,7 +100,7 @@ ROW_W, PANEL_GAP = 494.0, 3.0
 SEPARATE_W = (ROW_W - 2 * PANEL_GAP) / 3                            # 162.7 pt per panel
 
 
-# twin z-score plots of the two-state and drift groups: (column of the Figure 2 table, column of the drift table, y label, pdf); labels as Figure 2
+# twin z-score plots of the two-state and drift groups: (column of the heterogeneity_vs_regulation table, column of the drift table, y label, pdf); labels as heterogeneity_vs_regulation
 # TWIN_PLOTS = [("z_rho", "z_rho_tb", "z-score of gene\nco-expression $z_\\rho$", "z_rho_drift.pdf"),
 #               ("z_rho_Delta", "z_rho_Delta_tb", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_drift.pdf")]   # [2026-12-15 replaced: user's y labels]
 TWIN_PLOTS = [("z_rho", "z_rho_tb", "co-expression\nz-score $z_\\rho$", "z_rho_drift.pdf"),
@@ -144,11 +144,11 @@ def main():
     z_long = z.melt(id_vars=["network", "system"], value_vars=[c for c, _ in Z_COLUMNS], var_name="statistic", value_name="z")
     z_long.to_csv(os.path.join(PLOT_DATA_DIR, "z_scores_plot_data.csv"), index=False)
 
-    # separate z_rho and z_L plots: z_rho of the Figure 2 two-state scenarios (N = 3000) and the drift systems; z_L of the drift systems
+    # separate z_rho and z_L plots: z_rho of the heterogeneity_vs_regulation two-state scenarios (N = 3000) and the drift systems; z_L of the drift systems
     fig2 = pd.read_csv(FIG2_TABLE)
     fig2 = fig2[fig2.N == FIG2_N]
     def twin_values(scenario, fig2_column, drift_column):
-        """Per-system values of one twin statistic: Figure 2 table for the two-state scenarios, drift analysis table for the drift systems."""
+        """Per-system values of one twin statistic: heterogeneity_vs_regulation table for the two-state scenarios, drift analysis table for the drift systems."""
         if scenario in set(fig2.scenario):
             return fig2[fig2.scenario == scenario][fig2_column].dropna().to_numpy()
         return z_long[(z_long.statistic == drift_column) & (z_long.network == scenario)].z.dropna().to_numpy()

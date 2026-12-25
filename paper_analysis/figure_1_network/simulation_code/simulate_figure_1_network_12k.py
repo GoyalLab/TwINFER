@@ -3,7 +3,7 @@
 
 Figure   : figure_1_network (simulation only).
 Network  : 1 -> 2, 1 -> 3, 2 -> 4;  5 -> 6, 5 -> 7, 6 -> 7, 6 -> 8;  10 -> 11, 11 -> 12, 12 -> 13, 12 -> 14, 13 <-> 14 (all activations; genes 9 is isolated).
-Model    : the Figure 4 motif model (simulation_configs.py of identifying_motifs): parameter row 0 of median_parameter.csv for every gene, 6,000 h burn-in,
+Model    : the identifying_motifs model (simulation_configs.py of identifying_motifs): parameter row 0 of median_parameter.csv for every gene, 6,000 h burn-in,
            twins for 48 h after division sampled hourly, additive model. The activation constants K are the fixed values of the earlier figure_1_network
            run (K_matrix of _archive/paper_analysis/figure_1_network_legacy.py, copied below), not the K of the parameter file.
 Settings : simulation_settings.json (this folder): replicates, clones, burn-in, threads, input and output folders.

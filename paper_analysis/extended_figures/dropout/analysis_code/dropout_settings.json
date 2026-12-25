@@ -1,5 +1,5 @@
 {
-  "_comment": "Settings of score_dropout.py: Chan et al. dropout on the Figure 2 and 3 simulations (q = 0 is the identity check against the shipped tables). The run of record is job 4268798 (2026-11-29), whose code and results are kept in analysis_data/dropout_20261129/; its tables were copied to out_dir.",
+  "_comment": "Settings of score_dropout.py: Chan et al. dropout on the heterogeneity_vs_regulation and causal_direction_inference simulations (q = 0 is the identity check against the shipped tables). The run of record is job 4268798 (2026-11-29), whose code and results are kept in analysis_data/dropout_20261129/; its tables were copied to out_dir.",
   "figures": [
     2,
     3

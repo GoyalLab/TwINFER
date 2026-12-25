@@ -8,7 +8,7 @@ NOW: input analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direc
            Two 100 pt wide PDFs (no text below 6 pt): scenario_bars.pdf and direction_bars.pdf. The text below describes the old version.
 Produces : scenario_and_direction_bars.pdf, two panels:
              left   percentage of the systems of each topology assigned to inference scenario 1 (no regulation), 2 (regulation), 3 (regulation +
-                    heterogeneity) or 4 (heterogeneity): z_rho, z_rho_s, z_rho_Delta at t2, thresholds 1.96 / 2.326 / 1.96, no correction.
+                    heterogeneity) or 4 (heterogeneity): z_rho, z_rho_s, z_rho_Delta at t2, thresholds 1.96 / 1.96 / 1.96, no correction.
              right  percentage of the systems in scenario 2 and in scenario 3 whose direction (true answer: X -> Y) was identified correctly.
 Direction: |z| > 1.96 is significant.
              both z_dag_xy and z_dag_yx significantly negative (mutual inhibition) -> both directions (wrong here: a single edge);

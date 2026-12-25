@@ -203,7 +203,7 @@ def save_box_plot(fig, ax, path):
     print(f"{os.path.basename(path)}: {width:.2f} x {height:.2f} pt, axes {w:.1f} x {h:.1f} pt")
 
 import numpy as np
-# Box colour as in figure 3: blue = median significantly positive, red = significantly negative, grey = not significant (|median z| <= 1.96); second direction dotted.
+# Box colour as in causal_direction_inference: blue = median significantly positive, red = significantly negative, grey = not significant (|median z| <= 1.96); second direction dotted.
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"
 sign_colour = lambda median: ACTIVATION if median > THRESHOLD else (REPRESSION if median < -THRESHOLD else NOT_SIGNIFICANT)
 PAPER_PLOTS = {"z_rho": (["z_rho_tb"], "$z$-score of expression\ncorrelation $z_\\rho$", "z_rho_t2.pdf"),

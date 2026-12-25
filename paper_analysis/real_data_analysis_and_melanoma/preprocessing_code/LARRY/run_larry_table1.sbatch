@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=24G
 #SBATCH --time=02:00:00
-# Figure 5 preprocessing, LARRY stage 2: (1) the dip-test + Otsu whitelist build (comparison only), (2) the build with the Weinreb et al. Table 1 whitelist (minimum UMIs: day 2 500,
+# Figure 4 preprocessing, LARRY stage 2: (1) the dip-test + Otsu whitelist build (comparison only), (2) the build with the Weinreb et al. Table 1 whitelist (minimum UMIs: day 2 500,
 # day 4 300, day 6 300) with the corrected criterion-4 rescue and no Weinreb rule (= the final LARRY file), (3) the cell-type annotation of (2), (4) comparison of (1) and (2).
 # Input: final_data/LARRY_data/intermediate_data_and_qc_details (output of build_larry_matrix.py). Output: <REBUILD>/FateMap/LARRY_data and .../LARRY_table1_whitelist; final_data is untouched.
 # Usage: sbatch run_larry_table1.sbatch

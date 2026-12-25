@@ -2,7 +2,7 @@
 --variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
            z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
            twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
-The split is the one of run_twinfer.py (synthetic: RandomState(101010) + twinfer _split_clones (1,1,2) of the sorted clone ids, sister at 1 h of every cross clone drawn with rng.randint(1, 3); real: default_rng(101010) permutation of the clone ids,
+The split is the one of run_twinfer.py (synthetic: RandomState(101010) + twinfer split_clones (1,1,2) of the sorted clone ids, sister at 1 h of every cross clone drawn with rng.randint(1, 3); real: default_rng(101010) permutation of the clone ids,
 first 12,000 clones, N/4 twins at 1 h | N/4 twins at 20 h | N/2 cross clones, cross clone = sister 1 at 1 h and sister 2 at 20 h).
   Spearman  rho and two-sided t-test p of the two genes over ONE cell per clone among the cells of the split at 20 h (sister 1 of every twin clone at 20 h + the 20 h sister of every cross clone: independent cells)
   scenario  twin_stats on the twin pairs at 20 h of the split (3,000 real / 1,500 synthetic pairs): z_rho, z_rho_s, z_rho_Delta -> twinfer classify_inference_scenario (1 nothing, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity)
@@ -23,9 +23,10 @@ import pandas as pd
 from scipy import stats
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, classify_inference_scenario, twin_stats
+from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, twin_stats
+from twinfer.simulation.sample_cells import split_clones
 # %% Settings
-VARIANCE = "exact"  # variance of the z-scores (twinfer option: exact / package; change here)
+VARIANCE = "exact"  # variance of the z-scores (twinfer option: exact / normal_approximation; change here)
 from twinfer.utils.paths import get_data_root
 
 ROOT = get_data_root().parent
@@ -76,7 +77,7 @@ def synthetic_job(job):
     genes = [f"gene_{i + 1}_mRNA" for i in range(n_genes)]
     table = pd.read_csv(path, usecols=["time_step", "replicate", "clone_id"] + genes)
     rng = np.random.RandomState(101010)
-    twin_a, twin_b, cross = _split_clones(sorted(table.clone_id.unique()), (1, 1, 2), rng)
+    twin_a, twin_b, cross = split_clones(sorted(table.clone_id.unique()), (1, 1, 2), rng)
     sister_a = rng.randint(1, 3, len(cross))
     key = table.set_index(["clone_id", "replicate", "time_step"]).sort_index()
     twins = np.stack([key.loc[[(c, r, T2) for c in twin_b]][genes].to_numpy(float) for r in (1, 2)], axis=1)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figure 5 preprocessing, DTT mouse: rerun of step 01 (sister pairs from the dated tree), 04 (counts of the analysed cells, one task per GEO matrix) and 05 (analysis matrix),
+# Figure 4 preprocessing, DTT mouse: rerun of step 01 (sister pairs from the dated tree), 04 (counts of the analysed cells, one task per GEO matrix) and 05 (analysis matrix),
 # then element-wise comparison with final_data/DTT_mouse_data (diff_dtt.py). Output: <REBUILD>/DTT_mouse/F (final_data is untouched).
 # Usage: bash run_dtt_rebuild.sh   (or: sbatch run_rebuild_dtt.sbatch)
 set -euo pipefail

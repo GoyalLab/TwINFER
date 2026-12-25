@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=96G
 #SBATCH --time=08:00:00
-# Figure 5 preprocessing, CellTag3 (final file: celltag_clones_repaired_nopad.h5ad): the 7-step chain run with yscher's scripts (copied here) and her interpreter (python 3.10 of the shared
+# Figure 4 preprocessing, CellTag3 (final file: celltag_clones_repaired_nopad.h5ad): the 7-step chain run with yscher's scripts (copied here) and her interpreter (python 3.10 of the shared
 # mamba, raw_data/external_tools) from the GEO Cell Ranger matrices + all_samples.csv + the authors' master clone table. The scripts work relative to helpers/../datasets and ../exports, so the
 # launcher builds a work tree <REBUILD>/CellTag3/mirror (copy of this folder as helpers/, empty datasets/ and exports/) and every intermediate is compared with yscher's file of the same name
 # (h5ad: element-wise; csv: byte). Last line: md5 of the rebuilt final file vs final_data/cellTag3_data. final_data is never touched.   Usage: sbatch run_rebuild_celltag.sbatch

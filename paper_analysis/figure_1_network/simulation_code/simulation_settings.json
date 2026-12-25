@@ -3,7 +3,7 @@
     "Settings of simulate_figure_1_network_12k.py (the 14-gene network of simulation_example_input_data/connectivity_matrix_figure_1_network.txt).",
     "n_replicates      : independent simulations; replicate k = SLURM array task k (--array=0-9 in the launcher).",
     "n_cells           : clones (twin pairs) per replicate.",
-    "burn_in_hours / twin_hours / measurement_hours : 6,000 h burn-in, twins for 48 h after division, sampled hourly (as the Figure 4 motifs).",
+    "burn_in_hours / twin_hours / measurement_hours : 6,000 h burn-in, twins for 48 h after division, sampled hourly (as the identifying_motifs motifs).",
     "cores             : numba threads of one replicate (= --cpus-per-task of the launcher).",
     "input_dir         : the connectivity matrix and median_parameter.csv.  output_dir : one sub-folder per replicate."
   ],

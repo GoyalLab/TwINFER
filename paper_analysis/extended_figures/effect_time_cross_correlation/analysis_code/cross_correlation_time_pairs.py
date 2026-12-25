@@ -1,19 +1,19 @@
-"""Twin cross-correlation for every pair of measurement times (t1 < t2) of the Figure 3 repression and activation systems
+"""Twin cross-correlation for every pair of measurement times (t1 < t2) of the causal_direction_inference repression and activation systems
 (extended figure: effect_time_cross_correlation).
 
 Figure   : extended_figures / effect_time_cross_correlation (triangle heatmaps, plot_code/plot_cross_correlation_time_pairs.py).
            Remake of the old extended-figure panel "Cross-correlation for sampling at different t1 and t2" (old code:
            _archive/nonfinal_code_20261129/paper_analysis/extended_figures/analysis.ipynb cells 26-28, plot.ipynb cells 17-18), on the final data.
-Data     : Figure 3 (causal_direction_inference) 12,000-clone systems, final_figure_data/causal_direction_inference/simulation_data/merged_12k/
+Data     : Figure 2 (causal_direction_inference) 12,000-clone systems, final_figure_data/causal_direction_inference/simulation_data/merged_12k/
            <scenario>.tar.gz: A_rep_B (repression, x -| y) and A_to_B (activation, x -> y), system `system` of the settings; all time points
            0-48 h. x = gene_1_mRNA, y = gene_2_mRNA.
-Design   : the cross group of the package (infer_with_twinfer, split 1 : 1 : 2, seed 101010 + system): 6000 clones, one sister (chosen at random by
-           the package) measured at t1 and the other at t2 - the cross clones of the Figure 3 analysis. For every t1 < t2:
+Design   : the cross group of the package (sample_cells_once, split 1 : 1 : 2, seed 101010 + system): 6000 clones, one sister (chosen at random by
+           the package) measured at t1 and the other at t2 - the cross clones of the causal_direction_inference analysis. For every t1 < t2:
              rho_dag_xy = Spearman(x at t1, y at t2), rho_dag_yx = Spearman(y at t1, x at t2) over the cross clones,
              z = rho_dag * sqrt(N_cross - 1) (the package's exact re-pairing SD), p = two-sided normal p-value.
            Old version: one 6000-clone replicate, 3000 cross clones with sister 1 always at t1, significance from 10,000 shuffles per cell;
            here the analytical null (it matches the shuffles: extended_figures/null_distribution_plots).
-Check    : the value at (t1, t2) = (1, 20) must equal the shipped Figure 3 table (rho_dag_xy, rho_dag_yx of this system); stops otherwise.
+Check    : the value at (t1, t2) = (1, 20) must equal the shipped causal_direction_inference table (rho_dag_xy, rho_dag_yx of this system); stops otherwise.
 Inputs   : analysis_code/cross_correlation_time_pairs_settings.json (scenarios, system).
 Output   : final_figure_data/extended_figures/effect_time_cross_correlation/analysis_data/cross_correlation_time_pairs.csv
            (scenario, system, t1, t2, N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx, p_xy, p_yx)
@@ -32,7 +32,8 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank
+from twinfer.inference.covariance_decomposition_z_scores import average_rank
+from twinfer.simulation.sample_cells import split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
@@ -42,8 +43,8 @@ FIG3_TABLE = os.path.join(FIG3_DIR, "analysis_data", "merged_12k_100systems", "t
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "effect_time_cross_correlation", "analysis_data",
                    "cross_correlation_time_pairs.csv")
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
-SPLIT = (1, 1, 2)                     # the final Figure 3 split
-CHECK_TIMES = (1, 20)                 # the time points of the Figure 3 analysis
+SPLIT = (1, 1, 2)                     # the final causal_direction_inference split
+CHECK_TIMES = (1, 20)                 # the time points of the causal_direction_inference analysis
 TOLERANCE = 1e-10
 
 
@@ -65,14 +66,14 @@ def read_system(scenario, system):
 
 
 def scenario_rows(scenario, system, shipped):
-    """Cross-time z-scores of every pair of time points of one system, using the package's cross group (same seeded split as Figure 3); returns the rows, checked against the shipped table."""
+    """Cross-time z-scores of every pair of time points of one system, using the package's cross group (same seeded split as causal_direction_inference); returns the rows, checked against the shipped table."""
     table = read_system(scenario, system)
     times = sorted(table.time_step.unique())
     by_time = {t: g.set_index(["clone_id", "replicate"]) for t, g in table.groupby("time_step")}
-    # the package's cross group: the clones present at the two analysed times, split with the Figure 3 seed
+    # the package's cross group: the clones present at the two analysed times, split with the causal_direction_inference seed
     clones = sorted(set(by_time[CHECK_TIMES[0]].index.get_level_values(0)) & set(by_time[CHECK_TIMES[1]].index.get_level_values(0)))
     rng = np.random.RandomState(101010 + system)
-    _, _, cross = _split_clones(clones, SPLIT, rng)
+    _, _, cross = split_clones(clones, SPLIT, rng)
     sister1 = rng.randint(1, 3, len(cross))
     first = {t: by_time[t].reindex(list(zip(cross, sister1)))[GENES].to_numpy(float) for t in times}          # the sister measured at t1
     second = {t: by_time[t].reindex(list(zip(cross, 3 - sister1)))[GENES].to_numpy(float) for t in times}    # the sister measured at t2
@@ -88,7 +89,7 @@ def scenario_rows(scenario, system, shipped):
     for c in ("rho_dag_xy", "rho_dag_yx"):
         if not abs(check[c] - shipped[c]) <= TOLERANCE:
             raise SystemExit(f"check failed: {scenario} system {system} {c} at {CHECK_TIMES}: {check[c]} vs shipped {shipped[c]}")
-    print(f"{scenario} system {system}: {len(rows)} time pairs, N_cross = {n}; (1 h, 20 h) = shipped Figure 3 table", flush=True)
+    print(f"{scenario} system {system}: {len(rows)} time pairs, N_cross = {n}; (1 h, 20 h) = shipped causal_direction_inference table", flush=True)
     return rows
 
 

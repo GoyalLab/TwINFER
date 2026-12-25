@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Collect the pair distances of the Figure 5 panels into the plot data of the transcriptomic distance figure.
+"""Collect the pair distances of the Figure 4 panels into the plot data of the transcriptomic distance figure.
 
-Figure   : real_data_analysis_and_melanoma (Figure 5), clonal-pair vs random-pair transcriptomic distance, one panel per dataset.
+Figure   : real_data_analysis_and_melanoma (Figure 4), clonal-pair vs random-pair transcriptomic distance, one panel per dataset.
 Purpose  : no plotting and no new statistics beyond what the plot shows. For each panel it takes the clonal and the random pairs (with the pair
            cap and sampling seed of pair_distance.py), divides every distance by the median clonal-pair distance of that panel
            (so the median clonal pair = 1, column dist_norm) and writes two tables that plot_code/plot_transcriptomic_distance.py reads.
@@ -12,7 +12,7 @@ Input    : analysis_data/transcriptomic_distance_analysis/{pca5k/<dataset>_pca5k
 Output   : plot_data/transcriptomic_distance_pairs.csv.gz    columns panel, pair_type (clonal / random), dist_K (Euclidean distance over all 50 PCs), dist_norm
            plot_data/transcriptomic_distance_panels.csv      one row per panel: dataset, sample, x-axis label, lineage tracing technology, pairs used / available / plotted,
                                                               median clonal distance, two-sided Mann-Whitney p-value (clonal vs random)
-Panels   : FM01, FM06, Watermelon naive, hPSC endoderm biased (hPSC_2timepoint_endo_20261024, T0 = 10 h; replaced hPSC T0 of hPSC_endo_yscher), LARRY day 2, CellTag3 day 2, DTT exp1 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
+Panels   : FM01, FM06, Watermelon naive, hESC endoderm biased (hPSC_2timepoint_endo_20261024, T0 = 10 h; replaced hESC T0 of hPSC_endo_yscher), LARRY day 2, CellTag3 day 2, DTT exp1 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
            Michaels T1, SpaceBar section 2 (PANELS below). Pair definitions: clonal pair = two cells of one clone in one sample; DTT and PeTrace have no clone ids
            and use sister cells; random pair = two cells of different clones of the same sample.
 Usage    : python build_distance_plot_data.py [--analysis-dir DIR] [--plot-data-dir DIR]
@@ -45,18 +45,18 @@ PANELS = [  # (panel title, dataset key of pair_distance.py, sample; "MERGE" = b
     ("SpaceBar section 2", "SpaceBar", "Section2"),
     ("PeTrace E9.5", "PeTrace_E9.5", "E9.5"),
     ("DTT mouse exp1", "DTT_mouse", "exp1"),
-    ("hPSC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "0 h"),
+    ("hESC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "0 h"),
 ]
-# hPSC_2timepoint_endo_20261024: twin and random pairs of the hPSC figure, written by hpsc_data_analysis/analysis_code/pca_distance_twins_vs_random.py
+# hPSC_2timepoint_endo_20261024: twin and random pairs of the hESC figure, written by hesc_data_analysis/analysis_code/pca_distance_twins_vs_random.py
 # (same recipe: 5k HVG, 50 PCs fit on the 0 h and 15 h cells together, Euclidean; clone-balanced pairs from pair_distance.py). Columns timepoint, pair_type (twin/random).
-ENDO2_PAIRS = os.path.join(ROOT, "final_figure_data", "hpsc_data_analysis", "plot_data", "endo2_pca_distance_pairs.csv.gz")
+ENDO2_PAIRS = os.path.join(ROOT, "final_figure_data", "hesc_data_analysis", "plot_data", "endo2_pca_distance_pairs.csv.gz")
 # x-axis label of every panel ("\n" = line break; the citations go in the figure legend)
 LABELS = {
     "FM01": "Melanoma\n(vemura-\nfenib-\ntreated)",
     "FM06": "Melanoma\n(untreated)",
     "Watermelon naive": "Breast\ncancer\ncell line",
-    "hPSC T0": "hPSC\n(day 0)",
-    "hPSC endoderm biased 10h": "hPSC\nEndoderm\nbiased\n(10 h)",
+    "hESC T0": "hESC\n(day 0)",
+    "hESC endoderm biased 10h": "hESC\nEndoderm\nbiased\n(10 h)",
     "LARRY day 2": "Mouse\nLSK+\n(day 2)",
     "CellTag3 day 2": "Mouse\nLSK+\n(day 2.5)",
     "DTT mouse exp1": "Mouse\nembryo\n(E13.5)",
@@ -66,8 +66,8 @@ LABELS = {
 }
 
 # lineage tracing technology of each dataset (shown below the dataset label)
-TECHNOLOGY = {"FM01": "FateMap", "FM06": "FateMap", "Watermelon naive": "Watermelon", "hPSC T0": "FateMap", "LARRY day 2": "LARRY",
-              "hPSC endoderm biased 10h": "FateMap",
+TECHNOLOGY = {"FM01": "FateMap", "FM06": "FateMap", "Watermelon naive": "Watermelon", "hESC T0": "FateMap", "LARRY day 2": "LARRY",
+              "hESC endoderm biased 10h": "FateMap",
               "CellTag3 day 2": "CellTag", "DTT mouse exp1": "DTT", "PeTrace E9.5": "PeTrace", "Michaels T1": "LARRY", "SpaceBar section 2": "SpaceBar"}
 
 # %% Functions

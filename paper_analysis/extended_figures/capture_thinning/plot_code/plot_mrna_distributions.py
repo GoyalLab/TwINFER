@@ -1,11 +1,11 @@
-"""Per-cell mRNA count distributions of the Figure 2, 3 and 4 simulations under the capture conditions of score_capture_thinning.py.
+"""Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py.
 
 The observed counts are made with score_capture_thinning.measure and the same seeds as the scoring ([figure, condition index, configuration
 index, system]), so these are the counts that were scored. Only count conditions are shown (no normalised ones):
   uniform series : none, uniform p 0.9 / 0.8 / 0.5
   cell series    : none, cell factor CV 0.3, cell factor + p 0.9 / 0.8 / 0.5
-Cells    : every measured cell of systems 0 .. n_systems-1 (default 1: system 0 only). Figure 2: both sisters of every clone at 20 h, per stored
-           configuration (the two-state scenarios combine a low and a high k_on configuration; both shown). Figures 3, 4: all cells at the
+Cells    : every measured cell of systems 0 .. n_systems-1 (default 1: system 0 only). heterogeneity_vs_regulation: both sisters of every clone at 20 h, per stored
+           configuration (the two-state scenarios combine a low and a high k_on configuration; both shown). causal_direction_inference, identifying_motifs: all cells at the
            two scored time points (1 h and 20 h) pooled.
 Plot     : one PDF (+ PNG preview) per figure; rows = configuration, columns = gene x series; probability distribution (PDF, one
            line per condition): fraction of cells with each count (linear y), the last

@@ -62,7 +62,7 @@ os.makedirs(args.plot_data_dir, exist_ok=True)
 
 data = pd.read_csv(args.data)
 data["gene_pair"] = data["gene_x"].str.extract(r"gene_(\d)")[0] + "," + data["gene_y"].str.extract(r"gene_(\d)")[0]
-# scenario recomputed with p < 0.05 two-sided for z_rho, z_rho_s and z_rho_Delta (--thresholds 1.96 1.96 1.96, as figures 2 and 3);
+# scenario recomputed with p < 0.05 two-sided for z_rho, z_rho_s and z_rho_Delta (--thresholds 1.96 1.96 1.96, as the other heterogeneity_vs_regulation panels);
 # the stored column inference_scenario_tb (1.96 / 2.326 / 1.96) is overwritten here
 data["inference_scenario_tb"] = classify_inference_scenario(data.z_rho_tb.to_numpy(), data.z_rho_s_tb.to_numpy(), data.z_rho_Delta_tb.to_numpy(),
                                                             thresholds=tuple(args.thresholds), correction="none")

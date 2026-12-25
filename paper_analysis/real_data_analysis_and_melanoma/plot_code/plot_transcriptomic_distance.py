@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Transcriptomic distance of clonal pairs vs random pairs, one narrow panel per dataset (Figure 5).
+"""Transcriptomic distance of clonal pairs vs random pairs, one narrow panel per dataset (Figure 4).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5).
+Figure   : real_data_analysis_and_melanoma (Figure 4).
 Produces : transcriptomic_distance_clonal_vs_random.pdf, 365 pt x 1.72 inch, all text 6 pt. Below each dataset label its lineage tracing technology.
            One axis; per dataset a box of clonal pairs and a box of random pairs side by side (distances divided by the dataset's median clonal-pair
            distance, outliers not drawn); above each dataset the two-sided Mann-Whitney

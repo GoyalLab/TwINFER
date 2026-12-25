@@ -19,7 +19,7 @@ from scipy.stats import rankdata
 
 from run_twinfer import DIVISION, NETWORKS, SEED, T1, T2, FIGURE, pair_table, read_mrna
 from twinfer.inference.covariance_decomposition_z_scores import twin_stats
-from twinfer.inference.direction_jackknife import benchmark_direction_scores
+from twinfer.inference.numerical_z_scores import benchmark_direction_scores
 
 
 # %% Functions

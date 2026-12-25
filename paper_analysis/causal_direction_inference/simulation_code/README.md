@@ -14,9 +14,9 @@ stored as `<output_dir>/<scenario>.tar.gz` (members `<scenario>/system_<k>.csv`)
 
 | File | Role |
 |---|---|
-| `simulation_settings.json` | The settings to edit: input folder, output folder, the Figure 2 output folder (for A_B and A_to_B), clones per system, systems per scenario, systems per SLURM task, workers and cores |
+| `simulation_settings.json` | The settings to edit: input folder, output folder, the heterogeneity_vs_regulation output folder (for A_B and A_to_B), clones per system, systems per scenario, systems per SLURM task, workers and cores |
 | `simulation_configs.py` | The model of the four scenarios simulated here (`get_base_configs`) |
-| `simulate_12k_systems.py` | Simulates the systems of one SLURM task, packs a scenario's archive when its last system is done, and links the Figure 2 archives |
+| `simulate_12k_systems.py` | Simulates the systems of one SLURM task, packs a scenario's archive when its last system is done, and links the heterogeneity_vs_regulation archives |
 | `run_simulate_12k_systems.sbatch` | SLURM array of all 40 tasks (4 scenarios x 10 blocks of 10 systems); compute and disk in its header |
 
 Model: 1,500 h burn-in, twins simulated for 48 h after division and sampled hourly, additive model. Parameter rows of
@@ -30,10 +30,10 @@ Model: 1,500 h burn-in, twins simulated for 48 h after division and sampled hour
 ```bash
 # edit simulation_settings.json, then
 sbatch paper_analysis/causal_direction_inference/simulation_code/run_simulate_12k_systems.sbatch
-# and the Figure 2 simulations (A_B, A_to_B): paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
+# and the heterogeneity_vs_regulation simulations (A_B, A_to_B): paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
 ```
 
 Each task writes its systems to `<output_dir>/staging/<scenario>/system_<k>.csv` (kept) and skips systems that are already there, so a
 stopped task can be resubmitted. The task that finishes the last system of a scenario writes `<scenario>.tar.gz` and `manifest_<scenario>.csv`.
-Every task also links `A_B.tar.gz` and `A_to_B.tar.gz` from the Figure 2 output folder once they exist; if the Figure 2 run finishes later,
+Every task also links `A_B.tar.gz` and `A_to_B.tar.gz` from the heterogeneity_vs_regulation output folder once they exist; if the heterogeneity_vs_regulation run finishes later,
 resubmit any one task (it skips its finished systems and only adds the links).

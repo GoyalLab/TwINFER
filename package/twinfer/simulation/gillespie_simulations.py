@@ -476,73 +476,6 @@ def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
 
     return protein_levels, param_dict
 
-def generate_k_from_max_expression(param_dict, connectivity_matrix, gene_list,
-                                      target_hill=0.5, scale_K=None):
-    """
-    Calculate steady-state protein levels and assign rate constants (k values) 
-    for gene interactions based on the provided parameters and interaction 
-
-    Args:
-        param_dict (dict): Dictionary containing parameters for gene regulation, 
-            including burst probabilities, production rates, degradation rates, 
-            and interaction strengths.
-        connectivity_matrix (numpy.ndarray): Matrix representing gene interactions, 
-            where non-zero values indicate regulatory relationships and their signs 
-            (positive for activation, negative for repression).
-        gene_list (list): List of gene names corresponding to the rows and columns 
-            of the connectivity matrix.
-        target_hill (float, optional): Hill function value used to scale regulatory 
-            effects. Default is 0.5.
-        scale_K (numpy.ndarray, optional): Scaling matrix for rate constants. If 
-            None, defaults to a matrix of ones with the same dimensions as the 
-            interaction 
-    Returns:
-        tuple: A tuple containing:
-            - protein_levels (numpy.ndarray): Array of steady-state protein levels 
-              for each gene.
-            - param_dict (dict): Updated dictionary with assigned rate constants 
-              (k values) for gene intera
-    Notes:
-        - The function calculates steady-state protein levels based on burst 
-          probabilities and production/degradation rates.
-        - Regulatory effects are computed using the connectivity matrix and scaled 
-          by the target Hill function value  (default is 0.5).
-        - Rate constants (k values) are assigned based on steady-state protein 
-          levels and multiplied by the scaling matrix.
-    """
-    n_genes = len(gene_list)
-    if scale_K is None:
-        scale_K = np.ones((n_genes, n_genes))
-    protein_levels = np.zeros(n_genes)
-    for i,gene in enumerate(gene_list):
-        k_on = param_dict[f'{{k_on_{gene}}}']
-        k_off = param_dict[f'{{k_off_{gene}}}']
-        k_prod_mRNA = param_dict[f'{{k_prod_mRNA_{gene}}}']
-        k_deg_mRNA  = param_dict[f'{{k_deg_mRNA_{gene}}}']
-        k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
-        k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
-        regs = np.where(connectivity_matrix[:,i]!=0)[0]
-
-        reg_eff = 0.0
-        for r in regs:
-            edge = f"{gene_list[r]}_to_{gene}"
-            k_add = param_dict.get(f"{{k_add_{edge}}}", 0.0)
-            sign = connectivity_matrix[r,i]
-            reg_eff += target_hill * k_add * sign
-        
-        k_on_eff = k_on + reg_eff  # or replace k_on completely if no basal allowed
-        burst_prob = k_on_eff/(k_on_eff+k_off)
-        m = k_prod_mRNA * burst_prob / k_deg_mRNA
-        protein_levels[i] = max(m * k_prod_prot / k_deg_prot, 0.1)
-    
-    # assign k values
-    for i, src in enumerate(gene_list):
-        for j, tgt in enumerate(gene_list):
-            if connectivity_matrix[i,j]!=0:
-                key = f"{{K_{src}_to_{tgt}}}"
-                param_dict[key] = protein_levels[i]*scale_K[i,j]
-    return protein_levels, param_dict
-
 def validate_k_add_matrix(k_add_matrix, connectivity_matrix, gene_list):
     """
     Validate the shape and values of a per-edge k_add matrix before it is used
@@ -855,13 +788,13 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
         src.append("    " + L)
     ns = "\n".join(src)
     loc = {}
-    exec(ns, {'numba':numba}, loc)
+    exec(ns, {'numba':numba, 'np':np}, loc)          # np: for rates with sin(...)
     return pop0, np.array(update_matrix, dtype=np.int64), loc['update_propensities'], species_index
 
 # %% Vectorized extraction
 
 def convert_samples_to_df(samples: np.ndarray, species_index: dict,
-                              types=('mRNA','protein', "_A", "_I")) -> pd.DataFrame:
+                              types=('mRNA','protein', "_A", "_I"), time_points=None) -> pd.DataFrame:
     """
     Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataF
     Parameters:
@@ -870,10 +803,11 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
         species_index (dict): A dictionary mapping species names to their respective indices in the samples array.
         types (tuple, optional): A tuple of strings specifying the types of species to extract (e.g., 'mRNA', 'protein').
                                  Defaults to ('mRNA', 'protein')
+        time_points (np.ndarray, optional): Time of every measurement in hours, one per entry of the second axis of samples.
     Returns:
         pd.DataFrame: A pandas DataFrame containing the extracted data. The DataFrame includes the following columns:
                       - 'cell_id': The ID of the cell (integer).
-                      - 'time_step': The time step (integer).
+                      - 'time_step': The time of the measurement in hours (time_points); without time_points, 0, 1, 2, ...
                       - Columns for each extracted species, named according to the species_index keys.
     """
     n_cells, n_time, _ = samples.shape
@@ -882,7 +816,11 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
     names, idxs = zip(*sel)
     data = samples[:,:,idxs].reshape(n_cells*n_time, len(idxs))
     cell_ids   = np.repeat(np.arange(n_cells), n_time)
-    time_steps = np.tile(np.arange(n_time), n_cells)
+    if time_points is None:
+        time_points = np.arange(n_time)
+    elif len(time_points) != n_time:
+        raise ValueError(f"samples has {n_time} time points, but time_points has {len(time_points)}")
+    time_steps = np.tile(time_points, n_cells)
     df = pd.DataFrame(data, columns=names)
     df.insert(0,'time_step',time_steps)
     df.insert(0,'cell_id',cell_ids)
@@ -1059,12 +997,6 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 #     # Mean & std relative change over last window
 
 #     # Slope check
-
-def hill_fn(x, n, k):
-        """Hill activation x^n / (x^n + k^n)."""
-        x = np.asarray(x)
-        return x ** n / (x ** n + k ** n)
-
 
 def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01, min_r2=0.80):
     """
@@ -1425,36 +1357,6 @@ def allocate_event_logs(n_cells):
 
     return event_times_all, event_genes_all, event_states_all
 
-def validate_regulatory_configuration(connectivity_matrix):
-    """
-    Validate that the regulatory configuration is compatible with the current
-    simulation assumptions. Raises an error for unsupported configurations,
-    and warns for configurations that will use simple additive per-edge logic.
-    """
-    n = connectivity_matrix.shape[0]
-    gene_list = [f"gene_{i+1}" for i in range(n)]
-
-    for j in range(n):
-        regulators = np.where(connectivity_matrix[:, j] != 0)[0]
-        n_regs = len(regulators)
-
-        if n_regs > 2:
-            reg_names = [gene_list[i] for i in regulators]
-            print(
-                f"Gene '{gene_list[j]}' has {n_regs} regulators {reg_names}. "
-                f"Using simple additive per-edge logic."
-            )
-
-        if n_regs == 2:
-            signs = np.sign(connectivity_matrix[regulators, j]).astype(int)
-            if signs[0] != signs[1]:
-                reg_names = [gene_list[i] for i in regulators]
-                print(
-                    f"Gene '{gene_list[j]}' has opposing-sign regulators {reg_names} "
-                    f"(signs {signs.tolist()}). "
-                    f"Using simple additive per-edge logic."
-                )
-
 def divide_mother_cell_content(
     mother_states,
     species_index,
@@ -1695,7 +1597,8 @@ def process_param_set(rows, label, base_config):
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells,
                                   promoter_indices=promoter_indices, pop0_mat=pop0_mat_override, cell_seeds=mother_seeds)
     flag = 0
-    if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list):
+    if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list,
+                           combinatorial_interaction_type = combinatorial_interaction_type):
         print(f"⚠️ Base simulation (basal) for {label} may not be steady. Please manually verify and increase pre-division time if it has not reached steady state.")
         # Log the issue in a separate file
         error_record = {
@@ -1712,7 +1615,7 @@ def process_param_set(rows, label, base_config):
         with open(log_file_path, "a") as log_file:
             log_file.write(json.dumps(error_record) + "\n")
         
-    df_base = convert_samples_to_df(base_samples, species_index)
+    df_base = convert_samples_to_df(base_samples, species_index, time_points=time_points)
     
     # 2) Replicate into two to create daughter cells
     final_states = base_samples[:, -1, :]
@@ -1760,7 +1663,7 @@ def process_param_set(rows, label, base_config):
         )
     validate_no_stuck_cells(verbose_flags, label=label)
     # 3) Extract from simulation and label
-    df_rep = convert_samples_to_df(rep_samples, species_index)
+    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
     n_total = 2 * n_cells
     replicate_ids = np.repeat([1, 2], n_cells)
     clone_ids = np.tile(np.arange(n_cells), 2)

@@ -7,10 +7,10 @@
 | `analysis_code/run_score_capture_libsize.sbatch` | SLURM / shell launcher |
 | `analysis_code/run_score_capture_thinning.sbatch` | SLURM / shell launcher |
 | `analysis_code/score_capture_libsize.py` | Cell-level capture factor with a real library-size normalisation (log1p CP10k over many genes) instead of the ideal division by the known factor s_cell (score_capture_thinning.py, conditions *_norm). |
-| `analysis_code/score_capture_thinning.py` | Capture thinning and cell-level capture variation of the Figure 2, 3 and 4 simulations: score the stored 12,000-clone systems after changing the mRNA counts the way sequencing would, and see how the z-scores shift. |
-| `plot_code/plot_capture_thinning.py` | Distribution plots: how the z-scores of Figures 2, 3 and 4 shift under capture thinning and a cell-level capture factor. |
-| `plot_code/plot_fig2_capture_paper.py` | Paper-style box plots: how capture variation and CP10k normalisation change the Figure 2 z-scores (heterogeneity_vs_regulation). |
-| `plot_code/plot_mrna_distributions.py` | Per-cell mRNA count distributions of the Figure 2, 3 and 4 simulations under the capture conditions of score_capture_thinning.py. |
+| `analysis_code/score_capture_thinning.py` | Capture thinning and cell-level capture variation of the Figure 2 simulations: score the stored 12,000-clone systems after changing the mRNA counts the way sequencing would, and see how the z-scores shift. |
+| `plot_code/plot_capture_thinning.py` | Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor. |
+| `plot_code/plot_fig2_capture_paper.py` | Paper-style box plots: how capture variation and CP10k normalisation change the heterogeneity_vs_regulation z-scores. |
+| `plot_code/plot_mrna_distributions.py` | Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py. |
 
 ## plot_capture_thinning.py
 
@@ -36,7 +36,7 @@
 
 ## Run
 
-Inputs are the stored 12,000-clone systems of Figures 2, 3 and 4 (`final_figure_data/<figure>/simulation_data/merged_12k/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
+Inputs are the stored 12,000-clone systems of Figure 2 (`final_figure_data/<figure>/simulation_data/merged_12k/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
 
 ```bash
 source env.sh                                 # from the repository root

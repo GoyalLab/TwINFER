@@ -32,10 +32,10 @@ import pandas as pd
 from scipy.stats import rankdata
 
 from twinfer.inference.covariance_decomposition_z_scores import twin_stats
-from twinfer.inference.direction_jackknife import benchmark_direction_scores
+from twinfer.inference.numerical_z_scores import benchmark_direction_scores
 from twinfer.utils.paths import get_data_root
 # %% Settings
-VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / package); set in main(), inherited by the workers
+VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / normal_approximation); set in main(), inherited by the workers
 
 
 # %% Run
@@ -107,7 +107,7 @@ def main():
     parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
     parser.add_argument("--output", default=str(FIGURE / "analysis_data" / "twinfer_scores"))
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    parser.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
     global VARIANCE

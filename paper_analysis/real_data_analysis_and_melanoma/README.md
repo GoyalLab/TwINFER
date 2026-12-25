@@ -32,7 +32,7 @@ Every script has a header with its inputs, outputs, settings and usage.
 
 ## Methods in short (melanoma)
 
-* **Scores**: `clone_twin_stats_matrix` of the package on CP10k values, exact variance, cells of clones with ≥ 2 cells. The 16 example pairs use the earlier package settings (`variance="package"`, all barcoded cells), as stated in `score_example_pairs.py`.
+* **Scores**: `clone_twin_stats_matrix` of the package on CP10k values, exact variance, cells of clones with ≥ 2 cells. The 16 example pairs use the earlier package settings (`variance="normal_approximation"`, all barcoded cells), as stated in `score_example_pairs.py`.
 * **Lists**: per dataset, the 1,000 listed pairs with the largest \|`z_rho`\| (co-expression), \|`z_rho_s`\| (shared) and \|`z_rho_Delta`\| (unshared). Ties (\|z\| equal to 9 decimals, e.g. the two directions of a TF–TF pair) are broken by TF and gene name.
 * **TF enrichment**: observed pairs of a TF in a list divided by the number expected when the list is drawn at random from listed pairs of the same detection (10 × 10 deciles of TF and target detection).
 * **GSEA**: classic preranked GSEA (all hits weighted equally) of the targets ranked by their best \|z\|; standard gene-permutation null over all ranked targets (1,000 permutations); BH within each library and ranking.

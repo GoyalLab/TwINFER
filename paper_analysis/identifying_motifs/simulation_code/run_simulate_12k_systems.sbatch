@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figure 4 (identifying_motifs): all simulations of the figure, 3 motifs x 100 systems of 12,000 clones, stored as <output_dir>/<motif>.tar.gz
+# Figure 2 (identifying_motifs): all simulations of the figure, 3 motifs x 100 systems of 12,000 clones, stored as <output_dir>/<motif>.tar.gz
 # (simulate_12k_systems.py; settings in simulation_settings.json, models in simulation_configs.py).
 #
 # Tasks    : 102 = 3 motifs x 34 blocks of 3 systems (the last block of each motif has 1); task t = motif t // 34. The 3 systems of a task run

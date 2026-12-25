@@ -36,7 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "causal_direction_inference", "analysis_code"))  # shared functions (corr, shared_C)
 from twin_cross_correlation_z_scores_motifs import MOTIFS, find_file, COLUMNS, GENES, N_CLONES
 from directed_score_z_scores import corr, shared_C
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, infer_with_twinfer
+from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 # %% Settings
 VARIANCE = "exact"  # --variance; set in main(), inherited by the workers
 INCLUDE_SINGLETONS = False  # --include-singletons (as before 2026-11-22: cross sisters in the t_b statistics)
@@ -53,7 +54,7 @@ def check_split(result, table, seed, time_points, split):
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
     rng = np.random.RandomState(seed)
-    _, twins_b, cross = _split_clones(both, tuple(split), rng)
+    _, twins_b, cross = split_clones(both, tuple(split), rng)
     sister_a = rng.randint(1, 3, len(cross))
     a = rows_a.reindex(list(zip(cross, sister_a)))[GENES].to_numpy(float)
     b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[GENES].to_numpy(float)
@@ -113,7 +114,8 @@ def analyse_merged(job):
             t["clone_id"] = t["clone_id"] + N_CLONES * k
             parts.append(t)
         table = pd.concat(parts, ignore_index=True)
-    result = infer_with_twinfer(table, GENES, time_points=time_points, split=tuple(split), seed=101010 + p, correction="none", n_permutations=2, variance=VARIANCE,
+    cells = sample_cells_once(table, time_points, split=tuple(split), seed=101010 + p)            # every cell measured once
+    result = infer_with_twinfer(cells, GENES, time_points=time_points, seed=101010 + p, correction="none", n_permutations=2, variance=VARIANCE,
                                 include_singletons=INCLUDE_SINGLETONS)
     result = check_split(result, table, 101010 + p, time_points, split)
     result.insert(0, "rep", p)
@@ -151,7 +153,8 @@ def analyse_simulated_12k(job):
         table = pd.read_csv(find_file_12k(project, motif, sim_rep), usecols=COLUMNS)
         table = table[table["time_step"].isin(time_points)]
     assert table["clone_id"].nunique() == N_CLONES_12K, f"{motif} 12k replicate {sim_rep}: not {N_CLONES_12K} clones"
-    result = infer_with_twinfer(table, GENES, time_points=time_points, split=tuple(split), seed=101010 + rep_index, correction="none", n_permutations=2, variance=VARIANCE,
+    cells = sample_cells_once(table, time_points, split=tuple(split), seed=101010 + rep_index)    # every cell measured once
+    result = infer_with_twinfer(cells, GENES, time_points=time_points, seed=101010 + rep_index, correction="none", n_permutations=2, variance=VARIANCE,
                                 include_singletons=INCLUDE_SINGLETONS)
     result = check_split(result, table, 101010 + rep_index, time_points, split)
     result.insert(0, "rep", rep_index)
@@ -185,7 +188,7 @@ if __name__ == "__main__":
     ap.add_argument("--motifs", nargs="+", default=list(MOTIFS))
     ap.add_argument("--out", default=None)
     ap.add_argument("--n-systems", type=int, default=100, help="12,000-clone systems per motif (see system_jobs)")
-    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    ap.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     ap.add_argument("--include-singletons", action="store_true", help="cross sisters also enter the statistics at t_a / t_b (package include_singletons; before 2026-11-22 always)")
     ap.add_argument("--source", default="merged", choices=["merged", "replicates"],
                     help="merged = the stored 12,000-clone systems of simulation_data/merged_12k (default); replicates = stack the 6,000-clone files here")

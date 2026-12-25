@@ -17,7 +17,7 @@ Not vendored and not run. It is used for its data only:
 - The rule files the final simulations read are written by `make_rule_files.py` into `final_figure_data/benchmarks/real_network/input_folder/rules/`; the BoolODE checkout (`TWINFER_BOOLODE_PATH` in `env.sh`, default `<project root>/code/BoolODE`) is only needed to rebuild them.
 
 ## Data sources used by the figures
-- ChIP-Atlas (TF-target lists, experiment list), MSigDB hallmark gene sets and the melanoma gene sets are read from `final_figure_data/real_data_analysis_and_melanoma/input_folder/` and `final_figure_data/hpsc_data_analysis/input_folder/`; see the README of each figure for the source and date of each file.
+- ChIP-Atlas (TF-target lists, experiment list), MSigDB hallmark gene sets and the melanoma gene sets are read from `final_figure_data/real_data_analysis_and_melanoma/input_folder/` and `final_figure_data/hesc_data_analysis/input_folder/`; see the README of each figure for the source and date of each file.
 
 ## Code from collaborators
 - Clone calls (singletCode) and candidate lists of yscher are read from yscher's folders and are not copied into this repository.

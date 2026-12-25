@@ -6,7 +6,7 @@
 #SBATCH --mem=640G
 #SBATCH -t 08:00:00
 #SBATCH --job-name=fig5_distance_petrace
-# Figure 5, PeTrace E9.5 (replicates R1-R3 merged as one sample): PCA over ~1M cells (the merged matrix has > 2^31 non-zeros, hence 640 GB)
+# Figure 4, PeTrace E9.5 (replicates R1-R3 merged as one sample): PCA over ~1M cells (the merged matrix has > 2^31 non-zeros, hence 640 GB)
 # and the sister-pair distances (sister = leaf cells under one parent node of the lineage tree; the h5td `clone` column is not used).
 # Usage:  sbatch run_pca5k_and_pair_distance_PeTrace_E9.5.sbatch      Output: analysis_data/transcriptomic_distance_analysis/{pca5k,pair_distance}/PeTrace_E9.5*
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"

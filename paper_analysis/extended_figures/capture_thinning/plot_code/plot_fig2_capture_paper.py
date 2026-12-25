@@ -1,8 +1,8 @@
-"""Paper-style box plots: how capture variation and CP10k normalisation change the Figure 2 z-scores (heterogeneity_vs_regulation).
+"""Paper-style box plots: how capture variation and CP10k normalisation change the heterogeneity_vs_regulation z-scores.
 
 Produces : z_rho_capture.pdf, z_rho_s_capture.pdf, z_rho_delta_capture.pdf (one PDF per statistic, WIDTH_PT wide including all text).
-Boxes    : per scenario (A,B / A->B, 1 state / 2 states, the Figure 2 colours) three conditions, 100 systems each, N = 3,000 twin pairs:
-             no thinning                     unfilled box (as in Figure 2)
+Boxes    : per scenario (A,B / A->B, 1 state / 2 states, the heterogeneity_vs_regulation colours) three conditions, 100 systems each, N = 3,000 twin pairs:
+             no thinning                     unfilled box (as in heterogeneity_vs_regulation)
              cell factor + p 0.5, raw counts dashed box: per-cell capture factor (log-normal, mean 1, CV 0.3, independent between sisters)
                                              then Binomial(count, 0.5) capture; scored on the raw counts
              + CP10k (1,000 UMIs)            hatched box: the same counts, log1p(count / library x 1e4); library = network counts + the
@@ -11,7 +11,7 @@ Inputs   : <data-dir>/fig2_none.csv, fig2_both_p0.5_cv0.3.csv, fig2_both_p0.5_cv
            (score_capture_thinning.py and score_capture_libsize.py; columns scenario, rep, N, z_rho, z_rho_s, z_rho_Delta). No analysis here.
 Plot data: <plot-data-dir>/fig2_capture_plot_data.csv (scenario, condition, rep, statistic, value): the plotted values.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt labels, 6 pt legend, 0.5 pt lines,
-           dashed lines at +-1.96, outliers drawn (1.5 IQR whiskers), z_rho and z_rho_s on the same y limits, as the final Figure 2 panels
+           dashed lines at +-1.96, outliers drawn (1.5 IQR whiskers), z_rho and z_rho_s on the same y limits, as the final heterogeneity_vs_regulation panels
            (heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py).
 Usage    : python plot_fig2_capture_paper.py [--data-dir DIR] [--out-dir DIR] [--plot-data-dir DIR]
 Requires : numpy, pandas, matplotlib (twinfer-code environment). Runtime a few seconds.
@@ -38,7 +38,7 @@ PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(pathlib.Path(__file__).reso
 LINE_PT, WIDTH_PT, AXES_H_PT = 0.5, 178, 90                             # 3 PDFs + 2 gaps of 3 pt = a 540 pt row
 THRESHOLD, N_TWINS = 1.96, 3000
 GROUP_OFFSET_PT = 14.5                                                  # second x-label line ("1 state" / "2 states"): pt below the axis
-# scenarios in the order and colours of the final Figure 2
+# scenarios in the order and colours of the final heterogeneity_vs_regulation
 SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]
 LABELS = ["A, B", r"A$\!\rightarrow\!$B", r"A$\!\rightarrow\!$B", "A, B"]
 GROUPS = ["1 state", "1 state", "2 states", "2 states"]
@@ -63,7 +63,7 @@ args = ap.parse_args()
 os.makedirs(args.out_dir, exist_ok=True)
 os.makedirs(args.plot_data_dir, exist_ok=True)
 
-# ---- data: the three condition tables, N = 3,000, the four Figure 2 scenarios; saved as the plot data
+# ---- data: the three condition tables, N = 3,000, the four heterogeneity_vs_regulation scenarios; saved as the plot data
 frames = []
 for suffix, _, _ in CONDITIONS:
     t = pd.read_csv(os.path.join(args.data_dir, f"fig2_{suffix}.csv"))

@@ -3,15 +3,15 @@
 Figure   : extended_figures / null_distribution_plots.
 Produces : final_plots/extended_figures/null_distribution_plots/null_distribution_<metric>.pdf, one per metric
            (rho, rho_s, rho_Delta, rho_cross_xy = X(t1)->Y(t2), rho_cross_yx = Y(t1)->X(t2)), one 105.6 pt panel per scenario:
-           rho / rho_s / rho_Delta: the four Figure 2 scenarios (X, Y | X -> Y | X -> Y, 2 states | X, Y, 2 states; 431.4 pt row);
-           rho_cross: the three Figure 3 scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y, user 2026-11-29).
+           rho / rho_s / rho_Delta: the four heterogeneity_vs_regulation scenarios (X, Y | X -> Y | X -> Y, 2 states | X, Y, 2 states; 431.4 pt row);
+           rho_cross: the three causal_direction_inference scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y, user 2026-11-29).
            Above each panel a framed legend: scenario, observed value, threshold, analytical z and shuffle z.
 
 Panel    : grey bars    the null draws (number of draws per bin; bin width = sigma / BINS_PER_SIGMA)
            black curve  the analytical null Normal(0, sigma) scaled to counts: n_shuffles x bin width x pdf(x; 0, sigma), so the curve
                         sits on the bar tops when the analytical sigma is right
            solid line   the observed value of the same system (scenario colour), with its z = observed / sigma written in the panel
-           dashed lines +-1.96 x sigma (p < 0.05 two-sided) for every statistic, as the Figure 2 plots (before: 2.326 for rho_s, the package's classification cut-off)
+           dashed lines +-1.96 x sigma (p < 0.05 two-sided) for every statistic, as the heterogeneity_vs_regulation plots (before: 2.326 for rho_s, the package's classification cut-off)
            sigma is the package's analytical SD (variance="exact"): sigma_rho, sigma_rho_s, the exact sigma_D and 1 / sqrt(N_cross - 1).
 Input    : final_figure_data/extended_figures/null_distribution_plots/analysis_data/{null_shuffle_draws.csv, null_summary.csv}
            (made by analysis_code/shuffle_nulls.py). No analysis is done here beyond binning the draws.
@@ -53,11 +53,11 @@ DATA_DIR = os.path.join(PROJECT, "final_figure_data", "extended_figures", "null_
 ANALYSIS_DIR, PLOT_DATA_DIR = os.path.join(DATA_DIR, "analysis_data"), os.path.join(DATA_DIR, "plot_data")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "null_distribution_plots")
 
-FIG2_SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]   # Fig 2 order = inference scenarios 1, 2, 3, 4
+FIG2_SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]   # heterogeneity_vs_regulation order = inference scenarios 1, 2, 3, 4
 FIG3_SCENARIOS = ["A_B", "A_to_B", "A_rep_B"]
 SCENARIOS = FIG2_SCENARIOS + FIG3_SCENARIOS
 COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_to_B (two states)": "#006838", "A_B (two states)": "#ee8d39",
-           "A_B": "#bc2462", "A_to_B": "#754c29", "A_rep_B": "#ee8d39"}          # the colours of the Fig 2 and Fig 3 plots
+           "A_B": "#bc2462", "A_to_B": "#754c29", "A_rep_B": "#ee8d39"}          # the colours of the heterogeneity_vs_regulation and causal_direction_inference plots
 #                    "A_B": "A, B", "A_to_B": r"A $\rightarrow$ B", "A_rep_B": r"A $\dashv$ B"}   # Arial letters, CM arrows
 SCENARIO_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": r"X $\rightarrow$ Y",
                    "A_to_B (two states)": r"X $\rightarrow$ Y, 2 states", "A_B (two states)": "X, Y, 2 states",
@@ -71,7 +71,7 @@ METRIC_SCENARIOS = {"rho": FIG2_SCENARIOS, "rho_s": FIG2_SCENARIOS, "rho_Delta":
 XLABELS = {"rho": r"$\hat{\rho}$", "rho_s": r"$\hat{\rho}_s$", "rho_Delta": r"$\hat{\rho}_\Delta$",
            "rho_cross_xy": r"$\hat{\rho}^{\dagger}_{\mathregular{X}(t_1) \rightarrow \mathregular{Y}(t_2)}$",
            "rho_cross_yx": r"$\hat{\rho}^{\dagger}_{\mathregular{Y}(t_1) \rightarrow \mathregular{X}(t_2)}$"}
-THRESHOLD_Z = {"rho": 1.96, "rho_s": 1.96, "rho_Delta": 1.96, "rho_cross_xy": 1.96, "rho_cross_yx": 1.96}   # +-1.96 sigma = p < 0.05 two-sided, as in Figure 2
+THRESHOLD_Z = {"rho": 1.96, "rho_s": 1.96, "rho_Delta": 1.96, "rho_cross_xy": 1.96, "rho_cross_yx": 1.96}   # +-1.96 sigma = p < 0.05 two-sided, as in heterogeneity_vs_regulation
 BINS_PER_SIGMA = 5
 BAR_COLOUR = "#c8c8c8"
 BAR_EDGE = 0.25  # black outline of every bar (pt; user)
@@ -129,8 +129,8 @@ REF_LAYOUT = {"rho": dict(panels=[0, 1, 2, 3], rows=1, cols=4, height=REF_ROW_H)
               "rho_Delta": dict(panels=[2, 3], rows=1, cols=2, height=REF_ROW_H),
               "rho_cross_xy": dict(panels=[0, 1, 2], rows=1, cols=3, height=REF_ROW_H),
               "rho_cross_yx": dict(panels=[0, 1, 2], rows=1, cols=3, height=REF_ROW_H)}
-REF_TITLES = {s: ["Scenario 1", "Scenario 2", "Scenario 3", "Scenario 4"] for s in ("rho", "rho_s", "rho_Delta")}   # Figure 2 scenarios 1-4
-REF_TITLES.update({s: ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\dashv\!$Y"] for s in ("rho_cross_xy", "rho_cross_yx")})   # Figure 3 networks
+REF_TITLES = {s: ["Scenario 1", "Scenario 2", "Scenario 3", "Scenario 4"] for s in ("rho", "rho_s", "rho_Delta")}   # heterogeneity_vs_regulation scenarios 1-4
+REF_TITLES.update({s: ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\dashv\!$Y"] for s in ("rho_cross_xy", "rho_cross_yx")})   # causal_direction_inference networks
 
 
 def histogram(values, sigma):
@@ -170,13 +170,13 @@ def main():
     lines.to_csv(os.path.join(PLOT_DATA_DIR, "null_lines_plot_data.csv"), index=False)
 
     #
-    # plots: one PDF per metric; rho / rho_s / rho_Delta = the four Figure 2 scenarios, rho_cross = the three Figure 3 scenarios.
+    # plots: one PDF per metric; rho / rho_s / rho_Delta = the four heterogeneity_vs_regulation scenarios, rho_cross = the three causal_direction_inference scenarios.
     # Each panel: scenario, analytical z and shuffle z written above the axes; bars with 0.25 pt black outlines (user).
 
-    # # 2 x 2 grid per metric (rho / rho_s / rho_Delta: the four Figure 2 scenarios; rho_cross: the three Figure 3 scenarios, last
+    # # 2 x 2 grid per metric (rho / rho_s / rho_Delta: the four heterogeneity_vs_regulation scenarios; rho_cross: the three causal_direction_inference scenarios, last
 
     # layout of the user's reference figure: 2 x 2 panels in 500 x ~185 pt, a centred title above each panel ("Scenario k" for
-    # the Figure 2 scenarios, the network for the Figure 3 cross-correlation), inside each panel a framed box (observed value, threshold,
+    # the heterogeneity_vs_regulation scenarios, the network for the causal_direction_inference cross-correlation), inside each panel a framed box (observed value, threshold,
     # analytical null) in the corner away from the observed line; the vertical lines run the full height behind the box.
     for stat in STATISTICS:
         lay = REF_LAYOUT[stat]

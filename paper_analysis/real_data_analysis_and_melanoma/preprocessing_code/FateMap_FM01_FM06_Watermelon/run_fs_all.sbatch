@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=160G
 #SBATCH --time=04:00:00
-# Figure 5 preprocessing, ONE job: Watermelon (QC with the corrected criterion-4 rescue, split by stage, stage-level integrated h5ads) and the integrated h5ads
+# Figure 4 preprocessing, ONE job: Watermelon (QC with the corrected criterion-4 rescue, split by stage, stage-level integrated h5ads) and the integrated h5ads
 # of FM01 and FM06 (run_rebuild_fullsheet.sbatch must have produced their qc_filtered folders). Everything is written to <REBUILD>/FateMap/; final_data is untouched.
 # (The PCA and the pair distances are the analysis step: analysis_code/transcriptomic_distance_analysis/.)  Usage: sbatch run_fs_all.sbatch
 set -uo pipefail

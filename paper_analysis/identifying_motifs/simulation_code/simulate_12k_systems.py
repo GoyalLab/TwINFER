@@ -1,4 +1,4 @@
-"""Figure 4 (identifying_motifs): simulate the 100 systems of 12,000 clones of each of the three triplet motifs and store them as
+"""Figure 2 (identifying_motifs): simulate the 100 systems of 12,000 clones of each of the three triplet motifs and store them as
 <output_dir>/<motif>.tar.gz, the layout the analysis reads (analysis_code/twin_cross_correlation_z_scores_motifs_12k.py).
 
 Motifs        : simulation_configs.py (index = motif): 0 fan_out   1 feed_forward   2 mutual_regulation. Parameter row 0 for every gene,

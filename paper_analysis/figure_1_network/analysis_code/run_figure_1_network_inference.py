@@ -50,11 +50,13 @@ def score_calls(job):
     """Full two-time-point TwINFER result and the package's calls (ranked_edge_lists z_dag list) of one replicate."""
     import pandas as pd
     from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
-    from twinfer.inference.ranked_edges import ranked_edge_lists
+    from twinfer.utils.ranked_edges import ranked_edge_lists
+    from twinfer.simulation.sample_cells import sample_cells_once
     k, path, n_genes, full_file, calls_file = job
     genes = [f"gene_{i + 1}_mRNA" for i in range(n_genes)]
     table = pd.read_csv(path, usecols=["time_step", "replicate", "clone_id"] + genes)
-    result = infer_with_twinfer(table[table.time_step.isin([T1, T2])], genes, time_points=[T1, T2], variance="exact")
+    cells = sample_cells_once(table, [T1, T2], split=(1, 1, 2), seed=101010)                      # every cell measured once
+    result = infer_with_twinfer(cells, genes, time_points=[T1, T2], seed=101010, correction="none", variance="exact")
     calls = ranked_edge_lists(result, scores=("z_dag",))["z_dag"]
     for col in ("source", "target"):
         calls[col] = calls[col].str.replace("_mRNA", "", regex=False)

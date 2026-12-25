@@ -1,6 +1,6 @@
 # causal_direction_inference
 
-Figure 3: "Twin cross-correlations allow inference of causal relations".
+Figure 2: "Twin cross-correlations allow inference of causal relations".
 
 Two genes A and B in six scenarios: no link (A, B), A → B, A ⊣ B, A ⊣ B and B ⊣ A, A ⊣ B and B → A, A → B and B → A.
 Each system has 12,000 clones. The clones are split at random 1 : 1 : 2 into:
@@ -45,12 +45,12 @@ and scores from the same inference call.
 Recompute corrected-score tables before plotting. This includes downstream
 motif panels and any rankings that consume these columns. Use fresh output
 paths when a runner skips existing files. The standalone S12 scores and
-the hPSC L statistic require no change from this update.
+the hESC L statistic require no change from this update.
 
 Run the direct deletion checks from the repository root.
 
 ```bash
-PYTHONPATH=package python -m unittest discover -s paper_analysis/causal_direction_inference/analysis_code -v
+cd package && python -m unittest -v tests.test_direction_jackknife
 ```
 
 ## Folders
@@ -94,7 +94,7 @@ D=$F/analysis_data/merged_12k_100systems
 O=$TWINFER_PROJECT_ROOT/final_plots/causal_direction_inference/12k_clones
 P=$F/plot_data/12k_clones
 
-# 1. simulations (see simulation_code/README.md; edit simulation_code/simulation_settings.json first). Run the Figure 2 simulations too:
+# 1. simulations (see simulation_code/README.md; edit simulation_code/simulation_settings.json first). Run the heterogeneity_vs_regulation simulations too:
 #    their A_B and A_to_B archives are linked into the same folder.
 sbatch $PA/simulation_code/run_simulate_12k_systems.sbatch
 

@@ -1,4 +1,4 @@
-"""Settings of the three triplet motifs of the identifying_motifs figure (Figure 4).
+"""Settings of the three triplet motifs of the identifying_motifs figure (Figure 2).
 
 Figure  : identifying_motifs. Used by `simulate_12k_systems.py`, which runs them.
 Origin  : the settings of the figure's three motif configurations (earlier 6,000-clone simulations), written out here so they can be

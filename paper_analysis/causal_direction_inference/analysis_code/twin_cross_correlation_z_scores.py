@@ -14,7 +14,7 @@ Output   : analysis_data/twin_cross_correlation_z_scores.csv, one row per scenar
            (statistics at t_a / t_b with the suffix _ta / _tb, then rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx, delta, p_delta).
 
 Design   : two time points t_a = 1 h and t_b = 20 h after division. The twin pairs of each replicate are split into 1500 twin pairs at t_a : 3000 cross pairs : 1500 twin pairs at t_b
-           (1:2:1 in the order t_a : cross group : t_b; the `split` argument of infer_with_twinfer is (twins at t_a, twins at t_b, cross) = (1, 1, 2)):
+           (1:2:1 in the order t_a : cross group : t_b; the `split` argument of sample_cells_once is (twins at t_a, twins at t_b, cross) = (1, 1, 2)):
              - twin pairs measured at t_a  (z_rho, z_rho_s, z_rho_Delta at t_a),
              - twin pairs measured at t_b  (same at t_b),
              - a cross group: one sister measured at t_a, the other at t_b (cross-time correlations z_dag_xy = X(t_a) vs Y(t_b),
@@ -39,6 +39,7 @@ import tarfile
 import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once
 
 # %% Settings
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
@@ -102,7 +103,8 @@ def analyse(job):
     sim_dir, scenario, rep, time_points, split = job
     table = pd.read_csv(find_file(sim_dir, scenario, rep), usecols=COLUMNS)
     table = table[table["time_step"].isin(time_points)]
-    result = infer_with_twinfer(table, GENES, time_points=time_points, split=tuple(split), seed=101010 + rep, correction="none")
+    cells = sample_cells_once(table, time_points, split=tuple(split), seed=101010 + rep)          # every cell measured once
+    result = infer_with_twinfer(cells, GENES, time_points=time_points, seed=101010 + rep, correction="none")
     result.insert(0, "rep", rep)
     result.insert(0, "scenario", scenario)
     return result

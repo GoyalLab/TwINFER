@@ -18,7 +18,7 @@ Systems  : single_state  the 6,000 twin pairs of one simulation
            two_state     3,000 twin pairs (the lower half of the sorted clone ids) from file1 + 3,000 twin pairs (the upper half) from file2
 Output   : analysis_data/twin_covariance_decomposition_z_scores.csv, one row per system with columns
              topology, system, set_id (single_state) or file1/file2 (two_state), N (twin pairs, 6,000),
-             z_rho, z_rho_s, z_rho_Delta, h_x, h_y, rho, rho_s, U, sigma_rho, A_s, A_u, c, r_delta
+             z_rho, z_rho_s, z_rho_Delta, h_x, h_y, rho, rho_s, U, sigma_rho, rho_Delta
            The statistics are computed by twinfer.inference.covariance_decomposition_z_scores (defined there; N = number of twin pairs).
            A system in which a gene has no variance gets empty statistics.
 --n-twins 3000 --direction (the 12k-total-like design on the same clones; defaults = the behaviour above):
@@ -27,7 +27,7 @@ Output   : analysis_data/twin_covariance_decomposition_z_scores.csv, one row per
            at t1 = 1 h and the other at t2 = 20 h; rho_dag_xy = Spearman(gene_1 at t1, gene_2 at t2), rho_dag_yx = Spearman(gene_2 at t1, gene_1 at t2),
            z_dag = rho_dag * sqrt(N_cross - 1). Extra columns N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx;
            default output analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv.
---variance exact (default) / package: see the twinfer package; with --direction (exact) the direction test z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx is added.
+--variance exact (default) / normal_approximation: see the twinfer package; with --direction (exact) the direction test z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx is added.
 Random pairs (control): with --break-twins the twin structure is destroyed before the statistics are computed: the second sister of each
            clone is replaced by the second sister of another clone (a random permutation of the clones without fixed points, seed 12345, the same
            permutation for both genes). The output defaults to analysis_data/twin_covariance_decomposition_z_scores_random_pairs.csv.
@@ -49,8 +49,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import average_rank, sister_arrays, twin_stats_or_nan
-from twinfer.inference.direction_jackknife import corrected_cross_jackknife
+from twinfer.inference.covariance_decomposition_z_scores import average_rank, sister_arrays, twin_stats
+from twinfer.inference.numerical_z_scores import corrected_cross_jackknife
 
 # %% Settings
 TOPOLOGIES = ["A_B", "A_to_B", "A_and_B", "A_rep_B"]
@@ -62,7 +62,7 @@ N_TWINS = None                      # twin pairs at t2 used for z_rho, z_rho_s, 
 DIRECTION = False                   # also z_dag_xy, z_dag_yx from ALL clones (one sister at T1, the other at TIME_STEP)
 T1 = 1
 SEED_TWINS, SEED_DIRECTION = 101010, 202020
-VARIANCE = "exact"  # variance of the z-scores (--variance: exact / package); set in main(), inherited by the workers
+VARIANCE = "exact"  # variance of the z-scores (--variance: exact / normal_approximation); set in main(), inherited by the workers
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 
 
@@ -146,7 +146,7 @@ def paired_twins(data):
 def stats_of(data):
     """Single-time statistics of the selected pairs at t2."""
     twins, _ = paired_twins(data)
-    return twin_stats_or_nan(twins[:, :, 0], twins[:, :, 1], VARIANCE, warn=False)
+    return twin_stats(twins[:, :, 0], twins[:, :, 1], VARIANCE, warn=False)
 
 
 def single_state(job):
@@ -200,7 +200,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=None, help="default analysis_data/twin_covariance_decomposition_z_scores[_random_pairs].csv")
     ap.add_argument("--n-twins", type=int, default=None, help="twin pairs at t2 for the twin z-scores (default all 6,000)")
     ap.add_argument("--direction", action="store_true", help="also the cross-time z-scores z_dag_xy, z_dag_yx from all clones")
-    ap.add_argument("--variance", default="exact", choices=["exact", "package"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    ap.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     args = ap.parse_args()
     VARIANCE = args.variance
     BREAK_TWINS = args.break_twins

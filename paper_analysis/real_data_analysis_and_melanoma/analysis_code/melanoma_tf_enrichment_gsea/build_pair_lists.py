@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Top-1000 TF-target pair lists of the two melanoma datasets, their Venn diagram and the TF enrichment of each list (Figure 5).
+"""Top-1000 TF-target pair lists of the two melanoma datasets, their Venn diagram and the TF enrichment of each list (Figure 4).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5): plot data of plot_code/plot_melanoma_venn.py and plot_code/plot_melanoma_tf_enrichment.py.
+Figure   : real_data_analysis_and_melanoma (Figure 4): plot data of plot_code/plot_melanoma_venn.py and plot_code/plot_melanoma_tf_enrichment.py.
 Datasets : FM01 = vemurafenib-treated, FM06 = untreated melanoma.
 Steps    : 1. Pairs = candidate pairs scored in BOTH datasets (score_tf_target_pairs.py), in the FM01 file order.
            2. Per dataset: Stage I = Benjamini-Hochberg on the two-sided normal p of z_rho over these pairs, q <= 0.05; regulators = Lambert

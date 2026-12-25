@@ -25,7 +25,7 @@ from scipy.stats import spearmanr
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, find_file, COLUMNS, GENES
 from twin_cross_correlation_z_scores import load_merged_systems, MERGED_FOLDER  # reader of the 12,000-clone systems
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones
+from twinfer.simulation.sample_cells import split_clones
 
 # %% Settings
 SOURCE = "merged"  # --source: merged = simulation_data/merged_12k (default); replicates = stack 2p, 2p+1 here
@@ -50,7 +50,7 @@ def one(job):
     rows_b = table[table["time_step"] == t_b].set_index(["clone_id", "replicate"])
     both = sorted(set(rows_a.index.get_level_values(0)) & set(rows_b.index.get_level_values(0)))
     rng = np.random.RandomState(101010 + p)
-    _, _, cross = _split_clones(both, split, rng)
+    _, _, cross = split_clones(both, split, rng)
     sister_a = rng.randint(1, 3, len(cross))
     a = rows_a.reindex(list(zip(cross, sister_a)))[GENES].to_numpy(float)
     b = rows_b.reindex(list(zip(cross, 3 - sister_a)))[GENES].to_numpy(float)

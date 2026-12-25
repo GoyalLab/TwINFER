@@ -1,5 +1,5 @@
 #!/bin/bash
-# Null-distribution extended figure: calibration of z_rho_s on a true null (independent heritable states for X and Y from the Figure 2
+# Null-distribution extended figure: calibration of z_rho_s on a true null (independent heritable states for X and Y from the heterogeneity_vs_regulation
 # A_B_low_k_on / A_B_high_k_on systems, plus an optional non-inherited per-cell factor). Runs independent_states_null.py with the settings in
 # independent_states_settings.json (replicates, N, cell-factor CVs, seed, output folder).
 # Compute  : one sequential pass over each of two ~1 GB archives (read in parallel, 2 cores) + < 1 s per replicate and CV; < 4 GB.

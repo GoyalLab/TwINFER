@@ -1,16 +1,16 @@
-"""Cross-time correlation of the four Figure 2 scenarios with perfect (identical) and binomial division (extended figure: binomial_division).
+"""Cross-time correlation of the four heterogeneity_vs_regulation scenarios with perfect (identical) and binomial division (extended figure: binomial_division).
 
 Figure   : extended_figures / binomial_division (plot_code/plot_binomial_division.py). The three twin z-scores of the same systems come from the
-           final Figure 2 analysis (heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py): perfect = the shipped
+           final heterogeneity_vs_regulation analysis (heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py): perfect = the shipped
            table, binomial = the same script run with --simulation-dir .../simulation_data_binomial (see the README of this figure).
 Data     : 12,000-clone systems 0-99, all time points; x = gene_1_mRNA, y = gene_2_mRNA.
              perfect  final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/<config>.tar.gz          (sisters identical at division)
              binomial final_figure_data/heterogeneity_vs_regulation/simulation_data_binomial/merged_12k/<config>.tar.gz (every molecule split
                       binomially between the sisters, p = 0.5)
-           Scenarios (Figure 2 order = inference scenarios 1-4): A_B (single state), A_to_B (single state), A_to_B (two states), A_B (two states).
+           Scenarios (heterogeneity_vs_regulation order = inference scenarios 1-4): A_B (single state), A_to_B (single state), A_to_B (two states), A_B (two states).
            Two states: a 12,000-clone system made of 6,000 clones of the low-k_on system k and 6,000 of the high-k_on system k (random clones,
-           numpy RandomState(10 k + scenario index), the same seeding rule as the Figure 2 twin mixing; high clone ids + 12,000).
-Design   : the package's split of a two-time-point table (infer_with_twinfer, 1 : 1 : 2, seed 101010 + system), t1 = 1 h, t2 = 20 h (Figure 3):
+           numpy RandomState(10 k + scenario index), the same seeding rule as the heterogeneity_vs_regulation twin mixing; high clone ids + 12,000).
+Design   : the package's split of a two-time-point table (sample_cells_once, 1 : 1 : 2, seed 101010 + system), t1 = 1 h, t2 = 20 h (causal_direction_inference):
            6,000 cross clones, one sister at t1 (chosen at random by the package) and the other at t2.
              rho_dag_xy = Spearman(x at t1, y at t2), rho_dag_yx = Spearman(y at t1, x at t2); z = rho_dag sqrt(N_cross - 1) (exact re-pairing SD).
 Check    : for system 0 of every division and scenario, infer_with_twinfer on the same table gives the same rho_dag_xy / rho_dag_yx (stops otherwise).
@@ -32,17 +32,18 @@ import tarfile
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones, average_rank, infer_with_twinfer
+from twinfer.inference.covariance_decomposition_z_scores import average_rank, infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
 FIG2 = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
 SOURCES = {"perfect": os.path.join(FIG2, "simulation_data", "merged_12k"), "binomial": os.path.join(FIG2, "simulation_data_binomial", "merged_12k")}
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "binomial_division", "analysis_data", "cross_correlation_perfect_binomial.csv")
-# scenario -> archives (one = single state; low, high = two states); index = the Figure 2 seed index
+# scenario -> archives (one = single state; low, high = two states); index = the heterogeneity_vs_regulation seed index
 SCENARIOS = {"A_B (single state)": ["A_B"], "A_to_B (single state)": ["A_to_B"],
              "A_B (two states)": ["A_B_low_k_on", "A_B_high_k_on"], "A_to_B (two states)": ["A_to_B_low_k_on", "A_to_B_high_k_on"]}
-FIG2_INDEX = {"A_B (single state)": 0, "A_to_B (single state)": 1, "A_B (two states)": 2, "A_to_B (two states)": 3}   # Figure 2 SCENARIOS order
+FIG2_INDEX = {"A_B (single state)": 0, "A_to_B (single state)": 1, "A_B (two states)": 2, "A_to_B (two states)": 3}   # heterogeneity_vs_regulation SCENARIOS order
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 COLUMNS = ["time_step", "clone_id", "replicate"] + GENES
 T1, T2 = 1, 20
@@ -80,12 +81,12 @@ def two_state_table(low, high, k, index):
 
 
 def cross_correlations(table, system):
-    """rho_dag of the package's cross group (same rng calls as infer_with_twinfer)."""
+    """rho_dag of the package's cross group (same rng calls as sample_cells_once)."""
     a = table[table.time_step == T1].set_index(["clone_id", "replicate"])
     b = table[table.time_step == T2].set_index(["clone_id", "replicate"])
     clones = sorted(set(a.index.get_level_values(0)) & set(b.index.get_level_values(0)))
     rng = np.random.RandomState(101010 + system)
-    _, _, cross = _split_clones(clones, SPLIT, rng)
+    _, _, cross = split_clones(clones, SPLIT, rng)
     sister1 = rng.randint(1, 3, len(cross))
     at1 = a.reindex(list(zip(cross, sister1)))[GENES].to_numpy(float)
     at2 = b.reindex(list(zip(cross, 3 - sister1)))[GENES].to_numpy(float)
@@ -106,7 +107,8 @@ def job(args):
         table = parts[0][1] if len(parts) == 1 else two_state_table(parts[0][1], parts[1][1], k, FIG2_INDEX[scenario])
         n, xy, yx = cross_correlations(table, k)
         if k == min(wanted):                                       # check against the package
-            ref = infer_with_twinfer(table, GENES, time_points=[T1, T2], split=SPLIT, seed=101010 + k, correction="none", n_permutations=2).iloc[0]
+            cells = sample_cells_once(table, [T1, T2], split=SPLIT, seed=101010 + k)              # every cell measured once
+            ref = infer_with_twinfer(cells, GENES, time_points=[T1, T2], seed=101010 + k, correction="none", n_permutations=2).iloc[0]
             if not (abs(ref.rho_dag_xy - xy) <= TOLERANCE and abs(ref.rho_dag_yx - yx) <= TOLERANCE):
                 raise SystemExit(f"check failed: {division} {scenario} system {k}")
         rows.append(dict(division=division, scenario=scenario, system=k, N_cross=n, rho_dag_xy=xy, rho_dag_yx=yx,

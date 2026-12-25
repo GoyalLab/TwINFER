@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Settings of the Figure 4 simulations (simulate_12k_systems.py). This is the only file to edit; the model settings of the three",
+    "Settings of the Figure 2 simulations (simulate_12k_systems.py). This is the only file to edit; the model settings of the three",
     "motifs are in simulation_configs.py.",
     "input_dir        : connectivity matrices and median_parameter.csv (final_figure_data/identifying_motifs/input_folder/).",
     "output_dir       : new folder for <motif>.tar.gz (the analysis reads final_figure_data/identifying_motifs/simulation_data/merged_12k/).",

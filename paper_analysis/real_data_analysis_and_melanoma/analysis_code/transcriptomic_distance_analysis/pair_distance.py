@@ -427,7 +427,7 @@ def analyse(name):
     print(f"[{name}] {len(S)} groups -> {PD_DIR}", flush=True)
 
 
-# ----------------------------------------------------------------------------- plots (style of plot.ipynb, Figure 5b)
+# ----------------------------------------------------------------------------- plots (clonal vs random pairs)
 import matplotlib.font_manager as fm
 import seaborn as sns
 

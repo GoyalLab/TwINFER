@@ -2,17 +2,40 @@
 
 | Module | Contents |
 |---|---|
-| `covariance_decomposition_z_scores.py` | **The TwINFER inference.** `infer_with_twinfer` scores gene pairs from twin pairs (one or two time points) or from clones of any size (real data): the z-scores `z_rho` (expression correlation), `z_rho_s` (twin-shared part) and `z_rho_Delta` (twin-difference correlation), the inference scenario (1 nothing, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity), and, with two time points, the direction from the cross-time correlation of sisters. `classify_inference_scenario` assigns the scenario from any three z-scores; with many pairs, z_rho and z_rho_Delta are tested with Benjamini-Hochberg (`q_values_of_z_rho`, `q_values_of_z_rho_Delta`). The module docstring gives every formula. |
-| `direction_jackknife.py` | `corrected_cross_jackknife` computes the [S13 corrected cross-time scores](../../../paper_analysis/causal_direction_inference/) by deleting one clone at a time from the entire difference of magnitudes. |
-| `shared_null.py` | `bootstrap_rho_s(x, y)` fits and samples the constrained shared null on intact twin pairs. See the [mRNA example and numerical checks](../../../paper_analysis/extended_figures/null_distribution_plots/). |
-| `ranked_edges.py` | `ranked_edge_lists` ranks the gene pairs of an `infer_with_twinfer` result by \|z_rho_s\| (shared state) and by \|z_rho_Delta\| (regulation), among the pairs whose z_rho is significant; one table per score with a `rank` column. With two time points it adds a list ranked by the cross-time correlation (`z_dag`, one row per direction of `pair_directions`: in scenario 2 each direction on its own, in scenario 3 by `delta` / `p_delta`). |
-| `network_naming.py` | Converts networks with real gene names to the `gene_1, gene_2, ...` names of the simulator and back. |
+| `covariance_decomposition_z_scores.py` | **The TwINFER inference.** `infer_with_twinfer` scores gene pairs from clones of any size (twin pairs included), at one or two time points: the z-scores `z_rho` (expression correlation), `z_rho_s` (twin-shared part) and `z_rho_Delta` (twin-difference correlation), the inference scenario (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity), and, with two time points, the direction from the cross-time correlation of sisters. `classify_inference_scenario` assigns the scenario from any three z-scores; with many pairs, the z-scores are tested with Benjamini-Hochberg (`q_values_of_z_rho`, `q_values_of_z_rho_s`, `q_values_of_z_rho_Delta`). |
+| `analytical_z_scores.py` | Everything that comes from a formula: the correlations, their standard deviations and z-scores, for twin pairs (`twin_stats`) and for clones of any size (`clone_twin_stats_matrix`), and the cross-time correlation. The text at the top of the file gives every formula. |
+| `numerical_z_scores.py` | Everything found by repeating a calculation: shuffles (p-value of rho_Delta when few clones contribute, p-value of the direction), the jackknife z-score of \|rho_dag\| − \|rho_s\| (`cross_jackknife_any_size`, `corrected_cross_jackknife`; used in [causal_direction_inference](../../../paper_analysis/causal_direction_inference/)) and the bootstrap of rho_s without a shared state (`bootstrap_rho_s`; [example](../../../paper_analysis/extended_figures/null_distribution_plots/)). |
 
 Example (see the [tutorials](../../../tutorials/)):
 
 ```python
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once
 
-result = infer_with_twinfer(table, ["gene_1_mRNA", "gene_2_mRNA"], time_points=[20])     # twin pairs at 20 h
+result = infer_with_twinfer(table, ["gene_1_mRNA", "gene_2_mRNA"], time_points=[20])     # one time point
+result = infer_with_twinfer(sample_cells_once(table, [1, 20]), genes, time_points=[1, 20])   # simulated twins at two times: adds the direction
 result = infer_with_twinfer(cells, genes, regulators=tfs, targets=genes)                # real data: one row per cell with clone_id
+result = infer_with_twinfer(cells, genes, method="numerical", n_draws=1000)             # z-scores from shuffles and a bootstrap
 ```
+
+Which pairs are scored (`regulators` and `targets`: one time point only):
+
+| Given | Pairs |
+|---|---|
+| neither | every pair of `genes`, once |
+| `regulators` | each regulator with every gene in `genes` |
+| `regulators` and `targets` | each regulator with each target |
+
+A gene is never paired with itself, and two genes that are in both lists are scored once: these scores have no direction.
+
+Analytical or numerical z-scores (`method`): both divide a correlation by its standard deviation without the effect.
+
+| z-score | `"analytical"` (default) | `"numerical"` |
+|---|---|---|
+| `z_rho` | formula | gene Y shuffled between clones of the same size, the cells of a clone stay together |
+| `z_rho_s` | formula | bootstrap of the clones, weighted so that rho_s is 0 |
+| `z_rho_Delta` | formula | gene Y shuffled among the cells of each clone |
+| `z_dag_xy`, `z_dag_yx` | formula | the late clones shuffled against the early ones |
+| `z_rho_dag_minus_rho_s`, `z_gamma` | always numerical (jackknife, shuffles) | the same |
+
+The numerical z-scores are slow and meant for checking a few gene pairs. For genes detected in few cells the bootstrap of `z_rho_s` is unreliable: its standard deviation can be too small.

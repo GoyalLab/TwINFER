@@ -34,6 +34,7 @@ import re
 import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once
 
 # %% Settings
 GENES = ["gene_1_mRNA", "gene_2_mRNA", "gene_3_mRNA"]
@@ -71,7 +72,9 @@ def analyse(job):
     project, motif, rep, time_points, split = job
     table = pd.read_csv(find_file(project, motif, rep), usecols=COLUMNS)
     table = table[table["time_step"].isin(time_points)]
-    result = infer_with_twinfer(table, GENES, time_points=time_points, split=tuple(split), seed=101010 + rep, correction="none")
+    if len(time_points) == 2:                                        # every cell measured once
+        table = sample_cells_once(table, time_points, split=tuple(split), seed=101010 + rep)
+    result = infer_with_twinfer(table, GENES, time_points=time_points, seed=101010 + rep, correction="none")
     result.insert(0, "rep", rep)
     result.insert(0, "motif", motif)
     return result

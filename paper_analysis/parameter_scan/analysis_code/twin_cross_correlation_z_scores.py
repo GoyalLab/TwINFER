@@ -8,7 +8,7 @@ Input    : final_figure_data/parameter_scan/simulation_data/parameter_scan_compl
            Topologies: A_to_B (gene_1 -> gene_2) and A_rep_B (gene_1 -| gene_2) by default.
 Design   : t_a = 1 h and t_b = 20 h after division. The twin pairs of a system are split into 1500 twin pairs measured at t_a, 1500 twin pairs
            measured at t_b and a cross group of 3000 (one sister measured at t_a, the other at t_b); 1:2:1 in the order t_a : cross : t_b. Computed by
-           twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer (two time points, split (twins at t_a, twins at t_b, cross) = (1, 1, 2)):
+           twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer (two time points) after sample_cells_once (split (twins at t_a, twins at t_b, cross) = (1, 1, 2)):
              z_dag_xy  cross-time correlation X(t_a) with Y(t_b)   (the true direction: gene_1 regulates gene_2)
              z_dag_yx  cross-time correlation Y(t_a) with X(t_b)   (the opposite direction)
              delta, z_gamma, p_delta  asymmetry |rho_dag_xy| - |rho_dag_yx|, its z-score and p-value from the permutation null (--n-permutations, default 1000)
@@ -17,7 +17,7 @@ Random pairs (control): with --break-twins the twin structure is destroyed befor
            seed 12345; the same permutation for both genes and both time points), so the cross group no longer contains cells of one clone.
 Output   : analysis_data/twin_cross_correlation_z_scores.csv (twin pairs) or ..._random_pairs.csv (--break-twins), one row per system:
            topology, set_id, file, N_a, N_b, N_cross, z_dag_xy, z_dag_yx, rho_dag_xy, rho_dag_yx, z_rho_ta, z_rho_tb, z_rho_s_tb, z_rho_Delta_tb, delta, z_gamma, p_delta,
-           inference_scenario_tb (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity; thresholds 1.96 / 2.326 / 1.96,
+           inference_scenario_tb (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity; thresholds 1.96 / 1.96 / 1.96,
            no multiple-testing correction; z_rho_s and z_rho_Delta come from the 1500 twin pairs at t_b, z_rho from all 4500 clones at t_b)
            A system in which a gene has no variance in the cross group gets empty statistics.
 Two-state systems (--two-state): the same analysis for the two-state systems of input_folder/two_state_pairs_<topology>.csv (columns file1,
@@ -41,6 +41,7 @@ import numpy as np
 import pandas as pd
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once
 
 # %% Settings
 TOPOLOGIES = ["A_to_B", "A_rep_B"]
@@ -50,6 +51,7 @@ SEED_BREAK = 12345
 KEEP = ["N_a", "N_b", "N_cross", "z_dag_xy", "z_dag_yx", "rho_dag_xy", "rho_dag_yx", "z_rho_ta", "z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "inference_scenario_tb", "delta", "z_gamma", "p_delta"]
 BREAK_TWINS = False                 # set from --break-twins in the main block; inherited by the worker processes
 SPLIT = (1, 1, 2)
+SEED_SPLIT = 101010                                          # seed of the split, and of the permutations
 N_PERMUTATIONS = 1000
 
 
@@ -70,7 +72,8 @@ def cross_time_row(table):
         mapping = dict(zip(clones, clones[derangement(len(clones), SEED_BREAK)]))
         second = table.replicate == 2
         table.loc[second, "clone_id"] = table.loc[second, "clone_id"].map(mapping)
-    result = infer_with_twinfer(table, GENES, time_points=TIME_POINTS, split=SPLIT, n_permutations=N_PERMUTATIONS, correction="none")
+    cells = sample_cells_once(table, TIME_POINTS, split=SPLIT, seed=SEED_SPLIT)                   # every cell measured once
+    result = infer_with_twinfer(cells, GENES, time_points=TIME_POINTS, seed=SEED_SPLIT, n_permutations=N_PERMUTATIONS, correction="none")
     return result.iloc[0][KEEP].to_dict()
 
 

@@ -1,4 +1,4 @@
-"""run_12k_systems.py: shared runner of the 12,000-clone simulations of figures 2, 3 and 4: simulates systems of one configuration and stores them in the
+"""run_12k_systems.py: shared runner of the 12,000-clone simulations of Figure 2: simulates systems of one configuration and stores them in the
 archive layout the analyses read (<output_dir>/<archive name>.tar.gz, members <archive name>/system_<k>.csv, k = 0 .. n_systems - 1).
 
 Used by  : heterogeneity_vs_regulation/simulation_code/simulate_12k_systems.py, extended_figures/drift_simulation/simulation_code/simulate_drift_12k_systems.py,

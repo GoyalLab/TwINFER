@@ -5,7 +5,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
 #SBATCH --time=02:00:00
-# Figure 5 preprocessing, CellTag3 steps 6-7 only (sparse-clone repair + repaired schema) in the work tree <REBUILD>/CellTag3/mirror that run_rebuild_celltag.sbatch (steps 1-5) has built.
+# Figure 4 preprocessing, CellTag3 steps 6-7 only (sparse-clone repair + repaired schema) in the work tree <REBUILD>/CellTag3/mirror that run_rebuild_celltag.sbatch (steps 1-5) has built.
 # yscher's scripts and interpreter; igraph (< 0.10, the authors' integer-named vertex column), shap, upsetplot and adjustText installed with  pip install --user  into that python; cassiopeia
 # stays stubbed exactly as yscher's script does.   Usage: sbatch run_rebuild_celltag_steps67.sbatch
 set -uo pipefail

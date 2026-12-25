@@ -1,4 +1,4 @@
-"""Effect of the number of cross clones on the cross-time correlation z-scores of the six Figure 3 scenarios (extended figure: size effect).
+"""Effect of the number of cross clones on the cross-time correlation z-scores of the six causal_direction_inference scenarios (extended figure: size effect).
 
 Figure   : extended_figures / size_effect (companion of plot_n_twins_effect.py: same layout, same numbers N, same p-value lines).
 Produces : final_plots/extended_figures/size_effect/z_rho_cross_xy_effect_n_clones.pdf   z of rho_dag X(t1) -> Y(t2)
@@ -37,7 +37,7 @@ GREY = ["#a8a8a8", "#8a8a8a", "#666666", "#3d3d3d", "#141414"]             # box
 MEDIAN = ["#0b0b0b", "#0b0b0b", "#ffffff", "#ffffff", "#ffffff"]            # median line: black on light, white on dark boxes
 P_VALUES = [0.01]                                                            # dashed lines at +-z of the two-sided p-value
 P_DASHES = [(0, (5, 3))]                                                     # the dash of plot_n_twins_effect.py
-SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # Figure 3 order
+SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # causal_direction_inference order
 # tight arrows (X$\!\rightarrow\!$Y), as the other extended plots; the six names nearly touched at 234 pt
 LABELS = ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\dashv\!$Y", r"X$\!\dashv\!$Y" "\n" r"Y$\!\dashv\!$X", r"X$\!\dashv\!$Y" "\n" r"Y$\!\rightarrow\!$X",
           r"X$\!\rightarrow\!$Y" "\n" r"Y$\!\rightarrow\!$X"]                   # Arial letters, Computer Modern arrows
@@ -48,7 +48,7 @@ PLOTS = [("z_dag_xy", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\
          ("z_dag_yx", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_YX}}}}}$", "z_rho_cross_yx_effect_n_clones.pdf")]
 BOX_SPACING = 0.16                                                           # distance between the boxes of one scenario
 
-# paper size (user): 234 pt wide = one Figure 2 null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
+# paper size (user): 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
 # the p-value key moved from the right of the axes into a row above them (no room at 234 pt)
 plt.rcParams.update({"axes.labelsize": 8, "axes.titlesize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "legend.title_fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
@@ -83,7 +83,7 @@ pd.DataFrame([(p, z) for p, z, _ in VARIANT_P_LINES], columns=["p_two_sided", "a
 figures = []
 for column, ylabel, pdf_name in PLOTS:
     fig = plt.figure(figsize=(PAPER_W / 72, PAPER_H / 72))
-    ax = fig.add_axes(PAPER_AX)                              # six scenarios (the Figure 2 plot: four, 11 in wide)
+    ax = fig.add_axes(PAPER_AX)                              # six scenarios (the heterogeneity_vs_regulation plot: four, 11 in wide)
     ax.set_facecolor("none")
     fig.patch.set_alpha(0)
     for i, scenario in enumerate(SCENARIOS):

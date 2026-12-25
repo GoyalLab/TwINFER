@@ -4,8 +4,8 @@
 
 | Script | Does |
 |---|---|
-| `analysis_code/cross_correlation_n_clones.py` | Effect of the number of clones on the cross-time correlation of the Figure 3 scenarios (extended figure: size effect). |
-| `plot_code/plot_n_clones_effect_cross_correlation.py` | Effect of the number of cross clones on the cross-time correlation z-scores of the six Figure 3 scenarios (extended figure: size effect). |
+| `analysis_code/cross_correlation_n_clones.py` | Effect of the number of clones on the cross-time correlation of the causal_direction_inference scenarios (extended figure: size effect). |
+| `plot_code/plot_n_clones_effect_cross_correlation.py` | Effect of the number of cross clones on the cross-time correlation z-scores of the six causal_direction_inference scenarios (extended figure: size effect). |
 | `plot_code/plot_n_twins_effect.py` | Effect of the number of twin pairs on z_rho, z_rho_s and z_rho_Delta for the six heterogeneity_vs_regulation scenarios. |
 
 ## plot_n_clones_effect_cross_correlation.py
@@ -58,9 +58,9 @@ columns scenario, rep, N, z_rho, z_rho_s, z_rho_Delta. Other values of N in the 
 ```bash
 source env.sh                                 # from the repository root
 S=paper_analysis/extended_figures/size_effect
-# number of cross clones (Figure 3): edit analysis_code/cross_correlation_n_clones_settings.json first (about 5-10 min with 3 processes)
+# number of cross clones (causal_direction_inference): edit analysis_code/cross_correlation_n_clones_settings.json first (about 5-10 min with 3 processes)
 python $S/analysis_code/cross_correlation_n_clones.py
 python $S/plot_code/plot_n_clones_effect_cross_correlation.py
-# number of twin pairs (Figure 2): reads the Figure 2 z-score table (step 2 of paper_analysis/heterogeneity_vs_regulation), so run that first
+# number of twin pairs (heterogeneity_vs_regulation): reads the heterogeneity_vs_regulation z-score table (step 2 of paper_analysis/heterogeneity_vs_regulation), so run that first
 python $S/plot_code/plot_n_twins_effect.py
 ```

@@ -7,7 +7,7 @@ Purpose  : z_rho_s = sign(rho-hat) rho_s / sigma_rho_s with sigma_rho_s^2 = (1 +
            holds by construction and h_x, h_y > 0 (and rho-hat > 0 with the cell factor), and checks that z_rho_s has mean 0 and SD 1
            across the replicates.
 
-Construction (per replicate r, from the Figure 2 systems A_B_low_k_on and A_B_high_k_on, replicate r = clones 0-5999 of system r, 20 h)
+Construction (per replicate r, from the heterogeneity_vs_regulation systems A_B_low_k_on and A_B_high_k_on, replicate r = clones 0-5999 of system r, 20 h)
   A_B has no regulation, so X (gene_1) and Y (gene_2) of a cell are independent once the cell's k_on is fixed.
   1. The 6,000 clones of each configuration are split at random into two halves: X is drawn from the first half, Y from the second,
      so X and Y never come from the same cell.
@@ -43,7 +43,7 @@ from twinfer.inference.covariance_decomposition_z_scores import twin_stats
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "heterogeneity_vs_regulation" / "analysis_code"))
-import twin_covariance_decomposition_z_scores as fig2                                     # noqa: E402  (Figure 2 archive reader)
+import twin_covariance_decomposition_z_scores as fig2                                     # noqa: E402  (heterogeneity_vs_regulation archive reader)
 
 CONFIGS = ("A_B_low_k_on", "A_B_high_k_on")
 GENE_X, GENE_Y = fig2.GENES                                                               # gene_1_mRNA, gene_2_mRNA

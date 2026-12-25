@@ -4,11 +4,11 @@
 Figure   : extended_figures / effect_time_twin_correlation.
 Produces : final_plots/extended_figures/effect_time_twin_correlation/twin_correlations_over_time.pdf  (234 x 189 pt, as the other extended plots)
            final_plots/extended_figures/effect_time_twin_correlation/legend_twin_correlations_over_time.pdf  (468 pt wide key)
-Plot     : x = time after division [h], y = correlation; one colour per network (Figure 2 colours), line style per statistic (rho solid,
+Plot     : x = time after division [h], y = correlation; one colour per network (heterogeneity_vs_regulation colours), line style per statistic (rho solid,
            rho_s dashed, rho_Delta dotted); line = median over the 100 replicates, band = 25-75 % (same colour, light). rho_Delta is undefined at
            0 h (the two sisters are identical at division) and starts at 1 h.
 Input    : final_figure_data/extended_figures/effect_time_twin_correlation/analysis_data/twin_correlations_over_time.csv
-           (analysis_code/twin_correlations_over_time.py: 3000 twin pairs per replicate, the cells of the Figure 2 analysis)
+           (analysis_code/twin_correlations_over_time.py: 3000 twin pairs per replicate, the cells of the heterogeneity_vs_regulation analysis)
 Plot data: final_figure_data/extended_figures/effect_time_twin_correlation/plot_data/twin_correlations_over_time_plot_data.csv
            (scenario, statistic, time_step, median, q25, q75, n_replicates)
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines.
@@ -40,9 +40,9 @@ PLOT_DATA = os.path.join(DATA, "plot_data", "twin_correlations_over_time_plot_da
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_twin_correlation")
 
 SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_B (two states)"]
-COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_B (two states)": "#ee8d39"}   # Figure 2 colours
+COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_B (two states)": "#ee8d39"}   # heterogeneity_vs_regulation colours
 NAMES = {"A_B (single state)": "X, Y", "A_to_B (single state)": r"X$\!\rightarrow\!$Y", "A_B (two states)": "X, Y, 2 states"}
-STATISTICS = [("rho", "-", r"$\rho$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("r_delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
+STATISTICS = [("rho", "-", r"$\rho$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("rho_Delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
 BAND_ALPHA = 0.18
 FILE_TAG = {"A_B (single state)": "X_Y", "A_to_B (single state)": "X_to_Y", "A_B (two states)": "X_Y_two_states"}
 # layout (points): the size of the other extended plots
@@ -56,7 +56,7 @@ def main():
     """Median and quartiles over replicates per scenario, statistic and time point (saved as plot data), then one line panel per statistic."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
-    data = pd.read_csv(IN_CSV)
+    data = pd.read_csv(IN_CSV).rename(columns={"r_delta": "rho_Delta"})   # tables written before the r_delta -> rho_Delta rename
     rows = []
     for scenario in SCENARIOS:
         for column, _, _ in STATISTICS:

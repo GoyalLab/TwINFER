@@ -1,5 +1,5 @@
 #!/bin/bash
-# Drift simulation (k_on ramp) extended figure: trajectories of system 0 and the z-scores (z_rho, z_rho_Delta, z_dag, hPSC z_L with
+# Drift simulation (k_on ramp) extended figure: trajectories of system 0 and the z-scores (z_rho, z_rho_Delta, z_dag, hESC z_L with
 # 10,000 re-pairing shuffles) of the 100 drift systems per network (drift_simulation_analysis.py, settings drift_settings.json).
 # Array task 0 = drift_A_B, 1 = drift_A_to_B. Compute: one sequential pass over a ~1.1 GB archive + ~5 s per system, one core, < 2 GB.
 # Output   : final_figure_data/extended_figures/drift_simulation/analysis_data/{trajectory,z_scores}_<network>.csv

@@ -4,7 +4,7 @@
 
 | Script | Does |
 |---|---|
-| `analysis_code/cross_correlation_time_pairs.py` | Twin cross-correlation for every pair of measurement times (t1 < t2) of the Figure 3 repression and activation systems (extended figure: effect_time_cross_correlation). |
+| `analysis_code/cross_correlation_time_pairs.py` | Twin cross-correlation for every pair of measurement times (t1 < t2) of the causal_direction_inference repression and activation systems (extended figure: effect_time_cross_correlation). |
 | `plot_code/plot_cross_correlation_time_pairs.py` | Triangle heatmaps of the twin cross-correlation for every pair of measurement times t1 < t2 (extended figure: effect_time_cross_correlation). |
 
 ## plot_cross_correlation_time_pairs.py

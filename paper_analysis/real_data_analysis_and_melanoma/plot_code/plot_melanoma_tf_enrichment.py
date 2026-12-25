@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""TF enrichment of the top-1000 melanoma TF-target pair lists: butterfly (unshared | TF | shared) and co-expression bars (Figure 5).
+"""TF enrichment of the top-1000 melanoma TF-target pair lists: butterfly (unshared | TF | shared) and co-expression bars (Figure 4).
 
-Figure   : real_data_analysis_and_melanoma (Figure 5).
+Figure   : real_data_analysis_and_melanoma (Figure 4).
 Produces : tf_enrichment_butterfly_unshared_shared_genefilter_nocap.pdf (+ .png), 370 pt wide: per dataset (vemurafenib-treated,
            untreated) the unshared enrichment to the left of the TF names and the shared enrichment to the right; one x axis for all
            four panels (up to 1.25 x the largest value), value printed next to each bar, dashed line at 1 (= as expected).

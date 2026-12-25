@@ -5,7 +5,7 @@ Figure   : benchmarks / synthetic_network.
 Purpose  : every simulation file (one network, one replicate, N clones = twin pairs) gives one BEELINE dataset of 2N cells (expression = gene_<i>_mRNA, genes named gene_<i>), in two schemes
            (the same cells that run_twinfer.py scores, so every method sees the same input):
              t20_all  both sisters of all clones at 20 h after the division; PseudoTime = 20 for every cell (a single snapshot, no ordering)
-             t1_t20   the clone split of the twinfer package (multiple_time_points, seed 101010, 1 : 1 : 2): twin pairs measured at 1 h, twin pairs at 20 h and cross clones with one
+             t1_t20   the clone split of the twinfer package (two_time_points, seed 101010, 1 : 1 : 2): twin pairs measured at 1 h, twin pairs at 20 h and cross clones with one
                       sister at 1 h and the other at 20 h; PseudoTime = the measurement time (1 or 20)
 Input    : <project>/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_6k_clones/<set>/df_*.csv (cycle_networks: <simulation_data>/cyclic_g<n>/df_*.csv)
            and the connectivity matrices <input_folder>/<set>/<network>.txt
@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import _split_clones
+from twinfer.simulation.sample_cells import split_clones
 from twinfer.utils.paths import get_data_root
 
 # %% Settings
@@ -47,12 +47,12 @@ def ground_truth(matrix_file, out_file):
 
 def cells_of_scheme(table, scheme, t1, t2, seed=101010, split=(1, 1, 2)):
     """The 12,000 cells of a scheme. table: cell_id, time_step, replicate, clone_id, genes.
-    t1_t20: the split of infer_with_twinfer (multiple_time_points): RandomState(seed), _split_clones of the sorted clone ids, then the sister measured at t1
+    t1_t20: the split of sample_cells_once: RandomState(seed), split_clones of the sorted clone ids, then the sister measured at t1
     of every cross clone is drawn with rng.randint(1, 3); the other sister is measured at t2."""
     if scheme == "t20_all":
         return table[table.time_step == t2].sort_values(["clone_id", "replicate"]).reset_index(drop=True)
     rng = np.random.RandomState(seed)
-    twins_a, twins_b, cross = _split_clones(sorted(table.clone_id.unique()), split, rng)
+    twins_a, twins_b, cross = split_clones(sorted(table.clone_id.unique()), split, rng)
     sister_a = rng.randint(1, 3, len(cross))
     key = table.set_index(["clone_id", "replicate", "time_step"])
     wanted = [(c, r, t1) for c in twins_a for r in (1, 2)] + [(c, r, t2) for c in twins_b for r in (1, 2)] \

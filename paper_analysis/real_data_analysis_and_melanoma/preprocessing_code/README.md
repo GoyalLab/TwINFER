@@ -1,6 +1,6 @@
-# Preprocessing: from raw data to the matrices of Figure 5
+# Preprocessing: from raw data to the matrices of Figure 4
 
-These scripts turn the raw data of each dataset into the cell x gene count matrix and the clone (or sister-pair) labels that the Figure 5
+These scripts turn the raw data of each dataset into the cell x gene count matrix and the clone (or sister-pair) labels that the Figure 4
 analyses read (`../analysis_code/`). One folder per dataset; each folder's README lists the source of the raw data, the scripts in run order
 and what they produce.
 
@@ -8,7 +8,7 @@ and what they produce.
 |---|---|---|---|
 | FM01, FM06 | WM989 melanoma cells, FateMap barcodes (FM01: treated with vemurafenib; FM06: untreated) | GEO GSE233766 + FateMap lineage-barcode tables | `FateMap_FM01_FM06_Watermelon/` |
 | Watermelon naive / lag / late | T47D breast cancer cells, Watermelon barcodes | Cell Ranger output + barcode table [accession to add] | `FateMap_FM01_FM06_Watermelon/` |
-| hPSC endoderm T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `../../hpsc_data_analysis/preprocessing_code/` (the two earlier builds are archived: `_archive/hpsc_older_dataset_20261207`) |
+| hESC endoderm T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `../../hesc_data_analysis/preprocessing_code/` (the two earlier builds are archived: `_archive/hpsc_older_dataset_20261207`) |
 | LARRY day 2 / 4 / 6 | mouse LSK cells in vitro (Weinreb et al. 2020) | GEO GSE140802 (library zips + barcode FASTQ) | `LARRY/` |
 | CellTag3 day 2.5 / 5.0 | mouse cells, CellTag-multi | GEO GSM6681127-GSM6681135 + the authors' clone tables | `CellTag3/` |
 | Michaels T1 / T2 | human T-cell progenitors (Michaels et al. 2024) | GEO GSE248549 + TLB amplicon FASTQs (SRA SRR26941209-12, -15, -16, -19, -20) | `Michaels_T1T2/` |
@@ -18,7 +18,7 @@ and what they produce.
 
 ## Setup
 1. Python: the twinfer environment (`package/environment.yml`, then `pip install -e package/`; it includes scanpy, anndata and singletCode).
-   Extra tools for some datasets only: Cell Ranger and bcl-convert (hPSC, only to start from the sequencer output), starcode (hPSC barcodes),
+   Extra tools for some datasets only: Cell Ranger and bcl-convert (hESC, only to start from the sequencer output), starcode (hESC barcodes),
    python 3.10 with igraph < 0.10 (CellTag3 clone repair).
 2. Put the raw data in one folder with the sub-folder names below (links are fine) and tell the scripts where it is: either
    `export FIG5_RAW_DATA=/path/to/raw_data`, or `export TWINFER_PROJECT_ROOT=/path/to/project` with the data in
@@ -28,7 +28,7 @@ and what they produce.
    |---|---|
    | `FateMap_GEO_and_barcode_tables` | GSE233766 matrices, `Processed_FM01_.../<FM>/step*StarcodeShavedReads.txt`, Goyal et al. cluster labels |
    | `Watermelon_cellranger_and_barcodes` | `T47D-<stage>-<rep>/` Cell Ranger output, `Watermelon_barcode_cellID_UMIcounts.csv` |
-   | `hPSC_endo_cellranger_and_fastq_Hanxiao` | `fastq/`, `cellranger_out/` of the hPSC run |
+   | `hPSC_endo_cellranger_and_fastq_Hanxiao` | `fastq/`, `cellranger_out/` of the hESC run |
    | `LARRY_authors_zips_and_barcode_fastq` + `LARRY_published_LSK_d2_d4_d6.h5ad` | the 15 library zips, the barcode FASTQ, the published annotated object |
    | `CellTag3_GEO_yscher_copy` | the 9 Cell Ranger h5 files, `all_samples.csv`, the authors' master clone table |
    | `Michaels_GEO`, `Michaels_TLB_fastq` | GEO matrices; TLB amplicon FASTQs |
