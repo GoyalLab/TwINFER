@@ -1,13 +1,10 @@
-"""Figure 2 (identifying_motifs): simulate the 100 systems of 12,000 clones of each of the three triplet motifs and store them as
-<output_dir>/<motif>.tar.gz, the layout the analysis reads (analysis_code/twin_cross_correlation_z_scores_motifs_12k.py).
+"""Simulate the systems of identifying_motifs: 100 systems of 12,000 clones for each of three motifs.
 
-Motifs        : simulation_configs.py (index = motif): 0 fan_out   1 feed_forward   2 mutual_regulation. Parameter row 0 for every gene,
-                6,000 h burn-in, twins for 48 h after division sampled hourly, additive model. Only n_cells (12,000, from the settings) and
-                the output folder are set here.
-Settings      : simulation_settings.json in this folder. Nothing is read from the environment except the SLURM array index.
-Run           : sbatch run_simulate_12k_systems.sbatch; by hand: python simulate_12k_systems.py <task>.
-Steps         : see paper_analysis/run_12k_systems.py.
-Requires      : the twinfer package, numba, pandas.
+Makes  : 0 fan_out   1 feed_forward   2 mutual_regulation   (model: simulation_configs.py)
+Input  : simulation_settings.json (paths, clones per system, systems, workers; $TWINFER_PROJECT_ROOT and $TWINFER_CODE_ROOT are allowed in paths)
+Output : <output_dir>/<motif>.tar.gz, read by analysis_code/score_motifs.py; how the systems are split over the SLURM tasks and packed:
+         paper_analysis/simulate_and_compress.py
+Run    : sbatch run_simulate_systems.sbatch; by hand: python simulate_systems.py [settings.json] <task>
 """
 # %% Imports
 import functools
@@ -17,11 +14,11 @@ import sys
 # %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # simulation_configs.py
-sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/run_12k_systems.py (shared runner)
+sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/simulate_and_compress.py (shared runner)
 from simulation_configs import get_base_configs
-from run_12k_systems import read_settings, run_task
+from simulate_and_compress import read_settings, run_task
 
-# the settings file can be named on the command line (python simulate_12k_systems.py [settings.json] [task]); default
+# the settings file can be named on the command line (python simulate_systems.py [settings.json] [task]); default
 # simulation_settings.json (the figure). extended_figures/comparison_fan_in/simulation_code/fan_in_settings.json (absolute path as argument) runs the fan-in motif with the same model.
 ARGS = sys.argv[1:]
 SETTINGS_FILE = next((a for a in ARGS if a.endswith(".json")), "simulation_settings.json")

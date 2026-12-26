@@ -1,28 +1,16 @@
-"""ROC curves of z_rho, z_rho_s and z_rho_Delta in the parameter scan: scenario / multiple-state panels and two-state regulation.
+"""ROC curves of z_rho, z_rho_s and z_rho_Delta over the parameter scan. Every curve ranks the systems by |z|.
 
-Figure   : parameter_scan (used by heterogeneity_vs_regulation and causal_direction_inference).
-Used for : plot_code/plot_roc_panels.py (roc_panels.pdf and roc_two_states_regulation.pdf).
-Input    : analysis_data/twin_covariance_decomposition_z_scores.csv                (twin pairs)
-           analysis_data/twin_covariance_decomposition_z_scores_random_pairs.csv   (control with the twin structure broken; made with
-                                                                                   twin_covariance_decomposition_z_scores.py --break-twins)
-           Columns used: topology, system (single_state / two_state), z_rho, z_rho_s, z_rho_Delta. Topologies: A_B (X Y, no regulation),
-           A_to_B (X -> Y), A_and_B (X <-> Y), A_rep_B (X -| Y).
-Panels   : every curve ranks the systems by |z|.
-           regulation_vs_scenario_1         score z_rho    positives = single-state systems of A_and_B / A_rep_B / A_to_B (regulation, single state)
-                                                           negatives = single-state A_B (scenario 1: no regulation, single state)
-           multiple_states_vs_scenario_1    score z_rho    positives = two-state systems of each of the 4 topologies; negatives = single-state A_B
-           multiple_states_vs_single_state  score z_rho_s  positives = two-state systems of the topology; negatives = single-state systems of
-                                                           the same topology; computed on the twin pairs ("twins") and on the control ("random pairs")
-           regulation_two_states            score z_rho_Delta  positives = two-state systems of A_and_B / A_rep_B / A_to_B (regulation, two states)
-                                                           negatives = two-state A_B (no regulation, two states)
-Output   : plot_data/roc_summary.csv  panel, curve, source, positives, negatives, AUROC
-           plot_data/roc_curves.csv   panel, curve, source, fpr, tpr   (each curve thinned to at most --max-points points)
-           These two files are the data of the plots (final_figure_data/parameter_scan/plot_data).
-Usage    : python roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR (default plot_data)] [--max-points 2000]
-Default input: 3,000 twin pairs at t2 per system (twin_covariance_decomposition_z_scores.py --n-twins 3000 [--direction | --break-twins]),
-           the twin pairs of the 12k-clone design; the 6,000-twin outputs are archived in _archive/parameter_scan_6000_twins_2026-11-17.
-           70 parameter sets that never finished simulating (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
-Requires : numpy, pandas, scikit-learn.
+Makes  : panel                            score        positives                                   negatives
+         regulation_vs_scenario_1         z_rho        regulation, single state                    no regulation, single state
+         multiple_states_vs_scenario_1    z_rho        two states (each network)                   no regulation, single state
+         multiple_states_vs_single_state  z_rho_s      two states (each network)                   the same network, single state
+         regulation_two_states            z_rho_Delta  regulation, two states                      no regulation, two states
+         multiple_states_vs_single_state is also computed for the random-pair control (cells paired across clones).
+Input  : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
+         analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins.csv (random pairs)
+Output : plot_data/roc_summary.csv (positives, negatives, AUROC) and plot_data/roc_curves.csv (fpr, tpr; at most --max-points points per curve)
+Notes  : 70 parameter sets without a finished simulation (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
+Run    : python roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR] [--max-points 2000]
 """
 # %% Imports
 import sys
@@ -39,10 +27,18 @@ ALL_TOPOLOGIES = ["A_and_B", "A_to_B", "A_rep_B", "A_B"]
 
 
 # %% Functions
+def single(table):
+    """Rows of the single-state systems."""
+    return table.system == "single_state"
+
+
+def two(table):
+    """Rows of the two-state systems."""
+    return table.system == "two_state"
+
+
 def curve_definitions():
     """(panel, curve, score, positive mask function, negative mask function) of every ROC curve."""
-    single = lambda d: d.system == "single_state"
-    two = lambda d: d.system == "two_state"
     definitions = []
     for topology in REGULATED:                                                                   # regulation vs scenario 1
         definitions.append(("regulation_vs_scenario_1", topology, "z_rho", lambda d, t=topology: single(d) & (d.topology == t), lambda d: single(d) & (d.topology == "A_B")))
@@ -78,8 +74,6 @@ if __name__ == "__main__":
     sources = {"twins": pd.read_csv(args.twins)}                  # z-scores of the twin pairs; the random-pair control is added below if it exists
     if os.path.exists(args.random_pairs):
         sources["random_pairs"] = pd.read_csv(args.random_pairs)
-    # z_rho_delta, q_rho_delta, rho_delta renamed to z_rho_Delta, q_rho_Delta, rho_Delta: csvs written before the rename are read with the new names
-    sources = {name: frame.rename(columns=lambda c: c.replace("rho_delta", "rho_Delta")) for name, frame in sources.items()}
     summary, curves = [], []
     for panel, curve, score, positive_of, negative_of in curve_definitions():
         for source, data in sources.items():
@@ -93,6 +87,7 @@ if __name__ == "__main__":
             summary.append(dict(panel=panel, curve=curve, source=source, positives=int(positive.sum()), negatives=int(negative.sum()), AUROC=roc_auc_score(y, value)))
             fpr, tpr = thin(fpr, tpr, args.max_points)
             curves.append(pd.DataFrame(dict(panel=panel, curve=curve, source=source, fpr=fpr, tpr=tpr)))
+    os.makedirs(args.out_dir, exist_ok=True)
     pd.DataFrame(summary).to_csv(os.path.join(args.out_dir, "roc_summary.csv"), index=False)
     pd.concat(curves).to_csv(os.path.join(args.out_dir, "roc_curves.csv"), index=False)
     print(pd.DataFrame(summary).round(4).to_string(index=False))

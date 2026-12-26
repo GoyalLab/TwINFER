@@ -1,7 +1,7 @@
 """Settings of the six single-state / two-state simulation configurations of the heterogeneity_vs_regulation figure.
 
-Figure  : heterogeneity_vs_regulation. Used by `simulate_heterogeneity_and_regulation.py`, which runs them.
-Content : `get_base_configs()` returns the six configurations (a list of dictionaries, index = configuration number):
+Used by: simulate_systems.py, which sets the number of clones per system (12,000) and the output folder.
+Makes  : `get_base_configs()` returns the six configurations (a list of dictionaries, index = configuration number):
               0 A_B               no regulation, single state     parameter rows [0, 1]  (k_on 0.66)
               1 A_B_low_k_on      no regulation, low k_on         parameter rows [2, 2]  (k_on 0.12)
               2 A_B_high_k_on     no regulation, high k_on        parameter rows [3, 3]  (k_on 1.66)
@@ -9,10 +9,10 @@ Content : `get_base_configs()` returns the six configurations (a list of diction
               4 A_to_B_low_k_on   gene_1 -> gene_2, low k_on      parameter rows [2, 2]
               5 A_to_B_high_k_on  gene_1 -> gene_2, high k_on     parameter rows [3, 3]
           The two-state scenarios are formed later, in the analysis, by pairing a low_k_on and a high_k_on replicate.
-          Common settings: 6,000 cells before division (= 6,000 twin pairs), 1,000 h burn-in, twins simulated for 48 h after division
+          Common settings: 1,000 h burn-in, twins simulated for 48 h after division
           and sampled every hour, additive multiple-interaction model. Every key is explained in its comment.
-Inputs  : the connectivity matrices and median_parameter.csv, found in `path_to_input` (the input_folder of the figure).
-Usage   : from simulation_configs import get_base_configs
+Input  : the connectivity matrices and median_parameter.csv, found in `path_to_input` (simulation_example_input_data/ of the repository).
+Usage  : from simulation_configs import get_base_configs
           configs = get_base_configs(path_to_input, path_to_output, num_cores_available)
 """
 

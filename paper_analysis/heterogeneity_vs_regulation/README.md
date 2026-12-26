@@ -4,7 +4,7 @@ Two genes, A and B, simulated without regulation (A,B) and with regulation (A �
 (two states: 3,000 twin pairs from a low-k_on simulation pooled with 3,000 from a high-k_on simulation of the same replicate). Each simulated system has 12,000 clones, the budget of the two-time-point design: 3,000 twin clones at t1, 3,000 at t2 and 6,000 cross clones (1 : 1 : 2).
 For each scenario, 100 replicates are scored with `z_rho`, `z_rho_s` and `z_rho_Delta` (`twinfer.inference.covariance_decomposition_z_scores`) using only 3,000 twin pairs at t2 (20 h after division): a random subset of the first 6,000 clones of the system (for two states, of the pooled 3,000 low + 3,000 high).
 
-Outputs (in `final_plots/heterogeneity_vs_regulation/`): `z_rho_3000_twins_no_drift.pdf`, `z_rho_s_3000_twins_no_drift.pdf`, `z_rho_delta_3000_twins_no_drift.pdf`
+Outputs (in `final_plots/heterogeneity_vs_regulation/`): `z_rho_3000_twins.pdf`, `z_rho_s_3000_twins.pdf`, `z_rho_delta_3000_twins.pdf`
 (3,000 twin pairs at t2; the plot script's default `--n-twins 3000`).
 Part of this analysis lives with the extended figures (see "Extended figures built on this simulation" at the end).
 
@@ -18,8 +18,8 @@ Part of this analysis lives with the extended figures (see "Extended figures bui
 
 ```bash
 source env.sh
-python paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py
-python paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
 ```
 
 This reads `final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k/` (the stored simulations) and overwrites the stored z-score table.
@@ -32,27 +32,27 @@ source env.sh                                # after editing section A of env.sh
 # 1. simulations: edit simulation_code/simulation_settings.json first
 #    (input_dir, output_dir -- the last folder must be named merged_12k --, n_cells, n_systems, workers/cores)
 #    and the account/partition in the #SBATCH header of the launcher
-sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
+sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_systems.sbatch
 
 # 2. z-scores; --simulation-dir is the folder that CONTAINS merged_12k/ (the parent of output_dir)
-python paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py --simulation-dir <folder>
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py --simulation-dir $TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/simulation_data_regenerated
 
 # 3. plots
-python paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
 ```
 
 | Step | Script | Output |
 |---|---|---|
-| 1 | `simulation_code/simulate_12k_systems.py` (launched by `run_simulate_12k_systems.sbatch`; model in `simulation_configs.py`) | `<configuration>.tar.gz` for A_B, A_B_low_k_on, A_B_high_k_on, A_to_B, A_to_B_low_k_on, A_to_B_high_k_on: 100 systems of 12,000 clones each |
+| 1 | `simulation_code/simulate_systems.py` (launched by `run_simulate_systems.sbatch`; model in `simulation_configs.py`) | `<configuration>.tar.gz` for A_B, A_B_low_k_on, A_B_high_k_on, A_to_B, A_to_B_low_k_on, A_to_B_high_k_on: 100 systems of 12,000 clones each |
 | 2 | `analysis_code/twin_covariance_decomposition_z_scores.py` | `final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv` (one row per scenario × replicate × number of twin pairs; the plot uses N = 3000) |
 | 3 | `plot_code/plot_z_scores_twins.py` | the three PDFs above, and the plotted values in `final_figure_data/heterogeneity_vs_regulation/plot_data/3000_twins/` |
 
 Folders: data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/`
-(`input_folder/`, `simulation_data/`, `analysis_data/`, `plot_data/`); plots go to `$TWINFER_PROJECT_ROOT/final_plots/heterogeneity_vs_regulation/`.
+(`simulation_data/`, `analysis_data/`, `plot_data/`); plots go to `$TWINFER_PROJECT_ROOT/final_plots/heterogeneity_vs_regulation/`.
 The analysis and plot scripts take other paths as arguments (see their headers); the simulation reads its paths from `simulation_settings.json`.
 
 Notes:
-- If you change `n_systems` or `systems_per_task`, change `--array` in the launcher to match (6 configurations × ceil(n_systems / systems_per_task) tasks, minus 1). A resubmitted task skips the systems it already finished.
+- If you change `n_systems` or `systems_per_task`, change `--array` in the launcher to match (6 configurations × ceil(n_systems / systems_per_task) tasks, minus 1). A resubmitted task skips the systems and archives that are already finished.
 - Step 2 uses systems 0-99 by default (`--reps` to change).
 - The plot script plots N = 3000 twin pairs (`--n-twins`, default 3000).
 

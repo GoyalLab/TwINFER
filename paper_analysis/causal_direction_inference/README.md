@@ -8,64 +8,20 @@ Each system has 12,000 clones. The clones are split at random 1 : 1 : 2 into:
 - 3,000 twin pairs measured at t2 = 20 h;
 - 6,000 cross pairs, one sister measured at t1 and the other at t2.
 
-The cross pairs give the cross-time correlations ρ†(A(t1), B(t2)) and ρ†(B(t1), A(t2)). The direction test compares |ρ†| with the twin-shared
-correlation |ρ_s| at t2 (z_rho_dag_minus_rho_s). The twin pairs give the covariance decomposition z-scores of each time point (z_ρ, z_ρs, z_ρΔ).
-There are 100 systems per scenario.
-
-## Direction test: z = (|ρ†| - |ρ_s|) / jackknife standard error
-
-In the default `variance="exact"` mode, the ordinary cross-time score `z_dag = rho_dag * sqrt(M-1)`
-(M = number of cross-time clones) still uses the standard deviation `1/sqrt(M-1)`. For each direction the corrected score is
-`D / SE_JK(D)`, where `D = abs(rho_dag) - abs(rho_s_tb)`. We keep the split fixed and
-drop one distinct clone at a time from both estimates wherever it contributes.
-We recompute midranks, centering, normalization and both absolute values for every
-deletion. If n is the size of the union of the two groups, the squared SE is
-`(n-1)/n * sum((D_leave - mean(D_leave))**2)`. In the 12,000-clone split above,
-n = 9,000. The t1-only pairs do not enter D.
-
-For the overlapping parameter scan, a reused clone has one joint deletion. In
-the random-pair control, deleting an ID removes every matched row containing
-that ID, with the remaining matching held fixed. If a deletion makes a
-correlation undefined, the score is NaN. A zero SE also gives a NaN score.
-
-The `z_rho_dag_minus_rho_s_xy` and `_yx` score names are unchanged.
-`sigma_dir_xy` and `sigma_dir_yx` replace `cov_dir_xy` and `cov_dir_yx`.
-The benchmark exports use suffixes `12` and `21`. The legacy covariance and
-delta-method helpers remain available for reproducing older results.
-The signed bootstrap diagnostic `z_boot` and h-corrected `z_h` are separate statistics.
-The normal approximation can be unreliable when either correlation is close to zero.
-
-The standalone 6,000-clone runner recomputes the direction test from the original observations
-even when an older score table is supplied. Like the package, it defaults to
-ranking only twin pairs for the shared component. Use --include-singletons
-to include late cross sisters in the rank pool for that analysis and its
-auxiliary diagnostics. The 12,000-clone runner exports both directional SEs
-and scores from the same inference call.
-
-Recompute corrected-score tables before plotting. This includes downstream
-motif panels and any rankings that consume these columns. Use fresh output
-paths when a runner skips existing files. The standalone cross-time scores `z_dag` and
-the hESC L statistic require no change from this update.
-
-Run the direct deletion checks from the repository root.
-
-```bash
-cd package && python -m unittest -v tests.test_direction_jackknife
-```
+The cross pairs give the cross-time correlations ρ̂†(A(t1), B(t2)) and ρ̂†(B(t1), A(t2)); a link A → B appears in the first, B → A in the second.
+The twin pairs give the covariance decomposition z-scores of each time point (z_ρ̂, z_ρ̂s, z_ρ̂Δ). There are 100 systems per scenario.
 
 ## Folders
 
 | Folder | Script | Does |
 |---|---|---|
-| `simulation_code/` | `simulation_settings.json`, `simulation_configs.py`, `simulate_12k_systems.py`, `run_simulate_12k_systems.sbatch`, `README.md` | the four scenarios with a reverse or repressive link (A ⊣ B; A ⊣ B, B ⊣ A; A ⊣ B, B → A; A → B, B → A): 100 systems of 12,000 clones each, stored as `<scenario>.tar.gz`. A, B and A → B are the single-state simulations of `heterogeneity_vs_regulation`, linked into the same folder |
-| `analysis_code/` | `merged_replicates_12k.py` | z-scores and directed scores of every scenario and system → `analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv`, `directed_score_z_scores_12k.csv` |
-| | `cross_time_correlation_matrix_12k.py` | the 2 x 2 cross-time correlation matrix of every system → `analysis_data/merged_12k_100systems/cross_time_correlation_matrices_12k.csv` |
-| | `twin_cross_correlation_z_scores.py`, `directed_score_z_scores.py` | functions and settings used by the two scripts above (scenarios, file lookup, the reader of the 12,000-clone systems, the directed-score statistics) |
+| `simulation_code/` | `simulation_settings.json`, `simulation_configs.py`, `simulate_systems.py`, `run_simulate_systems.sbatch`, `README.md` | the four scenarios with a reverse or repressive link (A ⊣ B; A ⊣ B, B ⊣ A; A ⊣ B, B → A; A → B, B → A): 100 systems of 12,000 clones each, stored as `<scenario>.tar.gz`. A, B and A → B are the single-state simulations of `heterogeneity_vs_regulation`, linked into the same folder |
+| `analysis_code/` | `score_causal_scenarios.py` | z-scores of every scenario and system → `analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv` |
+| | `cross_time_correlation_matrices.py` | the 2 x 2 cross-time correlation matrix of every system → `analysis_data/merged_12k_100systems/cross_time_correlation_matrices_12k.csv` |
+| | `twin_cross_correlation_z_scores.py` | the scenarios and the reader of the 12,000-clone systems, used by the two scripts above |
 | `plot_code/` | `plot_z_scores_cross_correlation.py` | `z_rho_t2`, `z_rho_s_t2`, `z_rho_delta_t2`, `z_dagger` |
-| | `plot_cross_correlation_scores.py` | `rho_cross`, `rho_cross_minus_rho_s` |
-| | `plot_directed_score_z.py` | `z_rho_cross_minus_rho_s`, `z_signed_rho_cross_minus_rho_s` |
-| | `plot_scenario_and_direction_bars.py` | `scenario_and_direction_bars` (scenario calls and direction calls per scenario, threshold 1.96) |
-| | `plot_cross_time_correlation_matrices.py` | `matrix_<scenario>`, `matrix_directed_score_<scenario>`, `matrix_z_directed_score_<scenario>` and their colour bars |
+| | `plot_cross_correlation_scores.py` | `rho_cross` |
+| | `plot_cross_time_correlation_matrices.py` | `matrix_<scenario>` and `matrix_colour_bar` |
 
 Every plot script also writes the plotted values to `plot_data/12k_clones/`.
 
@@ -75,46 +31,53 @@ Under `$TWINFER_PROJECT_ROOT/final_figure_data/causal_direction_inference/`:
 
 | Folder | Content |
 |---|---|
-| `input_folder/` | connectivity matrices and `median_parameter.csv` of the simulations |
 | `simulation_data/merged_12k/<scenario>.tar.gz` | the 12,000-clone systems read by the analysis, all six scenarios. In the stored data of the figure, system p = 6,000-clone replicate 2p (clones 0-5999) followed by replicate 2p + 1 (clones 6000-11999); `simulation_code/` simulates 12,000-clone systems directly in the same layout |
-| `simulation_data/figure_3_1k/`, `simulation_data/figure_2_simulations_1000/` | the 6,000-clone replicates the stored systems were made from |
 | `analysis_data/merged_12k_100systems/` | the analysis tables |
 | `plot_data/12k_clones/` | the plotted values |
 
 Plots go to `$TWINFER_PROJECT_ROOT/final_plots/causal_direction_inference/12k_clones/`.
 
-## Run
+## Requirements
+
+- Python environment with `twinfer` installed.
+- `cp env.sh.example env.sh` in the repository root and set the two lines of its section A (`TWINFER_PROJECT_ROOT`, `TWINFER_PYTHON`).
+- Run every command from the repository root after `source env.sh`.
+- Only the simulations need a SLURM cluster.
+
+## Quick start: re-make the tables and plots from the stored simulations
 
 ```bash
-export TWINFER_PROJECT_ROOT=/path/to/project
-source env.sh                                   # from the repository root
+source env.sh
 PA=paper_analysis/causal_direction_inference
-F=$TWINFER_PROJECT_ROOT/final_figure_data/causal_direction_inference
-D=$F/analysis_data/merged_12k_100systems
-O=$TWINFER_PROJECT_ROOT/final_plots/causal_direction_inference/12k_clones
-P=$F/plot_data/12k_clones
 
-# 1. simulations (see simulation_code/README.md; edit simulation_code/simulation_settings.json first). Run the heterogeneity_vs_regulation simulations too:
-#    their A_B and A_to_B archives are linked into the same folder.
-sbatch $PA/simulation_code/run_simulate_12k_systems.sbatch
+# 1. tables (100 systems per scenario); this overwrites the stored tables
+$TWINFER_PYTHON $PA/analysis_code/score_causal_scenarios.py --jobs 8
+$TWINFER_PYTHON $PA/analysis_code/cross_time_correlation_matrices.py --jobs 8
 
-# 2. analysis (100 systems per scenario; the defaults are the figure's settings and read the stored systems;
-#    for a new simulation add --simulation-dir <folder that holds its merged_12k/ output folder>)
-python $PA/analysis_code/merged_replicates_12k.py --jobs 8
-python $PA/analysis_code/cross_time_correlation_matrix_12k.py --jobs 8
-
-# 3. plots (the script defaults are these tables and folders, so --data / --out-dir / --plot-data-dir can be left out; give them to plot another table)
-python $PA/plot_code/plot_z_scores_cross_correlation.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
-python $PA/plot_code/plot_cross_correlation_scores.py --data $D/twin_cross_correlation_z_scores_12k.csv --out-dir $O --plot-data-dir $P
-python $PA/plot_code/plot_directed_score_z.py --data $D/directed_score_z_scores_12k.csv --out-dir $O --plot-data-dir $P
-python $PA/plot_code/plot_scenario_and_direction_bars.py --data $D/twin_cross_correlation_z_scores_12k.csv \
-    --directed-data $D/directed_score_z_scores_12k.csv --out-dir $O --plot-data-dir $P
-python $PA/plot_code/plot_cross_time_correlation_matrices.py --data $D/cross_time_correlation_matrices_12k.csv \
-    --z-table $D/twin_cross_correlation_z_scores_12k.csv --directed-data $D/directed_score_z_scores_12k.csv --out-dir $O --plot-data-dir $P
+# 2. plots
+$TWINFER_PYTHON $PA/plot_code/plot_z_scores_cross_correlation.py
+$TWINFER_PYTHON $PA/plot_code/plot_cross_correlation_scores.py
+$TWINFER_PYTHON $PA/plot_code/plot_cross_time_correlation_matrices.py
 ```
 
-The analysis scripts read the 12,000-clone systems by default. For the stored data, `--source replicates` stacks replicates 2p and 2p + 1
-of the 6,000-clone files instead and gives the same tables.
+To re-make only the plots, skip step 1. Every plot script takes `--data`, `--out-dir` and `--plot-data-dir` for other tables or folders.
+
+## From scratch
+
+```bash
+source env.sh
+
+# 1. simulations (settings: simulation_code/simulation_settings.json of each folder; account and partition: the #SBATCH lines)
+sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_systems.sbatch     # A_B and A_to_B, linked into this figure's folder
+sbatch paper_analysis/causal_direction_inference/simulation_code/run_simulate_systems.sbatch      # the other four scenarios
+
+# 2. tables; --simulation-dir is the folder that CONTAINS merged_12k/ (the parent of output_dir in the settings)
+S=$TWINFER_PROJECT_ROOT/final_figure_data/causal_direction_inference/simulation_data_regenerated
+$TWINFER_PYTHON paper_analysis/causal_direction_inference/analysis_code/score_causal_scenarios.py --jobs 8 --simulation-dir $S
+$TWINFER_PYTHON paper_analysis/causal_direction_inference/analysis_code/cross_time_correlation_matrices.py --jobs 8 --simulation-dir $S
+
+# 3. plots: as in the quick start
+```
 
 ## Settings
 

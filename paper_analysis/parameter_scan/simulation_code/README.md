@@ -1,10 +1,10 @@
 # simulation_code: parameter_scan
 
-Simulations of the parameter scan: 25,000 parameter sets for each of four two-gene networks. Inputs are in `final_figure_data/parameter_scan/input_folder/` (parameter sheets, connectivity matrices) and outputs in `final_figure_data/parameter_scan/simulation_data/`, under the project folder (`TWINFER_PROJECT_ROOT`).
+Simulations of the parameter scan: 25,000 parameter sets for each of four two-gene networks. The parameter sheets are in `final_figure_data/parameter_scan/input_folder/`, the connectivity matrices in `simulation_example_input_data/` of the repository, and outputs in `final_figure_data/parameter_scan/simulation_data/`, under the project folder (`TWINFER_PROJECT_ROOT`).
 
 | File | Role |
 |---|---|
-| `parameter_generation_for_simulation.ipynb` | Makes the two parameter sheets (activation and repression): 25,000 Latin-hypercube sets (seed 42) × 3 genes. Six parameters per gene (pi_on, k_on, mRNA and protein half-life, k_prod_mRNA, k_prod_protein; log-uniform within the bounds given in the notebook) and a Hill coefficient and k_add for the links 1→2, 2→1, 1→3, 2→3 |
+| `parameter_generation_for_simulation.ipynb` | Makes the two parameter sheets (activation and repression): 25,000 Latin-hypercube sets (seed 42) × 3 genes. Six parameters per gene (pi_on, k_on, mRNA and protein half-life, k_prod_mRNA, k_prod_protein; log-uniform within the bounds given in the notebook) and a Hill coefficient and k_add for the links 1→2, 2→1, 1→3, 2→3. Writes them to `input_folder/`, where the launchers read them; existing sheets are never overwritten |
 | `run_gillespie_A_B.sh` | SLURM array, network A_B (no link), activation sheet |
 | `run_gillespie_A_to_B.sh` | network A_to_B (gene 1 → gene 2), activation sheet |
 | `run_gillespie_A_and_B.sh` | network A_and_B (gene 1 ↔ gene 2), repression sheet, 2,000 h burn-in |

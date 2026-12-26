@@ -11,8 +11,8 @@ Every configuration has 100 systems of 12,000 clones (the budget of the two-time
 |---|---|
 | `simulation_settings.json` | The settings to edit: input folder, output folder, clones per system, systems per configuration, systems per SLURM task, workers and cores |
 | `simulation_configs.py` | The model of the six configurations (`get_base_configs`) |
-| `simulate_12k_systems.py` | Simulates the systems of one SLURM task and packs a configuration's archive when its last system is done |
-| `run_simulate_12k_systems.sbatch` | SLURM array of all 60 tasks (6 configurations x 10 blocks of 10 systems); compute and disk in its header |
+| `simulate_systems.py` | Simulates the systems of one SLURM task and packs a configuration's archive when its last system is done |
+| `run_simulate_systems.sbatch` | SLURM array of all 60 tasks (6 configurations x 10 blocks of 10 systems); compute and disk in its header |
 
 Configurations: A_B, A_B_low_k_on, A_B_high_k_on, A_to_B, A_to_B_low_k_on, A_to_B_high_k_on.
 - A single-state scenario is one A_B or A_to_B system.
@@ -26,15 +26,15 @@ from `median_parameter.csv`:
 
 ## Inputs
 
-`final_figure_data/heterogeneity_vs_regulation/input_folder/` (`input_dir` in the settings files):
+`simulation_example_input_data/` in the repository root (`input_dir` in the settings file); nothing has to be copied:
 - connectivity matrices `connectivity_matrix_2_gene_no_interaction.txt`, `connectivity_matrix_A_B.txt`, `connectivity_matrix_A_to_B.txt`;
-- parameter sheet `median_parameter.csv`. Its rows 0-3 are the same as in `simulation_example_input_data/median_parameter.csv` of this repository.
+- parameter sheet `median_parameter.csv`. Rows 0-3 are used.
 
 ## Running
 
 ```bash
 # edit simulation_settings.json, then (from the repository root, after source env.sh)
-sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_12k_systems.sbatch
+sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_systems.sbatch
 ```
 
 Each task writes its systems to `<output_dir>/staging/<configuration>/system_<k>.csv` (kept) and skips systems that are already there, so

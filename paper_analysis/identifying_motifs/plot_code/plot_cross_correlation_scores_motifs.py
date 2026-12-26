@@ -1,43 +1,27 @@
-"""Box plots of the cross-time correlation scores for the three triplet motifs (fan-out, feed-forward loop, regulated mutual).
+"""Box plots of the cross-time correlations of the three motifs (fan-out, feed-forward loop, regulated mutual).
 
-Figure   : identifying_motifs (companion of plot_z_scores_motifs.py and of causal_direction_inference/plot_code/plot_cross_correlation_scores.py).
-           One box per motif and gene pair (1-2, 1-3, 2-3); xy (X(t1) vs Y(t2), X before Y in the pair label) solid, yx dashed; one colour per motif.
-Produces : rho_cross.pdf                     rho_dag_xy / rho_dag_yx, with dotted +-1.96/sqrt(N_cross - 1) lines (95% null range of a Spearman correlation)
-           rho_cross_minus_rho_s.pdf         |rho_dag| - |rho_s|, rho_s at t2 (zero line only)
-           test_rho_cross_plus_rho_delta.pdf TEST: |rho_dag| + |rho_Delta|, rho_Delta at t2 (zero line only)
-           z_rho_cross_minus_rho_s_h_corrected.pdf   z-score of |rho_dag| - |rho_s|: (|rho_dag| - |rho_s|) / sqrt((1 - rho_dag^2)^2 / (N_cross - 1)
-                                             + (1 - C^2)^2 (1 + h_x h_y) / (2 N_twins)), h_corrected_z of causal_direction_inference/analysis_code/
-                                             directed_score_z_scores.py (h_x, h_y = h_x_tb, h_y_tb; N_twins = N_b); not the jackknife direction test; dashed lines at +-1.96 (p < 0.05)
-Input    : analysis_data/twin_cross_correlation_z_scores_motifs.csv (6000 clones) or ..._motifs_12k.csv (12,000 clones, merged replicate pairs);
-           columns rho_dag_xy, rho_dag_yx, rho_s_tb, rho_Delta_tb, N_cross. No analysis is done here.
-Also saves the exact plotted values to plot_data/cross_correlation_scores_motifs_plot_data.csv (long format: motif, gene_pair, rep, statistic, value).
-Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), unfilled boxes without outliers.
-
-Variants : default folders are the 6k_clones ones; for 12,000 clones pass --data ..._motifs_12k.csv --out-dir final_plots/identifying_motifs/12k_clones --plot-data-dir final_figure_data/identifying_motifs/plot_data/12k_clones.
-Usage    : python plot_cross_correlation_scores_motifs.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+Makes  : rho_cross.pdf (rho_dag_xy, rho_dag_yx; dotted lines at +-1.96 / sqrt(N_cross - 1)) and rho_cross_minus_rho_s.pdf (|rho_dag| - |rho_s|, rho_s at t2).
+         One pair of boxes per motif and gene pair (1-2, 1-3, 2-3): xy = X(t1) with Y(t2) solid, yx = Y(t1) with X(t2) dashed; 100 systems.
+         Colour = true edge in that direction: blue activation, red repression, grey none.
+Input  : analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv, simulation_example_input_data/connectivity_matrix_<motif>.txt
+Output : final_plots/identifying_motifs/12k_clones/, and the plotted values in plot_data/12k_clones/cross_correlation_scores_motifs_plot_data.csv
+Run    : python plot_cross_correlation_scores_motifs.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 """
 # %% Imports
 import argparse
 import os
 import pathlib
+import sys
 
 import matplotlib
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
-
-import sys  # the z-score function is shared with causal_direction_inference
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "causal_direction_inference" / "analysis_code"))
-from directed_score_z_scores import h_corrected_z
 
 matplotlib.use("Agg")
+from paper_analysis.plot_helpers import figure_style as fs
 # %% Settings
-FONT_DIR = str(pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(FONT_DIR + font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif",
-                     "svg.fonttype": "none", "mathtext.fontset": "cm", "axes.labelsize": 18, "xtick.labelsize": 12, "ytick.labelsize": 12,
-                     "legend.fontsize": 12})
+fs.illustrator_style({"axes.labelsize": 18, "xtick.labelsize": 12, "ytick.labelsize": 12, "legend.fontsize": 12})
 
 MOTIFS = ["fan_out", "feed_forward", "mutual_regulation"]
 MOTIF_NAMES = ["Fan-out", "Feed-forward loop", "Regulated mutual"]
@@ -48,9 +32,9 @@ PAIR_LABELS = [r"$1,\ 2$", r"$1,\ 3$", r"$2,\ 3$"]
 project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 figure_data = os.path.join(project, "final_figure_data", "identifying_motifs")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores_motifs.csv"))
-ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "identifying_motifs", "6k_clones"))
-ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores_motifs_12k.csv"))
+ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "identifying_motifs", "12k_clones"))
+ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "12k_clones"))
 args = ap.parse_args()
 os.makedirs(args.out_dir, exist_ok=True)
 os.makedirs(args.plot_data_dir, exist_ok=True)
@@ -60,20 +44,11 @@ data["gene_pair"] = data["gene_x"].str.extract(r"gene_(\d)")[0] + "," + data["ge
 data["rho_cross_xy"], data["rho_cross_yx"] = data["rho_dag_xy"], data["rho_dag_yx"]
 for d in ("xy", "yx"):
     data[f"abs_rho_cross_{d}_minus_abs_rho_s"] = data[f"rho_dag_{d}"].abs() - data["rho_s_tb"].abs()
-    data[f"abs_rho_cross_{d}_plus_abs_rho_Delta"] = data[f"rho_dag_{d}"].abs() + data["rho_Delta_tb"].abs()
-    # z-score of |rho_cross| - |rho_s| with the h-corrected formula of causal_direction_inference (z_h; the direction test itself uses a jackknife standard error)
-    data[f"z_abs_rho_cross_{d}_minus_abs_rho_s"] = [h_corrected_z(r, C, hx, hy, nc, nt)[2] for r, C, hx, hy, nc, nt in
-                                                    zip(data[f"rho_dag_{d}"], data["rho_s_tb"], data["h_x_tb"], data["h_y_tb"], data["N_cross"], data["N_b"])]
-N_CROSS = int(data["N_cross"].median())           # cross-group pairs (3000 at 6000 clones, 6000 at 12,000 clones)
+N_CROSS = int(data["N_cross"].median())           # cross pairs per system
 THRESHOLD = 1.96 / (N_CROSS - 1) ** 0.5
 PLOTS = {"rho_cross": (["rho_cross_xy", "rho_cross_yx"], r"cross-time correlation $\hat{\rho}^{\dagger}$", "rho_cross.pdf"),
          "minus": (["abs_rho_cross_xy_minus_abs_rho_s", "abs_rho_cross_yx_minus_abs_rho_s"],
-                   r"$|\hat{\rho}^{\dagger}| - |\hat{\rho}_s|$", "rho_cross_minus_rho_s.pdf"),
-         "plus": (["abs_rho_cross_xy_plus_abs_rho_Delta", "abs_rho_cross_yx_plus_abs_rho_Delta"],
-                  r"$|\hat{\rho}^{\dagger}| + |\hat{\rho}_\Delta|$ (test)", "test_rho_cross_plus_rho_delta.pdf"),
-         "z_minus": (["z_abs_rho_cross_xy_minus_abs_rho_s", "z_abs_rho_cross_yx_minus_abs_rho_s"],
-                     r"$z$-score of $|\hat{\rho}^{\dagger}| - |\hat{\rho}_s|$", "z_rho_cross_minus_rho_s_h_corrected.pdf")}
-Z_THRESHOLD = 1.96  # z plot: dashed lines at +-1.96 (p < 0.05 two-sided)
+                   r"$|\hat{\rho}^{\dagger}| - |\hat{\rho}_s|$", "rho_cross_minus_rho_s.pdf")}
 used = [c for columns, _, _ in PLOTS.values() for c in columns]
 data.melt(id_vars=["motif", "gene_pair", "rep"], value_vars=used, var_name="statistic", value_name="value").to_csv(
     os.path.join(args.plot_data_dir, "cross_correlation_scores_motifs_plot_data.csv"), index=False)       # exactly what is plotted
@@ -99,12 +74,10 @@ def style_box(box, i, colour, dashed=False):
         line.set_linewidth(2)
 
 
-# (user) boxes coloured by the TRUE edge of that direction (blue activation, red repression, grey no edge) instead of the motif colour;
-# xy of (gene_x, gene_y) = gene_x(t1) -> gene_y(t2); wiring = the connectivity matrices the motifs were simulated with (rows = regulator).
-import numpy as np
+# colour of the true edge of a direction, read from the connectivity matrices the motifs were simulated with (rows = regulator)
 # %% Run
 ACTIVATION, REPRESSION, NO_EDGE = "#2c52a0", "#d03031", "#8C8C8C"
-CONNECTIVITY_DIR = pathlib.Path(__file__).resolve().parents[5] / "final_figure_data" / "identifying_motifs" / "input_folder"
+CONNECTIVITY_DIR = pathlib.Path(__file__).resolve().parents[3] / "simulation_example_input_data"
 WIRING = {m: np.loadtxt(CONNECTIVITY_DIR / f"connectivity_matrix_{m}.txt", delimiter=",") for m in MOTIFS}
 
 
@@ -122,11 +95,7 @@ for name, (columns, ylabel, pdf_name) in PLOTS.items():
     fig, ax = plt.subplots(figsize=(13, 6))
     ax.set_facecolor("none")
     fig.patch.set_alpha(0)
-    if name == "z_minus":
-        for sign in (1, -1):
-            ax.axhline(sign * Z_THRESHOLD, linestyle="--", color="black", linewidth=1, alpha=0.7, dashes=(12, 4))
-    else:
-        ax.axhline(0, linestyle="--", color="black", linewidth=1, alpha=0.7, dashes=(12, 4))
+    ax.axhline(0, linestyle="--", color="black", linewidth=1, alpha=0.7, dashes=(12, 4))
     if name == "rho_cross":
         for sign in (1, -1):
             ax.axhline(sign * THRESHOLD, linestyle=":", color="black", linewidth=1, alpha=0.7)

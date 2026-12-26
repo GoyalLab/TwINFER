@@ -1,27 +1,25 @@
 """Settings of the three triplet motifs of the identifying_motifs figure (Figure 2).
 
-Figure  : identifying_motifs. Used by `simulate_12k_systems.py`, which runs them.
-Origin  : the settings of the figure's three motif configurations (earlier 6,000-clone simulations), written out here so they can be
-          imported; only n_cells and the output folder are parameters.
-Content : `get_base_configs` returns the three configurations (index = configuration number):
+Used by: simulate_systems.py, which sets the number of clones per system (12,000) and the output folder.
+Makes  : `get_base_configs` returns the three configurations (index = configuration number):
               0 fan_out            1 -> 2, 1 -> 3                     connectivity_matrix_fan_out.txt
               1 feed_forward       1 -> 2, 1 -> 3, 2 -> 3             connectivity_matrix_feed_forward.txt
               2 mutual_regulation  1 -> 2, 1 -> 3, 2 -> 3, 3 -> 2     connectivity_matrix_mutual_regulation.txt
-              3 fan_in             1 -> 3, 2 -> 3                     connectivity_matrix_fan_in.txt   ( not in the figure)
+              3 fan_in             1 -> 3, 2 -> 3                     connectivity_matrix_fan_in.txt   (extended_figures/comparison_fan_in)
           Common settings: parameter row 0 of median_parameter.csv for all three genes, 6,000 h burn-in, twins simulated for 48 h after
           division and sampled hourly, additive model for genes with several regulators.
-Inputs  : the connectivity matrices and median_parameter.csv in `path_to_input` (final_figure_data/identifying_motifs/input_folder/).
-Usage   : from simulation_configs import get_base_configs
+Input  : the connectivity matrices and median_parameter.csv in `path_to_input` (simulation_example_input_data/ of the repository).
+Usage  : from simulation_configs import get_base_configs
           configs = get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells=12000)
 """
 
 # %% Settings
-MOTIFS = [                                      # (name = archive name of the analysis, connectivity matrix, type string of simulate_1k.py)
-    ("fan_out", "connectivity_matrix_fan_out.txt", "Fan_out"),
-    ("feed_forward", "connectivity_matrix_feed_forward.txt", "Feed_forward"),
-    ("mutual_regulation", "connectivity_matrix_mutual_regulation.txt", "Mutual_regulation"),
+MOTIFS = [                                      # (name = archive name of the analysis, connectivity matrix)
+    ("fan_out", "connectivity_matrix_fan_out.txt"),
+    ("feed_forward", "connectivity_matrix_feed_forward.txt"),
+    ("mutual_regulation", "connectivity_matrix_mutual_regulation.txt"),
     # fan-in (1 -> 3, 2 -> 3): not in the figure; same model as the other three (row 0, 6,000 h burn-in, additive)
-    ("fan_in", "connectivity_matrix_fan_in.txt", "Fan_in"),
+    ("fan_in", "connectivity_matrix_fan_in.txt"),
 ]
 
 
@@ -41,10 +39,9 @@ def get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells
             "log_file": f"{path_to_output}/figure_4.log",                 # Log file
             "log_pi_on": False,
             "type": name,                                                 # Motif name (part of the file name)
-            "type_simulate_1k": type_1k,                                  # The type string of simulate_1k.py (documentation only)
             "multiple_interaction_type": "additive",
             "number_of_parallel_parameters": 1,                           # Parameter sets run in parallel
             "number_of_cores_per_parameter": num_cores_available,         # numba threads per simulation
         }
-        for name, matrix, type_1k in MOTIFS
+        for name, matrix in MOTIFS
     ]

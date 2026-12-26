@@ -1,19 +1,15 @@
-"""Box plots of the twin z-scores and the cross-time z-scores for the three triplet motifs (fan-out, feed-forward loop, regulated mutual).
+"""Box plots of the z-scores of the three motifs (fan-out, feed-forward loop, regulated mutual); genes 1, 2, 3 are called Z, X, Y.
 
-Figure   : identifying_motifs. One box per motif and gene pair (1-2, 1-3, 2-3), 100 replicates; one colour per motif.
-Produces : z_rho_t2.pdf, z_rho_s_t2.pdf, z_rho_delta_t2.pdf  (twin statistics at t2 = 20 h),
-           z_dagger.pdf  (cross-time z-scores: solid boxes z_dag_xy = X(t1) vs Y(t2), dashed boxes z_dag_yx = Y(t1) vs X(t2), X before Y in the pair label).
-Input    : analysis_data/twin_cross_correlation_z_scores_motifs.csv (made by analysis_code/twin_cross_correlation_z_scores_motifs.py). No analysis is done here.
-Also saves the exact plotted values to plot_data/<variant>/z_scores_motifs_plot_data.csv (long format: motif, gene_pair, rep, statistic, value).
-Y axes   : z_rho and z_rho_s share the same y-axis limits.
-Style    : same as causal_direction_inference (Illustrator-editable: Arial, cm math, fonttype 42, no clips/masks, transparent PDF), unfilled boxes without
-           outliers, dashed lines at +-1.96.
-
-All clones: --all-clones reads analysis_data/twin_z_scores_motifs_all_clones.csv (all 6000 twin pairs at t2) and draws only z_rho, z_rho_s, z_rho_Delta
-           into DIR (default final_plots/identifying_motifs/6k_all_clones; for the 12,000-clone version pass --data twin_z_scores_motifs_all_clones_12k.csv and the 12k_all_clones folders).
-Variant folders: 6k_clones, 12k_clones, 6k_all_clones, 12k_all_clones under final_plots/identifying_motifs and final_figure_data/identifying_motifs/plot_data; default is 6k_clones (6k_all_clones with --all-clones).
-
-Usage    : python plot_z_scores_motifs.py [--all-clones] [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+Makes  : z_rho_t2, z_rho_s_t2, z_rho_delta_t2 and rho_t2, rho_s_t2, rho_delta_t2 (twin pairs at t2 = 20 h)
+         z_dagger                       cross-time z-scores
+         z_rho_cross_minus_rho_s        direction score: z-score of |rho_dag| - |rho_s|
+         z_direction_and_sign           the same with the sign of rho_dag
+         z_rho_and_direction_XY         z_rho and the signed direction score of the pair X,Y; ..._two_panels: the same in two panels
+         One box per motif, gene pair and direction, 100 systems.
+Input  : analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv, simulation_example_input_data/connectivity_matrix_<motif>.txt
+Output : final_plots/identifying_motifs/12k_clones/, and the plotted values in plot_data/12k_clones/
+Run    : python plot_z_scores_motifs.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+         --all-clones plots z_rho, z_rho_s, z_rho_Delta of all 12,000 twin pairs at t2 (twin_z_scores_motifs_all_clones_12k.csv) into 12k_all_clones/
 """
 # %% Imports
 import sys
@@ -27,21 +23,15 @@ import pandas as pd
 
 matplotlib.use("Agg")                                   # draw to files only, no display needed
 from paper_analysis.plot_helpers import figure_style as fs
-from paper_analysis.plot_helpers.figure_style import content_box, pdf_width, save_checked
+from paper_analysis.plot_helpers.figure_style import content_box
 fs.illustrator_style({"axes.labelsize": 18, "xtick.labelsize": 12, "ytick.labelsize": 12, "legend.fontsize": 12})
 
 # %% Settings
 THRESHOLD = 1.96                                  # dashed lines at +-THRESHOLD
 MOTIFS = ["fan_out", "feed_forward", "mutual_regulation"]
 MOTIF_NAMES = ["Fan-out", "Feed-forward loop", "Regulated mutual"]
-COLOURS = ["#2a6fb0", "#ee8d39", "#7b4fa3"]
 PAIRS = [("gene_1_mRNA", "gene_2_mRNA"), ("gene_1_mRNA", "gene_3_mRNA"), ("gene_2_mRNA", "gene_3_mRNA")]
-PAIR_LABELS = [r"$1,\ 2$", r"$1,\ 3$", r"$2,\ 3$"]
-# plot name -> (columns drawn, y label, pdf name); two columns = solid (first) and dashed (second) boxes
-PLOTS = {"z_rho": (["z_rho_tb"], r"$z$-score of expression correlation $z_\rho$", "z_rho_t2.pdf"),
-         "z_rho_s": (["z_rho_s_tb"], r"$z$-score of twin-shared correlation $z_{\rho_s}$", "z_rho_s_t2.pdf"),
-         "z_rho_Delta": (["z_rho_Delta_tb"], r"$z$-score of twin-difference correlation $z_{\hat{\rho}_\Delta}$", "z_rho_delta_t2.pdf"),
-         "z_dagger": (["z_dag_xy", "z_dag_yx"], r"$z$-score of cross-time correlation $z_{\rho^\dagger}$", "z_dagger.pdf")}
+TWIN_COLUMNS = ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx"]      # z-scores saved with the plots
 SHARED_YLIM = ("z_rho", "z_rho_s")                  # statistics drawn with the same y-axis limits
 
 project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
@@ -49,47 +39,46 @@ figure_data = os.path.join(project, "final_figure_data", "identifying_motifs")
 ap = argparse.ArgumentParser()
 ap.add_argument("--all-clones", action="store_true")
 ap.add_argument("--data", default=None)
-ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "identifying_motifs", "6k_clones"))
-ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "6k_clones"))
+ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "identifying_motifs", "12k_clones"))
+ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "12k_clones"))
 args = ap.parse_args()
-SUFFIX, TAG = "_tb", ""
-if args.all_clones:                               # all 6000 twin pairs at t2: single-time-point table has no suffix
-    SUFFIX, TAG = "", ""
-    PLOTS = {k: ([c.replace("_tb", "") for c in cols], yl, pn) for k, (cols, yl, pn) in PLOTS.items() if k != "z_dagger"}
-    if args.out_dir.endswith("6k_clones"):          # default folders -> the all-clones variant
-        args.out_dir = args.out_dir[:-len("6k_clones")] + "6k_all_clones"
-    if args.plot_data_dir.endswith("6k_clones"):
-        args.plot_data_dir = args.plot_data_dir[:-len("6k_clones")] + "6k_all_clones"
-args.data = args.data or os.path.join(figure_data, "analysis_data", "twin_z_scores_motifs_all_clones.csv" if args.all_clones else "twin_cross_correlation_z_scores_motifs.csv")
+if args.all_clones:                               # all 12,000 twin pairs at t2: single-time-point table has no suffix
+    TWIN_COLUMNS = [c.replace("_tb", "") for c in TWIN_COLUMNS if not c.startswith("z_dag")]
+    if args.out_dir.endswith("12k_clones"):          # default folders -> the all-clones variant
+        args.out_dir = args.out_dir[:-len("12k_clones")] + "12k_all_clones"
+    if args.plot_data_dir.endswith("12k_clones"):
+        args.plot_data_dir = args.plot_data_dir[:-len("12k_clones")] + "12k_all_clones"
+args.data = args.data or os.path.join(figure_data, "analysis_data", "twin_z_scores_motifs_all_clones_12k.csv" if args.all_clones else "twin_cross_correlation_z_scores_motifs_12k.csv")
 os.makedirs(args.out_dir, exist_ok=True)
 os.makedirs(args.plot_data_dir, exist_ok=True)
 
 data = pd.read_csv(args.data)
 data["gene_pair"] = data["gene_x"].str.extract(r"gene_(\d)")[0] + "," + data["gene_y"].str.extract(r"gene_(\d)")[0]
-used = sorted({c for columns, _, _ in PLOTS.values() for c in columns})
-long = data.melt(id_vars=["motif", "gene_pair", "rep"], value_vars=used, var_name="statistic", value_name="value")
-long.to_csv(os.path.join(args.plot_data_dir, f"z_scores_motifs{TAG}_plot_data.csv"), index=False)        # exactly what is plotted
-
-#     box["boxes"][i].set_facecolor("none")
-#     box["boxes"][i].set_edgecolor(colour)
-#     box["boxes"][i].set_linewidth(2)
-#         box["boxes"][i].set_linestyle("--")
-#     box["medians"][i].set_color(colour)
-#     box["medians"][i].set_linewidth(2)
+long = data.melt(id_vars=["motif", "gene_pair", "rep"], value_vars=sorted(TWIN_COLUMNS), var_name="statistic", value_name="value")
+long.to_csv(os.path.join(args.plot_data_dir, "z_scores_motifs_plot_data.csv"), index=False)        # exactly what is plotted
 
 
-# # box position: motifs are groups of three pairs with a gap between the groups
-# # (user) direction-and-sign plot: boxes coloured by the TRUE edge, not by significance: blue = activation edge, red = repression edge,
+# direction-and-sign plot: boxes coloured by the TRUE edge, not by significance: blue = activation edge, red = repression edge,
 # grey = no edge in that direction. xy of the pair (gene_x, gene_y) = gene_x(t1) -> gene_y(t2). The wiring is read from the connectivity matrices
-# the motifs were simulated with (rows = regulator, columns = target; final_figure_data/identifying_motifs/input_folder/connectivity_matrix_<motif>.txt).
+# the motifs were simulated with (rows = regulator, columns = target; simulation_example_input_data/connectivity_matrix_<motif>.txt).
 import numpy as np
 TRUE_EDGE_PLOTS = {"z_rho_Delta", "z_dagger", "z_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s_signed"}   # z_rho_Delta (one box per pair): edge in either direction
-CONNECTIVITY_DIR = pathlib.Path(__file__).resolve().parents[5] / "final_figure_data" / "identifying_motifs" / "input_folder"
+CONNECTIVITY_DIR = pathlib.Path(__file__).resolve().parents[3] / "simulation_example_input_data"
 WIRING = {m: np.loadtxt(CONNECTIVITY_DIR / f"connectivity_matrix_{m}.txt", delimiter=",") for m in MOTIFS}
-gene_index = lambda gene: int(gene.split("_")[1]) - 1                  # gene_2_mRNA -> 1
 
 
 # %% Functions
+def gene_index(gene):
+    """Position of a gene in the connectivity matrix, counted from 0 (gene_2_mRNA -> 1)."""
+    return int(gene.split("_")[1]) - 1
+
+
+def has_edge(m, direction):
+    """True if motif ``m`` has the edge X -> Y (direction "xy") or Y -> X ("yx"); X = gene 2, Y = gene 3."""
+    regulator, target = (1, 2) if direction == "xy" else (2, 1)
+    return WIRING[MOTIFS[m]][regulator, target] != 0
+
+
 def true_edge_colour(m, q, direction):
     """Colour of the true edge between the pair ``q`` in motif ``m`` (direction xy, yx or either): activation, repression or not significant."""
     x, y = gene_index(PAIRS[q][0]), gene_index(PAIRS[q][1])
@@ -98,53 +87,36 @@ def true_edge_colour(m, q, direction):
     return ACTIVATION if w > 0 else (REPRESSION if w < 0 else NOT_SIGNIFICANT)
 
 # %% Run
-# (user) genes renamed for the paper: gene 1 = Z, gene 2 = X, gene 3 = Y. Each true edge has its own colour (regulator, target -> colour),
-# used for every box of that direction in EDGE_COLOUR_PLOTS (grey = no edge in that direction); z_rho and z_rho_s boxes neutral (NEUTRAL_PLOTS).
+# genes renamed for the paper: gene 1 = Z, gene 2 = X, gene 3 = Y. Each true edge has its own colour (regulator, target -> colour),
+# used for every box of that direction in EDGE_COLOUR_PLOTS and SYMMETRIC_PLOTS.
 GENE_NAMES = {1: "Z", 2: "X", 3: "Y"}
 PAIR_LABELS_ZXY = [f"{GENE_NAMES[gene_index(a) + 1]},{GENE_NAMES[gene_index(b) + 1]}" for a, b in PAIRS]   # Z,X / Z,Y / X,Y
 EDGE_COLOURS = {(0, 1): "#0274b3", (0, 2): "#e6a025", (1, 2): "#d26127", (2, 1): "#029d74"}   # Z->X, Z->Y, X->Y, Y->X
-NO_EDGE_COLOUR, NEUTRAL_COLOUR = "#8C8C8C", "#000000"
+NO_EDGE_COLOUR = "#8C8C8C"
 EDGE_COLOUR_PLOTS = {"z_dagger", "z_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s_signed"}
-NEUTRAL_PLOTS = set()
 SYMMETRIC_PLOTS = {"z_rho", "z_rho_s"}              # one box for Z,X (Z->X colour) and Z,Y (Z->Y colour), two identical boxes for X,Y (X->Y, Y->X colours)
-NO_LEGEND_PLOTS = {"z_dagger", "z_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s_signed"}          # (user) no direction legend: solid = first gene of the pair at t1, dotted = reverse
+NO_LEGEND_PLOTS = {"z_dagger", "z_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s_signed"}          # no direction legend: solid = first gene of the pair at t1, dotted = reverse
 
 
-ONE_WAY_PAIRS = {0, 1}  # (user) pairs Z,X and Z,Y: only the Z -> X / Z -> Y direction is drawn
+ONE_WAY_PAIRS = {0, 1}  # pairs Z,X and Z,Y: only the Z -> X / Z -> Y direction is drawn
 
 
 def direction_colour(m, q, direction):
-    """(user) colour of the direction regulator -> target itself (Z->X, Z->Y, X->Y, Y->X), also where the motif has no such edge."""
+    """colour of the direction regulator -> target itself (Z->X, Z->Y, X->Y, Y->X), also where the motif has no such edge."""
     x, y = gene_index(PAIRS[q][0]), gene_index(PAIRS[q][1])
     return EDGE_COLOURS.get((x, y) if direction == "xy" else (y, x), NO_EDGE_COLOUR)
 
 
-def edge_colour(m, q, direction):
-    """Colour of the edge regulator -> target of this direction ("xy" = gene_x(t1) -> gene_y(t2)), grey when the motif has no such edge."""
-    x, y = gene_index(PAIRS[q][0]), gene_index(PAIRS[q][1])
-    regulator, target = (x, y) if direction == "xy" else (y, x)
-    return EDGE_COLOURS.get((regulator, target), NO_EDGE_COLOUR) if WIRING[MOTIFS[m]][regulator, target] != 0 else NO_EDGE_COLOUR
-
-
 cells = [(m, p) for m in range(len(MOTIFS)) for p in range(len(PAIRS))]
 
-# # z_rho and z_rho_s are drawn on the same y-axis limits (the union of the two automatic ranges)
-
-
-# ================================================================================================================================
-# PAPER STYLE (user): every plot its own PDF; Arial (X / A / B as text, only the arrow glyphs from Computer Modern), axis labels
-# and tick numbers 8 pt, legend 6 pt (nothing below 6 pt, checked), every line 0.5 pt. Box plots: BOX_WIDTH_PT wide including all text
-# (measured on the written PDF), axes BOX_AXES_H_PT high, legend above the axes. Matrices: the 2 x 2 square is MATRIX_PT.
-# ================================================================================================================================
 import io
 import re
 from matplotlib.lines import Line2D
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6, "legend.title_fontsize": 6,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2,
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "axes.labelpad": 2, "lines.linewidth": 0.5, "patch.linewidth": 0.5})
-LINE_PT, BOX_WIDTH_PT, BOX_AXES_H_PT, MATRIX_PT = 0.5, 220, 110, 43
+LINE_PT, BOX_WIDTH_PT, BOX_AXES_H_PT = 0.5, 220, 110
 PAPER_MOTIF_NAMES = ["Fan-out", "Feed-forward\nloop", "Regulated\nmutual"]  # two lines: one line overlaps at 220 pt
-PAPER_LABELS = ["A, B", r"A$\rightarrow$B", r"A$\dashv$B", "A$\\dashv$B\nB$\\dashv$A", "A$\\dashv$B\nB$\\rightarrow$A", "A$\\rightarrow$B\nB$\\rightarrow$A"]
 DIRECTION_NAMES = [r"X(t$_\mathregular{1}$)$\rightarrow$Y(t$_\mathregular{2}$)", r"Y(t$_\mathregular{1}$)$\rightarrow$X(t$_\mathregular{2}$)"]
 
 
@@ -156,11 +128,6 @@ def paper_box(box, i, colour, dashed=False):
     fs.paper_box(box, i, colour, dashed, line_pt=LINE_PT)
 
 
-def paper_axes(ax, ylabel):
-    """Axes of the box-plot row (paper_analysis.plot_helpers.figure_style.style_box_axes)."""
-    fs.style_box_axes(ax, ylabel, PAPER_LABELS)
-
-
 def direction_legend(ax, names=DIRECTION_NAMES):
     """Solid = first direction, dotted = second; one row above the axes (paper_analysis.plot_helpers.figure_style.direction_legend)."""
     fs.direction_legend(ax, names, line_pt=LINE_PT)
@@ -169,10 +136,7 @@ def direction_legend(ax, names=DIRECTION_NAMES):
 finish = fs.save_checked
 
 
-#     """Axes BOX_AXES_H_PT high; the axes width is corrected until the written PDF is BOX_WIDTH_PT wide."""
-
-
-BOX_TOTAL_H_PT = 110  # (user) total PDF height incl. all text (None = axes BOX_AXES_H_PT high)
+BOX_TOTAL_H_PT = 110  # total PDF height incl. all text (None = axes BOX_AXES_H_PT high)
 
 
 def pdf_size(fig):
@@ -205,11 +169,21 @@ def save_box_plot(fig, ax, path):
 import numpy as np
 # Box colour as in causal_direction_inference: blue = median significantly positive, red = significantly negative, grey = not significant (|median z| <= 1.96); second direction dotted.
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"
-sign_colour = lambda median: ACTIVATION if median > THRESHOLD else (REPRESSION if median < -THRESHOLD else NOT_SIGNIFICANT)
-PAPER_PLOTS = {"z_rho": (["z_rho_tb"], "$z$-score of expression\ncorrelation $z_\\rho$", "z_rho_t2.pdf"),
-               "z_rho_s": (["z_rho_s_tb"], "$z$-score of twin-shared\ncorrelation $z_{\\rho_s}$", "z_rho_s_t2.pdf"),
+
+
+def sign_colour(median):
+    """Box colour: blue if the median z-score is significantly positive, red if significantly negative, grey otherwise."""
+    if median > THRESHOLD:
+        return ACTIVATION
+    if median < -THRESHOLD:
+        return REPRESSION
+    return NOT_SIGNIFICANT
+
+
+PAPER_PLOTS = {"z_rho": (["z_rho_tb"], "$z$-score of expression\ncorrelation $z_{\\hat{\\rho}}$", "z_rho_t2.pdf"),
+               "z_rho_s": (["z_rho_s_tb"], "$z$-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_t2.pdf"),
                "z_rho_Delta": (["z_rho_Delta_tb"], "$z$-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_t2.pdf"),
-               "z_dagger": (["z_dag_xy", "z_dag_yx"], "$z$-score of cross-time\ncorrelation $z_{\\rho^\\dagger}$", "z_dagger.pdf")}
+               "z_dagger": (["z_dag_xy", "z_dag_yx"], "$z$-score of cross-time\ncorrelation $z_{\\hat{\\rho}^\\dagger}$", "z_dagger.pdf")}
 if args.all_clones:
     PAPER_PLOTS = {k: ([c.replace("_tb", "") for c in v[0]], v[1], v[2]) for k, v in PAPER_PLOTS.items() if k != "z_dagger"}
 if "z_rho_dag_minus_rho_s_xy" in data:                                   # direction test (z_rho_dag_minus_rho_s of |rho_cross| - |rho_s|) and the same z with the sign of rho_cross
@@ -219,7 +193,7 @@ if "z_rho_dag_minus_rho_s_xy" in data:                                   # direc
     PAPER_PLOTS["z_rho_dag_minus_rho_s_signed"] = (["z_rho_dag_minus_rho_s_signed_xy", "z_rho_dag_minus_rho_s_signed_yx"], "direction and sign:\n$\\mathrm{sign}(\\hat{\\rho}^{\\dagger})\\;z(|\\hat{\\rho}^{\\dagger}| - |\\hat{\\rho}_s|)$", "z_direction_and_sign.pdf")
     data.melt(id_vars=["motif", "gene_pair", "rep"], value_vars=["z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx", "z_rho_dag_minus_rho_s_signed_xy", "z_rho_dag_minus_rho_s_signed_yx"], var_name="statistic", value_name="value").to_csv(
         os.path.join(args.plot_data_dir, "z_direction_motifs_plot_data.csv"), index=False)
-# (user) the raw correlations at t2 as well: rho_t2.pdf, rho_s_t2.pdf, rho_delta_t2.pdf (same style; dashed line at 0 instead of +-1.96).
+# the raw correlations at t2 as well: rho_t2.pdf, rho_s_t2.pdf, rho_delta_t2.pdf (same style; dashed line at 0 instead of +-1.96).
 # Colours as in the z plots: rho and rho_s by the significance of their z-score (median z_rho_tb / z_rho_s_tb), rho_Delta by the true edge.
 RAW_PLOTS = {}
 if not args.all_clones:
@@ -239,11 +213,11 @@ for name, (columns, ylabel, pdf_name) in PAPER_PLOTS.items():
     fig.patch.set_alpha(0)
     for y in ((0,) if name in RAW_PLOTS else (THRESHOLD, -THRESHOLD)):
         ax.axhline(y, linestyle="--", color="black", linewidth=LINE_PT, alpha=0.7, dashes=(6, 2))
-    if name in SYMMETRIC_PLOTS:  # (user) z_rho / z_rho_s: the same values drawn as both directions
+    if name in SYMMETRIC_PLOTS:  # z_rho / z_rho_s: the same values drawn as both directions
         columns = columns * 2
     for k, column in enumerate(columns):
         shift = 0 if len(columns) == 1 else (-0.24 if k == 0 else 0.24)
-        # (user) direction plots: Z,X and Z,Y show only Z->X / Z->Y (centred), no reverse box; `draw` = the cells drawn for this column
+        # direction plots: Z,X and Z,Y show only Z->X / Z->Y (centred), no reverse box; `draw` = the cells drawn for this column
         one_way = name in (EDGE_COLOUR_PLOTS | SYMMETRIC_PLOTS) and len(columns) == 2
         draw = [i for i, (m, q) in enumerate(cells) if not (one_way and k == 1 and q in ONE_WAY_PAIRS)]
         values = [data.loc[(data.motif == MOTIFS[m]) & (data.gene_x == PAIRS[q][0]) & (data.gene_y == PAIRS[q][1]), column].dropna().values for m, q in cells]
@@ -257,10 +231,8 @@ for name, (columns, ylabel, pdf_name) in PAPER_PLOTS.items():
                 m_, q_ = cells[i]
                 z_ = data.loc[(data.motif == MOTIFS[m_]) & (data.gene_x == PAIRS[q_][0]) & (data.gene_y == PAIRS[q_][1]), RAW_PLOTS[name][3]].dropna().values
                 colour = sign_colour(np.median(z_))
-            if name in EDGE_COLOUR_PLOTS or name in SYMMETRIC_PLOTS:  # (user) one colour per direction, whether or not the motif has that edge
+            if name in EDGE_COLOUR_PLOTS or name in SYMMETRIC_PLOTS:  # one colour per direction, whether or not the motif has that edge
                 colour = direction_colour(*cells[i], ("xy", "yx")[k])
-            elif name in NEUTRAL_PLOTS:
-                colour = NEUTRAL_COLOUR
             paper_box(box, j, colour, dashed=(k == 1 and name not in EDGE_COLOUR_PLOTS | SYMMETRIC_PLOTS))
     if len(columns) == 2 and name not in NO_LEGEND_PLOTS | SYMMETRIC_PLOTS:  # no legend on the symmetric z_rho / z_rho_s either
         direction_legend(ax)
@@ -283,12 +255,10 @@ for name, fig, ax, pdf_name in figures:
     save_box_plot(fig, ax, os.path.join(args.out_dir, pdf_name))
 
 
-# ================================================================================================================================
-# (user) X,Y only, one plot: z_rho (dashed boxes) and the direction-and-sign z, sign(rho_dag) z(|rho_dag| - |rho_s|) (solid boxes),
+# X,Y only, one plot: z_rho (dashed boxes) and the direction-and-sign z, sign(rho_dag) z(|rho_dag| - |rho_s|) (solid boxes),
 # for the three motifs. Per motif two directions, each in its direction colour (X->Y orange, Y->X green, as in z_rho_t2.pdf / z_direction_and_sign.pdf):
 # z_rho (dashed, symmetric: the same values in both directions) next to the direction z of that direction (solid). Same size and style as the other box plots.
 # Output: z_rho_and_direction_XY.pdf ; plot data z_rho_and_direction_XY_plot_data.csv (motif, direction, statistic, rep, value).
-# ================================================================================================================================
 XY = 2                                                                            # index of the pair (gene_2, gene_3) = X,Y in PAIRS
 XY_DIRECTIONS = [("xy", r"X$\rightarrow$Y"), ("yx", r"Y$\rightarrow$X")]
 XY_DASHES = (2.5, 1.2)                                                            # dash pattern of the z_rho boxes (pt on, pt off)
@@ -306,9 +276,7 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
     fig.patch.set_alpha(0)
     for y in (THRESHOLD, -THRESHOLD):
         ax.axhline(y, linestyle="--", color="black", linewidth=LINE_PT, alpha=0.7, dashes=(6, 2))
-    #                      for r, x in zip(d.loc[d[column].notna(), "rep"], v)]
-    METRICS_XY = [("z_rho", "z_rho_tb", r"$z_\rho$"), ("direction_and_sign", "z_rho_dag_minus_rho_s_signed_{}", r"$z_\mathrm{dir}$")]
-    has_edge = lambda m, direction: WIRING[MOTIFS[m]][(1, 2) if direction == "xy" else (2, 1)] != 0      # X = gene 2 (index 1), Y = gene 3 (index 2)
+    METRICS_XY = [("z_rho", "z_rho_tb", r"$z_{\hat{\rho}}$"), ("direction_and_sign", "z_rho_dag_minus_rho_s_signed_{}", r"$z_\mathrm{dir}$")]
     rows, ticks, tick_labels, centres = [], [], [], []
     for m, motif in enumerate(MOTIFS):
         d = xy_rows[xy_rows.motif == motif]
@@ -345,14 +313,12 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
     save_box_plot(fig, ax, os.path.join(args.out_dir, "z_rho_and_direction_XY.pdf"))
 
 
-# ================================================================================================================================
-# (user) second version of z_rho_and_direction_XY.pdf: two side-by-side panels in one PDF, z_rho (left) and
+# second version of z_rho_and_direction_XY.pdf: two side-by-side panels in one PDF, z_rho (left) and
 # z_rho_dag_minus_rho_s = sign(rho_dag) x z-score of (|rho_dag| - |rho_s|) (right), each with its full name as y label. X,Y pair only; per motif X->Y (orange) and Y->X (green);
 # dashed = the motif has no edge in that direction (from WIRING), solid = edge. Whole PDF TWO_PANEL_W_PT x BOX_TOTAL_H_PT incl. all text.
 # Output: z_rho_and_direction_XY_two_panels.pdf ; plot data = z_rho_and_direction_XY_plot_data.csv (same values, written above).
-# ================================================================================================================================
 TWO_PANEL_W_PT, TWO_PANEL_GAP_PT = 440, 58               # whole PDF width; space between the panels (room for the right panel's y label and ticks)
-TWO_PANEL_YLABELS = ["$z$-score of\nco-expression $z_\\rho$",  # was "$z$-score of expression\ncorrelation $z_\\rho$"
+TWO_PANEL_YLABELS = ["$z$-score of\nco-expression $z_{\\hat{\\rho}}$",
                      "$\\mathrm{sign}(\\hat{\\rho}^{\\dagger})\\times z$-score of\n$(|\\hat{\\rho}^{\\dagger}| - |\\hat{\\rho}_s|)$"]
 
 

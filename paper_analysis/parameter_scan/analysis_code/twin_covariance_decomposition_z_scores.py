@@ -1,43 +1,23 @@
-"""Twin covariance decomposition z-scores for the parameter scan (single-state simulations and two-state systems).
---variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
-           twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
+"""z-scores of every system of the parameter scan (single-state simulations and two-state systems).
 
-Figure   : parameter_scan (used by heterogeneity_vs_regulation and causal_direction_inference).
-Used for : the ROC panels (analysis_code/roc_of_z_scores.py -> plot_code/plot_roc_panels.py) and the AUPRC plots (auprc_of_z_scores.py -> plot_auprc.py).
-
-Input    : minimal simulation files, one per parameter set (final_figure_data/parameter_scan/simulation_data):
-             parameter_scan_complete/<topology>/df_row_*.csv.gz   single-state simulations, one file per parameter set
-             parameter_scan_minimal/<topology>/<file>             files named in the two-state pair lists
-           input_folder/two_state_pairs_<topology>.csv           columns file1, file2: pairs of simulations (25,000 per topology)
-                                                                  whose protein levels differ (Brunner-Munzel p < 0.01 for both genes)
-           Topologies: A_B (no regulation), A_to_B (gene_1 -> gene_2), A_and_B (gene_1 <-> gene_2), A_rep_B (gene_1 -| gene_2).
-           Each file has 6,000 twin pairs (clone_id; replicate 1, 2 = the two sisters) at time steps 1 and 20;
-           only time_step == 20 and the columns gene_1_mRNA, gene_2_mRNA are used.
-Systems  : single_state  the 6,000 twin pairs of one simulation
-           two_state     3,000 twin pairs (the lower half of the sorted clone ids) from file1 + 3,000 twin pairs (the upper half) from file2
-Output   : analysis_data/twin_covariance_decomposition_z_scores.csv, one row per system with columns
-             topology, system, set_id (single_state) or file1/file2 (two_state), N (twin pairs, 6,000),
-             z_rho, z_rho_s, z_rho_Delta, h_x, h_y, rho, rho_s, U, sigma_rho, rho_Delta
-           The statistics are computed by twinfer.inference.covariance_decomposition_z_scores (defined there; N = number of twin pairs).
-           A system in which a gene has no variance gets empty statistics.
---n-twins 3000 --direction (the 12k-total-like design on the same clones; defaults = the behaviour above):
-           twin z-scores from N_TWINS twin pairs at t2 (the first N of a fixed random order of the clones, seed 101010; two-state: of the merged
-           6,000), and the cross-time z-scores of ALL clones of the system (the same clones are reused): per clone one sister (random, seed 202020)
-           at t1 = 1 h and the other at t2 = 20 h; rho_dag_xy = Spearman(gene_1 at t1, gene_2 at t2), rho_dag_yx = Spearman(gene_2 at t1, gene_1 at t2),
-           z_dag = rho_dag * sqrt(N_cross - 1). Extra columns N_cross, rho_dag_xy, rho_dag_yx, z_dag_xy, z_dag_yx;
-           default output analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv.
---variance exact (default) / normal_approximation: see the twinfer package; with --direction (exact) the direction test z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx is added.
-Random pairs (control): with --break-twins the twin structure is destroyed before the statistics are computed: the second sister of each
-           clone is replaced by the second sister of another clone (a random permutation of the clones without fixed points, seed 12345, the same
-           permutation for both genes). The output defaults to analysis_data/twin_covariance_decomposition_z_scores_random_pairs.csv.
-           With --direction the cross-time pairs are broken too: the t2 cell of clone i is the t2 sister of clone permutation[i]
-           (the same permutation), so rho_dag compares unrelated cells.
-Usage    : python twin_covariance_decomposition_z_scores.py [--topologies A_B A_to_B ...] [--jobs 8] [--limit 50] [--break-twins]
-                  [--simulation-dir DIR] [--pairs-dir DIR] [--out CSV]
-           --limit n only processes the first n single-state files and n pairs of each topology (for testing).
-Requires : numpy, pandas (the twinfer-code environment).
-Runtime  : about 0.15 s per file; all 4 topologies (200,000 systems) take about 8 CPU hours, i.e. minutes on a cluster node with many processes.
+Makes  : one row per system with z_rho, z_rho_s, z_rho_Delta; with --direction also the cross-time correlations and z-scores (rho_dag_xy, z_dag_xy, ...)
+Input  : simulation_data/parameter_scan_complete/<network>/df_row_*.csv.gz  single-state systems, one file of 6,000 twin pairs per parameter set
+         simulation_data/parameter_scan_minimal/<network>/                 the files named in the pair lists
+         input_folder/two_state_pairs_<network>.csv                        pairs of simulations that form the two-state systems
+         Networks: A_B (no link), A_to_B (1 -> 2), A_and_B (1 <-> 2), A_rep_B (1 -| 2).
+Output : analysis_data/twin_covariance_decomposition_z_scores[_random_pairs][_<N>_twins][_direction].csv, named after the options.
+         A system in which a gene has no variance gets empty statistics.
+Design : a two-state system = 3,000 twin pairs of file1 + 3,000 of file2.
+         --n-twins N    the twin z-scores use N twin pairs at t2 = 20 h (the first N of a fixed random order, seed 101010)
+         --direction    one sister of every clone at t1 = 1 h (random, seed 202020), the other at t2, for all 6,000 clones; the clones of the twin
+                        z-scores are among them
+         --break-twins  random-pair control: the second sister is taken from another clone (fixed permutation, seed 12345)
+Run    : the figure uses
+         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction
+         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --break-twins
+         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction --break-twins
+         further options: [--topologies A_B ...] [--jobs 8] [--limit n (first n systems, for testing)] [--simulation-dir DIR] [--pairs-dir DIR] [--out CSV]
+         About 8 CPU hours for the 200,000 systems.
 """
 # %% Imports
 import sys
@@ -146,7 +126,7 @@ def paired_twins(data):
 def stats_of(data):
     """Single-time statistics of the selected pairs at t2."""
     twins, _ = paired_twins(data)
-    return twin_stats(twins[:, :, 0], twins[:, :, 1], VARIANCE, warn=False)
+    return twin_stats(twins[:, :, 0], twins[:, :, 1], VARIANCE)
 
 
 def single_state(job):
@@ -227,5 +207,6 @@ if __name__ == "__main__":
         failed = table[table.error.notna()]
         print(f"{len(failed)} systems failed, e.g.\n{failed.head(3).to_string()}")
         table = table[table.error.isna()].drop(columns="error")
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     table.to_csv(args.out, index=False)
     print(f"wrote {args.out}: {len(table)} rows")

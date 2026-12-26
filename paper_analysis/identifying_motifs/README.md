@@ -6,9 +6,9 @@ Three genes in three motifs (regulator → target):
 
 | Motif | Edges | Connectivity matrix |
 |---|---|---|
-| fan-out | 1 → 2, 1 → 3 | `final_figure_data/identifying_motifs/input_folder/connectivity_matrix_fan_out.txt` |
-| feed-forward loop | 1 → 2, 1 → 3, 2 → 3 | `final_figure_data/identifying_motifs/input_folder/connectivity_matrix_feed_forward.txt` |
-| regulated mutual | 1 → 2, 1 → 3, 2 → 3, 3 → 2 | `final_figure_data/identifying_motifs/input_folder/connectivity_matrix_mutual_regulation.txt` |
+| fan-out | 1 → 2, 1 → 3 | `simulation_example_input_data/connectivity_matrix_fan_out.txt` |
+| feed-forward loop | 1 → 2, 1 → 3, 2 → 3 | `simulation_example_input_data/connectivity_matrix_feed_forward.txt` |
+| regulated mutual | 1 → 2, 1 → 3, 2 → 3, 3 → 2 | `simulation_example_input_data/connectivity_matrix_mutual_regulation.txt` |
 
 Genes 2 and 3 of the fan-out are correlated without a link between them. The question is whether twin cross-correlations separate this
 shared-regulator correlation from a real link (feed-forward, mutual).
@@ -19,12 +19,11 @@ shared-regulator correlation from a real link (feed-forward, mutual).
 |---|---|---|
 | `simulation_code/` | `simulation_settings.json` | the settings to edit: input folder, output folder, clones per system, systems per motif, systems per SLURM task, workers and cores |
 | | `simulation_configs.py` | the model of the three motifs: parameter row 0 for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model |
-| | `simulate_12k_systems.py`, `run_simulate_12k_systems.sbatch` | 100 systems of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
-| `analysis_code/` | `twin_cross_correlation_z_scores_motifs_12k.py` | z-scores and cross-time correlations of the three gene pairs of every motif and system → `analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv` |
-| | `twin_cross_correlation_z_scores_motifs.py` | motifs, file lookup and settings used by the script above |
+| | `simulate_systems.py`, `run_simulate_systems.sbatch` | 100 systems of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
+| `analysis_code/` | `score_motifs.py` | z-scores and cross-time correlations of the three gene pairs of every motif and system → `analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv` |
+| | `twin_cross_correlation_z_scores_motifs.py` | motifs and settings used by the script above |
 | `plot_code/` | `plot_z_scores_motifs.py` | `z_rho_t2`, `z_rho_s_t2`, `z_rho_delta_t2`, `z_dagger`, `z_rho_cross_minus_rho_s`, `z_direction_and_sign`, `z_rho_and_direction_XY`, `z_rho_and_direction_XY_two_panels`, `rho_t2`, `rho_s_t2`, `rho_delta_t2` |
 | | `plot_cross_correlation_scores_motifs.py` | `rho_cross`, `rho_cross_minus_rho_s` |
-| | `plot_scenario_assignment_motifs.py` | `scenario_assignment_bars` |
 
 Every plot script also writes the plotted values to `plot_data/12k_clones/`.
 
@@ -44,32 +43,50 @@ A new run of `simulation_code/` writes all 100 systems of each motif into `<moti
 when it is there; for the stored data it reads feed-forward and mutual systems 50-99 from `motifs_12k_clones/`. Which case applies is
 decided from the archive's manifest.
 
-## Run
+## Requirements
+
+- Python environment with `twinfer` installed.
+- `cp env.sh.example env.sh` in the repository root and set the two lines of its section A (`TWINFER_PROJECT_ROOT`, `TWINFER_PYTHON`).
+- Run every command from the repository root after `source env.sh`.
+- Only the simulations need a SLURM cluster.
+
+## Quick start: re-make the table and plots from the stored simulations
 
 ```bash
-export TWINFER_PROJECT_ROOT=/path/to/project
-source env.sh                                   # from the repository root
-M=$TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs
-D=$M/analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv
-O=$TWINFER_PROJECT_ROOT/final_plots/identifying_motifs/12k_clones
-P=$M/plot_data/12k_clones
+source env.sh
+PA=paper_analysis/identifying_motifs
 
-# 1. simulations: edit simulation_code/simulation_settings.json, then
-sbatch paper_analysis/identifying_motifs/simulation_code/run_simulate_12k_systems.sbatch
+# 1. table (100 systems per motif); this overwrites the stored table
+$TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8
 
-# 2. analysis (100 systems per motif; the defaults read the stored data; for a new run add --merged-dir <its output_dir>)
-python paper_analysis/identifying_motifs/analysis_code/twin_cross_correlation_z_scores_motifs_12k.py --jobs 16
-
-# 3. plots (the paths must be given: the script defaults point to an earlier 6,000-clone version)
-python paper_analysis/identifying_motifs/plot_code/plot_z_scores_motifs.py --data $D --out-dir $O --plot-data-dir $P
-python paper_analysis/identifying_motifs/plot_code/plot_cross_correlation_scores_motifs.py --data $D --out-dir $O --plot-data-dir $P
-python paper_analysis/identifying_motifs/plot_code/plot_scenario_assignment_motifs.py --data $D --out-dir $O --plot-data-dir $P
+# 2. plots
+$TWINFER_PYTHON $PA/plot_code/plot_z_scores_motifs.py
+$TWINFER_PYTHON $PA/plot_code/plot_cross_correlation_scores_motifs.py
 ```
+
+To re-make only the plots, skip step 1. Every plot script takes `--data`, `--out-dir` and `--plot-data-dir` for other tables or folders.
+
+## From scratch
+
+```bash
+source env.sh
+PA=paper_analysis/identifying_motifs
+
+# 1. simulations (settings: simulation_code/simulation_settings.json; account and partition: the #SBATCH lines)
+sbatch $PA/simulation_code/run_simulate_systems.sbatch
+
+# 2. table; --merged-dir is the output_dir of the settings
+$TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8 \
+    --merged-dir $TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/simulation_data_regenerated/merged_12k
+
+# 3. plots: as in the quick start
+```
+
+## Settings
 
 The analysis uses the same design as causal_direction_inference:
 - t1 = 1 h, t2 = 20 h;
 - clone split 1 : 1 : 2 (3,000 twin pairs at t1, 3,000 at t2, 6,000 cross pairs), seed 101010 + system;
 - `exact` variance;
 - call threshold |z| > 1.96 without multiple-testing correction.
-
-`--source replicates` reads the stored 6,000-clone files instead of the archives and gives the same table.
+- direction score `z_rho_dag_minus_rho_s`: (|ρ̂†| − |ρ̂s|) / its jackknife standard error (one clone left out at a time), ρ̂s at t2.

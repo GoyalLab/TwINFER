@@ -1,17 +1,11 @@
-"""Figure 2 (causal_direction_inference): simulate the 100 systems of 12,000 clones of the four scenarios simulated for this figure and store
-them as <output_dir>/<scenario>.tar.gz, the layout the analysis reads (analysis_code/merged_replicates_12k.py and
-cross_time_correlation_matrix_12k.py, --simulation-dir <folder holding merged_12k>).
+"""Simulate the systems of causal_direction_inference: 100 systems of 12,000 clones for each of four scenarios.
 
-Scenarios     : simulation_configs.py (unchanged; index = scenario):
-                  0 A_rep_B (A -| B)   1 A_and_B_both_repress (A -| B, B -| A)   2 A_rep_B_B_to_A (A -| B, B -> A)   3 A_and_B (A -> B, B -> A)
-                1,500 h burn-in, twins for 48 h after division sampled hourly, parameter rows of median_parameter.csv, additive model.
-                Only n_cells (12,000, from the settings) and the output folder are set here.
-                A_B and A_to_B are the heterogeneity_vs_regulation simulations: their archives are linked from figure_2_output_dir (see the settings) into
-                output_dir, so the analysis finds all six scenarios in one folder.
-Settings      : simulation_settings.json in this folder. Nothing is read from the environment except the SLURM array index.
-Run           : sbatch run_simulate_12k_systems.sbatch; by hand: python simulate_12k_systems.py <task>.
-Steps         : see paper_analysis/run_12k_systems.py.
-Requires      : the twinfer package, numba, pandas.
+Makes  : 0 A_rep_B (A -| B)   1 A_and_B_both_repress (A -| B, B -| A)   2 A_rep_B_B_to_A (A -| B, B -> A)   3 A_and_B (A -> B, B -> A)
+         (model: simulation_configs.py). A_B and A_to_B are simulated by heterogeneity_vs_regulation; their archives are linked into output_dir.
+Input  : simulation_settings.json (paths, clones per system, systems, workers; $TWINFER_PROJECT_ROOT and $TWINFER_CODE_ROOT are allowed in paths)
+Output : <output_dir>/<scenario>.tar.gz, read by the scripts of analysis_code/; how the systems are split over the SLURM tasks and packed:
+         paper_analysis/simulate_and_compress.py
+Run    : sbatch run_simulate_systems.sbatch; by hand: python simulate_systems.py <task>
 """
 # %% Imports
 import functools
@@ -21,9 +15,9 @@ import sys
 # %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # simulation_configs.py
-sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/run_12k_systems.py (shared runner)
+sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/simulate_and_compress.py (shared runner)
 from simulation_configs import get_base_configs
-from run_12k_systems import read_settings, run_task
+from simulate_and_compress import read_settings, run_task
 
 SETTINGS = read_settings(os.path.join(HERE, "simulation_settings.json"),
                          ["input_dir", "output_dir", "figure_2_output_dir", "n_cells", "n_systems", "systems_per_task", "workers",

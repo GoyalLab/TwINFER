@@ -1,22 +1,12 @@
-"""Figure 2 (heterogeneity_vs_regulation): simulate the 100 systems of 12,000 clones of each of the six configurations and store them as
-<output_dir>/<configuration>.tar.gz, the layout the analysis reads (analysis_code/twin_covariance_decomposition_z_scores.py --simulation-dir
-<folder holding merged_12k>).
+"""Simulate the systems of heterogeneity_vs_regulation: 100 systems of 12,000 clones for each of six configurations.
 
-Configurations: simulation_configs.py (unchanged; index = configuration):
-                  0 A_B   1 A_B_low_k_on   2 A_B_high_k_on   3 A_to_B   4 A_to_B_low_k_on   5 A_to_B_high_k_on
-                1,000 h burn-in, twins for 48 h after division sampled hourly, parameter rows of median_parameter.csv, additive model.
-                Only n_cells (12,000, from the settings) and the output folder are set here. The drift scenarios are simulated separately
-                (paper_analysis/extended_figures/drift_simulation/simulation_code/simulate_drift_12k_systems.py).
-Settings      : simulation_settings.json in this folder (input_dir, output_dir, n_cells, n_systems, systems_per_task, workers,
-                cores_per_worker). Nothing is read from the environment except the SLURM array index.
-                extended_figures/binomial_division/simulation_code/binomial_settings.json (run_simulate_binomial_12k_systems.sbatch there): the same six configurations with binomial
-                division ("divide_binomial": true, "p_major": 0.5): at division every mRNA and protein count of the mother is doubled
-                and split binomially between the sisters, instead of both sisters getting the mother's counts. The split is seeded per
-                configuration and system (202611290 + 1000 c + k), replacing the package's fixed seed 101010 (see seed_binomial_division).
-Run           : sbatch run_simulate_12k_systems.sbatch (one array task per block of systems); by hand: python simulate_12k_systems.py <task>.
-Steps         : see paper_analysis/run_12k_systems.py (system files in <output_dir>/staging/<configuration>/, packed into the archive
-                by the task that finishes the last system of a configuration).
-Requires      : the twinfer package, numba, pandas.
+Makes  : 0 A_B   1 A_B_low_k_on   2 A_B_high_k_on   3 A_to_B   4 A_to_B_low_k_on   5 A_to_B_high_k_on   (model: simulation_configs.py)
+Input  : simulation_settings.json (paths, clones per system, systems, workers; $TWINFER_PROJECT_ROOT and $TWINFER_CODE_ROOT are allowed in paths)
+Output : <output_dir>/<configuration>.tar.gz, read by analysis_code/twin_covariance_decomposition_z_scores.py; how the systems are split
+         over the SLURM tasks and packed: paper_analysis/simulate_and_compress.py
+Design : both sisters start with the counts of the mother cell. With "divide_binomial": true in the settings (used by
+         extended_figures/binomial_division) every mRNA and protein count of the mother is doubled and split binomially between the sisters.
+Run    : sbatch run_simulate_systems.sbatch; by hand: python simulate_systems.py [settings.json] <task>
 """
 # %% Imports
 import functools
@@ -26,11 +16,11 @@ import sys
 # %% Settings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                                               # simulation_configs.py
-sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/run_12k_systems.py (shared runner)
+sys.path.insert(1, os.path.join(HERE, "..", ".."))                     # paper_analysis/simulate_and_compress.py (shared runner)
 from simulation_configs import get_base_configs
-from run_12k_systems import read_settings, run_task
+from simulate_and_compress import read_settings, run_task
 
-# the settings file can be named on the command line (python simulate_12k_systems.py [settings.json] [task]); default
+# the settings file can be named on the command line (python simulate_systems.py [settings.json] [task]); default
 # simulation_settings.json (the figure). extended_figures/binomial_division/simulation_code/binomial_settings.json (full path) runs the same six configurations with binomial division.
 ARGS = sys.argv[1:]
 SETTINGS_FILE = next((a for a in ARGS if a.endswith(".json")), "simulation_settings.json")

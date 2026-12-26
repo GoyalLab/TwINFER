@@ -1,6 +1,6 @@
 #!/bin/bash
 # Figure 2 (heterogeneity_vs_regulation): all single-state / two-state simulations of the figure, 6 configurations x 100 systems of 12,000
-# clones, stored as <output_dir>/<configuration>.tar.gz (simulate_12k_systems.py; settings in simulation_settings.json, models in
+# clones, stored as <output_dir>/<configuration>.tar.gz (simulate_systems.py; settings in simulation_settings.json, models in
 # simulation_configs.py). The drift scenarios have their own launcher (paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch).
 #
 # Tasks    : 60 = 6 configurations x 10 blocks of 10 systems (task t = configuration t // 10, systems 10 (t % 10) .. +9); 2 systems at a time
@@ -11,32 +11,34 @@
 #            twice again on 10 threads: up to about 30 min per system, at most about 2.5 h per task of 10 systems (5 rounds of 2).
 #            All 600 systems: about 1,250 CPU-hours. Memory about 2.6 GB per running system.
 # Disk     : about 46 MB per system file (staging, kept) + about 11 MB per system in the archive: about 34 GB in total.
-# Usage    : edit simulation_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_12k_systems.sbatch
-#            Nothing has to be exported or sourced. A resubmitted task skips the systems it already finished.
+# Usage    : source env.sh (repository root), edit simulation_settings.json, then  sbatch run_simulate_systems.sbatch
+#            A resubmitted task skips the systems it already finished.
 #
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --array=0-59
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=20
 #SBATCH --mem=12G
 #SBATCH --time=04:00:00
-#SBATCH --job-name=fig2_sim12k
+#SBATCH --job-name=simulate_heterogeneity_vs_regulation
 
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 # --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
 #     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
 if [ -n "${SLURM_JOB_ID:-}" ]; then
     LOG_DIR="$TWINFER_PROJECT_ROOT/simulation_data/logs"; mkdir -p "$LOG_DIR"
-    LOG="$LOG_DIR/fig2_sim12k_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
+    LOG="$LOG_DIR/simulate_heterogeneity_vs_regulation_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
     exec > "$LOG.log" 2>&1
 fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with the twinfer package
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/heterogeneity_vs_regulation/simulation_code
+# the repository: TWINFER_CODE_ROOT (set by env.sh), otherwise code/TwINFER in the project folder
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # also used in simulation_settings.json
+cd "$TWINFER_CODE_ROOT/paper_analysis/heterogeneity_vs_regulation/simulation_code"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
-export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_12k_${SLURM_ARRAY_TASK_ID}"
+export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_heterogeneity_vs_regulation_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
-"$PY" simulate_12k_systems.py
+"$PY" simulate_systems.py
 echo "finished $(date)"

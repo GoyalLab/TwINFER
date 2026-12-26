@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --nodes=1
 #SBATCH --ntasks=33
 #SBATCH --mem=10GB
@@ -13,7 +13,7 @@
 # Figure     : parameter_scan (used by heterogeneity_vs_regulation and causal_direction_inference).
 # What it does: simulates 25,000 parameter sets (Latin hypercube, parameter_generation_for_simulation.ipynb) of the 2-gene system A_rep_B:
 #                6,000 cells, 1500 h burn-in, twins for 48 h after division, sampled hourly. One output file per parameter set.
-#                Parameters come from parameters_3genes_repression_reg_pi_on_r_add_scaled.csv; the network from connectivity_matrix_A_rep_B.txt (both in input_folder).
+#                Parameters come from parameters_3genes_repression_reg_pi_on_r_add_scaled.csv; the network from connectivity_matrix_A_rep_B.txt (sheet: input_folder, network: simulation_example_input_data of the repository).
 # Array tasks : task k simulates parameter sets 600k ... 600k+599 (set 24,999 is the last), so --array=0-41 covers all 25,000 sets.
 #                Sets whose output file already exists are skipped, so a stopped array can simply be resubmitted.
 # Environment : OUT_ROOT           output root (default final_figure_data/parameter_scan/simulation_data/parameter_scan_raw);
@@ -36,7 +36,8 @@ set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 
 DATA="$TWINFER_PROJECT_ROOT/final_figure_data/parameter_scan"
-INPUT="$DATA/input_folder"
+INPUT="$DATA/input_folder"                                                                         # parameter sheets
+MATRICES="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}/simulation_example_input_data"       # connectivity matrices (in the repository)
 OUT_ROOT="${OUT_ROOT:-$DATA/simulation_data/parameter_scan_raw}"
 OUT="$OUT_ROOT/A_rep_B"
 mkdir -p "$OUT" "$OUT_ROOT/logs"
@@ -58,7 +59,7 @@ extra=""
 
 echo "A_rep_B: parameter sets $first-$last -> $OUT  ($(date))"
 "$PY" -m twinfer.simulation.gillespie_simulations \
-    --path_to_connectivity_matrix "$INPUT/connectivity_matrix_A_rep_B.txt" \
+    --path_to_connectivity_matrix "$MATRICES/connectivity_matrix_A_rep_B.txt" \
     --param_csv "$INPUT/parameters_3genes_repression_reg_pi_on_r_add_scaled.csv" \
     --row_to_start "$first" \
     --row_to_end "$last" \
