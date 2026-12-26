@@ -150,33 +150,33 @@ def _twin_stats(x, y, variance, max_shuffles, shuffle_seed):
     # Average over the two sisters, then over the pairs.
     mean_product = lambda a, b: ((a * b).sum(1) / 2).mean()
     norm = np.sqrt(mean_product(rx, rx) * mean_product(ry, ry))
-    # Same cell: X and Y of the same sister.
-    rho = ((rx[:, 0] * ry[:, 0] + rx[:, 1] * ry[:, 1]) / 2).mean() / norm
+    # Same cell: X and Y of the same sister. This is rho-hat of the paper (all cells are twins here).
+    rho_hat = ((rx[:, 0] * ry[:, 0] + rx[:, 1] * ry[:, 1]) / 2).mean() / norm
     # Across sisters: X of one sister with Y of the other. This is rho_s.
-    C = ((rx[:, 0] * ry[:, 1] + rx[:, 1] * ry[:, 0]) / 2).mean() / norm
+    rho_s = ((rx[:, 0] * ry[:, 1] + rx[:, 1] * ry[:, 0]) / 2).mean() / norm
     # How similar the sisters are in each gene. Negative values are chance and count as 0.
     h_x = max(0., (rx[:, 0] * rx[:, 1]).mean() / mean_product(rx, rx))
     h_y = max(0., (ry[:, 0] * ry[:, 1]).mean() / mean_product(ry, ry))
     # Standard deviations of the correlations when there is no effect.
     sigma_rho = np.sqrt((0.5 + 0.5 * h_x * h_y) / n)
-    sigma_delta = 1 / np.sqrt(n)
+    sigma_D = 1 / np.sqrt(n)
     # Differences between the sisters: what they share cancels out.
     dx, dy = rx[:, 0] - rx[:, 1], ry[:, 0] - ry[:, 1]
     rho_Delta = (dx * dy).sum() / np.sqrt((dx ** 2).sum() * (dy ** 2).sum())
-    sigma_C = np.sqrt((1 + rho * rho + h_x * h_y) / (2 * n))
+    sigma_rho_s = np.sqrt((1 + rho_hat * rho_hat + h_x * h_y) / (2 * n))
     extra = {}
     # Twin pairs are clones of two cells, so the general function gives the exact values.
     if variance == "exact":
         ex = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="exact",
                               include_singletons=True, shuffle_seed=shuffle_seed, max_shuffles=max_shuffles)
-        sigma_delta = ex["sigma_D"]
-        extra.update(sigma_D=sigma_delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], n_shuffles=ex["n_shuffles"],
-                     sigma_rho_s=sigma_C)
+        sigma_D = ex["sigma_D"]
+        extra.update(sigma_D=sigma_D, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], n_shuffles=ex["n_shuffles"],
+                     sigma_rho_s=sigma_rho_s)
     return dict(**extra,
-        z_rho=rho / sigma_rho,
-        z_rho_s=np.sign(rho) * C / sigma_C,
-        z_rho_Delta=rho_Delta / sigma_delta,
-        h_x=h_x, h_y=h_y, rho=rho, rho_s=C, U=rho - C, sigma_rho=sigma_rho,
+        z_rho=rho_hat / sigma_rho,
+        z_rho_s=np.sign(rho_hat) * rho_s / sigma_rho_s,
+        z_rho_Delta=rho_Delta / sigma_D,
+        h_x=h_x, h_y=h_y, rho=rho_hat, rho_s=rho_s, U=rho_hat - rho_s, sigma_rho=sigma_rho,
         rho_Delta=rho_Delta)
 
 
@@ -260,20 +260,20 @@ def _gene_block(structure, values):
 def _pair_matrices(s, bx, by, variance="normal_approximation"):
     """Combine two sets of prepared genes into the correlations and z-scores of every pair: {name: array genes of X x genes of Y}."""
     wp, w = s.wp[:, None], s.w[:, None]
-    # Same cell, over all cells.
+    # Same cell, over all cells given to this function. This is rho of the paper if they include cells without a sister.
     rho = ((bx["Rc"] * w).T @ by["Rc"]) / np.sqrt(np.outer(bx["v"], by["v"]))
     norm = np.sqrt(np.outer(bx["M"], by["M"]))
-    # Same cell, over the clones with at least two cells. Equal to rho unless singletons are included.
-    S = 0.5 * ((bx["ra"] * wp).T @ by["ra"] + (bx["rb"] * wp).T @ by["rb"]) / norm
+    # Same cell, over the clones with at least two cells. This is rho-hat of the paper; equal to rho unless singletons are included.
+    rho_hat = 0.5 * ((bx["ra"] * wp).T @ by["ra"] + (bx["rb"] * wp).T @ by["rb"]) / norm
     # Across two cells of a clone: X of one with Y of the other. This is rho_s.
-    C = 0.5 * ((bx["ra"] * wp).T @ by["rb"] + (bx["rb"] * wp).T @ by["ra"]) / norm
+    rho_s = 0.5 * ((bx["ra"] * wp).T @ by["rb"] + (bx["rb"] * wp).T @ by["ra"]) / norm
     # Differences between two cells of a clone: what they share cancels out.
     rho_Delta = ((bx["d"] * wp).T @ by["d"]) / np.sqrt(np.outer(bx["dd"], by["dd"]))
     hx, hy = bx["h"][:, None], by["h"][None, :]
     # Standard deviations when there is no effect (formulas at the top of this file).
     sigma_rho = np.sqrt(s.A_rho + s.B_rho * hx * hy) / s.N1
-    sigma_C = np.sqrt((1 + S ** 2) * s.a0 + (hx + hy) * s.a1 + hx * hy * s.a2) / s.Nt
-    sigma_D = np.full(S.shape, s.sigma_D)
+    sigma_rho_s = np.sqrt((1 + rho_hat ** 2) * s.a0 + (hx + hy) * s.a1 + hx * hy * s.a2) / s.Nt
+    sigma_D = np.full(rho_hat.shape, s.sigma_D)
     extra = {}
     # Exact standard deviation: clones that vary more count more. n_eff is the number of clones that really contribute.
     if variance == "exact":
@@ -283,9 +283,10 @@ def _pair_matrices(s, bx, by, variance="normal_approximation"):
         with np.errstate(all="ignore"):
             sigma_D = np.sqrt(sum_v / np.outer(bx["dd"], by["dd"]))
             extra["n_eff"] = sum_v ** 2 / sum_v2
-    return dict(rho=rho, rho_s=C, U=S - C, rho_Delta=rho_Delta, h_x=np.broadcast_to(hx, S.shape), h_y=np.broadcast_to(hy, S.shape),
-                sigma_rho=sigma_rho, sigma_rho_s=sigma_C, sigma_D=sigma_D,
-                z_rho=rho / sigma_rho, z_rho_s=np.sign(S) * C / sigma_C, z_rho_Delta=rho_Delta / sigma_D, **extra)
+    return dict(rho=rho, rho_s=rho_s, U=rho_hat - rho_s, rho_Delta=rho_Delta,
+                h_x=np.broadcast_to(hx, rho_hat.shape), h_y=np.broadcast_to(hy, rho_hat.shape),
+                sigma_rho=sigma_rho, sigma_rho_s=sigma_rho_s, sigma_D=sigma_D,
+                z_rho=rho / sigma_rho, z_rho_s=np.sign(rho_hat) * rho_s / sigma_rho_s, z_rho_Delta=rho_Delta / sigma_D, **extra)
 
 
 def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, variance=DEFAULT_VARIANCE, include_singletons=False, shuffle_seed=0,

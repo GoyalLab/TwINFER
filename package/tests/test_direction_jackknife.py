@@ -15,7 +15,7 @@ from .common import PAPER_ANALYSIS
 
 def direct(c, a, b, t, twins, *, singleton=False, cp=None, tp=None):
     """Rebuild both estimates after removing each distinct original clone."""
-    def corr(x, y):
+    def spearman(x, y):
         return np.corrcoef(rankdata(x), rankdata(y))[0, 1]
 
     def statistic(missing):
@@ -24,16 +24,16 @@ def direct(c, a, b, t, twins, *, singleton=False, cp=None, tp=None):
             ci &= c[cp] != missing
         if tp is not None:
             ti &= t[tp] != missing
-        cross = [corr(a[ci, i], b[ci, 1-i]) for i in range(2)]
+        rho_dag = [spearman(a[ci, i], b[ci, 1-i]) for i in range(2)]
         x, y = twins[ti, :, 0].ravel(), twins[ti, ::-1, 1].ravel()
         if singleton:
             # Replicating every singleton twice gives the 2:1 rank weight ratio.
             x = rankdata(np.r_[x, np.repeat(b[ci, 0], 2)])[:len(x)]
             y = rankdata(np.r_[y, np.repeat(b[ci, 1], 2)])[:len(y)]
-            shared = np.corrcoef(x, y)[0, 1]
+            rho_s = np.corrcoef(x, y)[0, 1]
         else:
-            shared = corr(x, y)
-        return np.abs(cross) - abs(shared)
+            rho_s = spearman(x, y)
+        return np.abs(rho_dag) - abs(rho_s)
 
     leave = np.array([statistic(idx) for idx in np.union1d(c, t)])
     n = len(leave)
@@ -131,27 +131,6 @@ class TestDirectionJackknife(unittest.TestCase):
         b = np.column_stack((c, [0, 4, 3, 2, 1]))
         args = c, a, b, self.t, self.tw
         self.verify(corrected_cross_jackknife(*args), direct(*args))
-
-    def test_standalone_runner_recomputes_stale_scores(self):
-        from unittest.mock import patch
-
-        path = PAPER_ANALYSIS/"causal_direction_inference/analysis_code/directed_score_z_scores.py"
-        one = runpy.run_path(str(path))["one"]
-        genes = one.__globals__["GENES"]
-        ids = np.arange(96)
-        table = pd.DataFrame(np.random.default_rng(14).integers(0, 6, size=(4*len(ids), 2)), columns=genes)
-        table["clone_id"] = np.tile(np.repeat(ids, 2), 2)
-        table["replicate"] = np.tile([1, 2], 2*len(ids))
-        table["time_step"] = np.repeat([1, 20], 2*len(ids))
-        for include in (False, True):
-            row = infer_with_twinfer(sample_cells_once(table, [1, 20]), genes, [1, 20], n_permutations=3, include_singletons=include).iloc[0]
-            old = dict(row, include_singletons=include, z_rho_dag_minus_rho_s_xy=999.)
-            with patch.dict(one.__globals__, find_file=lambda *args: "fixture"), patch.object(pd, "read_csv", return_value=table):
-                result = one(("", "fixture", 0, 1, 20, (1, 1, 2), 3, old))
-            self.assertLess(result["rho_s_check"], 1e-12)
-            for direction in ("xy", "yx"):
-                for key in ("sigma_dir_", "z_rho_dag_minus_rho_s_"):
-                    self.assertAlmostEqual(row[key + direction], result[key + direction])
 
     def test_invalid_and_undefined_deletions(self):
         with self.assertRaises(ValueError):

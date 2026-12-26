@@ -13,12 +13,16 @@ With two time points every cell is measured at one of them. A simulation follows
 with `twinfer.simulation.sample_cells.sample_cells_once`.
 
 What the scores mean (column name, symbol in the paper)
-    rho        rho-hat         Spearman correlation of the two genes in the same cell
+    rho        rho-hat         Spearman correlation of the two genes in the same cell, over the cells of clones with at least two cells
+                               (include_singletons=True: over all cells, which is rho without a hat in the paper)
     rho_s      rho-hat_s       twin-shared part: gene X in one cell with gene Y in another cell of the same clone
     rho_Delta  rho-hat_Delta   twin-difference part: correlation of the differences between cells of the same clone
     rho_dag    rho-hat_dagger  cross-time part: gene X in a cell at the first time with gene Y in a cell of the same clone at the second time
-    h_x, h_y   h-hat           how similar cells of one clone are in that gene (0 = not at all, 1 = identical)
+    h_x, h_y   h-hat           how similar cells of one clone are in that gene (0 = not at all, 1 = identical); a negative value is reported as 0
     z_...                      the correlation divided by its standard deviation when there is no such effect
+
+For twin pairs, rho = rho_s + rho_Delta sqrt((1 - h_x)(1 - h_y)) holds exactly for the measured h-hat. A negative h-hat is reported as 0, so for
+those pairs the columns do not add up exactly; the correlations and z-scores are not affected.
 
 Which cells are used at two time points
     rho, rho_s, rho_Delta at a time    clones with at least two cells at that time
