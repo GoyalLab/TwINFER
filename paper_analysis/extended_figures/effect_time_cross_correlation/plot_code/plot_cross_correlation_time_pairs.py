@@ -21,7 +21,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import PatchCollection
 from matplotlib.colors import Normalize, to_hex
@@ -29,10 +29,8 @@ from matplotlib.patches import Patch, Rectangle
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
-FONT_DIR = HERE.parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2,
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})

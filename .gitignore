@@ -32,3 +32,6 @@ docs/tutorials/*.ipynb
 
 # results written by the tutorials
 tutorials/tutorial_output/
+
+# your own copy of env.sh.example
+/env.sh

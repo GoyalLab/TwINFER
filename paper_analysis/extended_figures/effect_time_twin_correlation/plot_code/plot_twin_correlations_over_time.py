@@ -20,15 +20,13 @@ import pathlib
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.lines import Line2D
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
-FONT_DIR = HERE.parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2,
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
@@ -42,7 +40,7 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_
 SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_B (two states)"]
 COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_B (two states)": "#ee8d39"}   # heterogeneity_vs_regulation colours
 NAMES = {"A_B (single state)": "X, Y", "A_to_B (single state)": r"X$\!\rightarrow\!$Y", "A_B (two states)": "X, Y, 2 states"}
-STATISTICS = [("rho", "-", r"$\rho$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("rho_Delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
+STATISTICS = [("rho", "-", r"$\hat{\rho}$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("rho_Delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
 BAND_ALPHA = 0.18
 FILE_TAG = {"A_B (single state)": "X_Y", "A_to_B (single state)": "X_to_Y", "A_B (two states)": "X_Y_two_states"}
 # layout (points): the size of the other extended plots

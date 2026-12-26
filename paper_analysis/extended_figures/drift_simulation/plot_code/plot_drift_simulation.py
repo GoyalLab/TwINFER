@@ -33,16 +33,13 @@ import pathlib
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
 from matplotlib.patches import Patch
 from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
-FONT_DIR = HERE.parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "axes.titlesize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
                      "legend.fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2,
                      "ytick.major.size": 2, "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
@@ -60,7 +57,7 @@ STATES = {"high": dict(label=r"state $\beta$ mean", colour="#6BAED6", fill_alpha
           "low": dict(label=r"state $\alpha$ mean", colour="#08519C", fill_alpha=0.25, z=2)}
 T1, T2 = 1, 20
 # z-score panel: (column, tick label)
-Z_COLUMNS = [("z_rho_tb", r"$z_\rho$"), ("z_rho_Delta_tb", r"$z_{\hat{\rho}_\Delta}$"),
+Z_COLUMNS = [("z_rho_tb", r"$z_{\hat{\rho}}$"), ("z_rho_Delta_tb", r"$z_{\hat{\rho}_\Delta}$"),
              ("z_dag_xy", r"$z^{\dagger}_{x \rightarrow y}$"), ("z_dag_yx", r"$z^{\dagger}_{y \rightarrow x}$"),
              ("z_L_xy_shuffle", r"$z_{L,\,x \rightarrow y}$"), ("z_L_yx_shuffle", r"$z_{L,\,y \rightarrow x}$")]
 THRESHOLD = 1.96
@@ -101,9 +98,9 @@ SEPARATE_W = (ROW_W - 2 * PANEL_GAP) / 3                            # 162.7 pt p
 
 
 # twin z-score plots of the two-state and drift groups: (column of the heterogeneity_vs_regulation table, column of the drift table, y label, pdf); labels as heterogeneity_vs_regulation
-# TWIN_PLOTS = [("z_rho", "z_rho_tb", "z-score of gene\nco-expression $z_\\rho$", "z_rho_drift.pdf"),
+# TWIN_PLOTS = [("z_rho", "z_rho_tb", "z-score of gene\nco-expression $z_{\\hat{\\rho}}$", "z_rho_drift.pdf"),
 #               ("z_rho_Delta", "z_rho_Delta_tb", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_drift.pdf")]   # [2026-12-15 replaced: user's y labels]
-TWIN_PLOTS = [("z_rho", "z_rho_tb", "co-expression\nz-score $z_\\rho$", "z_rho_drift.pdf"),
+TWIN_PLOTS = [("z_rho", "z_rho_tb", "co-expression\nz-score $z_{\\hat{\\rho}}$", "z_rho_drift.pdf"),
               ("z_rho_Delta", "z_rho_Delta_tb", "twin-difference correlation\nz-score $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_drift.pdf")]   # [2026-12-15, user] symbol added back
 
 

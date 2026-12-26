@@ -1,5 +1,5 @@
 """Dropout (Chan et al. / BEELINE procedure) on the heterogeneity_vs_regulation and causal_direction_inference simulations: score them after inducing dropouts and see how the
-z-scores shift (heterogeneity_vs_regulation: z_rho, z_rho_s, z_rho_Delta at 20 h; causal_direction_inference: the same at 20 h plus the cross-time z_dag and the direction test z_rho_dag_minus_rho_s).
+z-scores shift (heterogeneity_vs_regulation: z_rho, z_rho_s, z_rho_Delta at 20 h; causal_direction_inference: the same at 20 h plus the cross-time z_dag).
 
 Dropout  : for every gene and every dataset = the cells MEASURED (heterogeneity_vs_regulation: the 2N cells of the N twin pairs scored at 20 h, separately for
            each N, for two states after the low / high k_on mixing; causal_direction_inference: the 12,000 cells measured at 1 h (both sisters of the 3000 twin
@@ -12,8 +12,8 @@ Scoring  : the final heterogeneity_vs_regulation analysis (heterogeneity_vs_regu
            the loop is repeated here because the dropout depends on N (the measured cells). N = 12,000 is left out (it stacks a second replicate, i.e. another dataset).
            The inference scenario is added with the package's classify_inference_scenario (correction "none", thresholds 1.96 / 1.96 / 1.96,
            p_rho_Delta), as the package assigns it.
-           causal_direction_inference: causal_direction_inference/analysis_code/merged_replicates_12k.py, imported unchanged (one: infer_with_twinfer with the
-           1 : 1 : 2 split and seed 101010 + system, variance "exact", + directed_scores); this script replaces merged_table by the dropped-out
+           causal_direction_inference: causal_direction_inference/analysis_code/score_causal_scenarios.py, imported unchanged (one: infer_with_twinfer with the
+           1 : 1 : 2 split and seed 101010 + system, variance "exact"); this script replaces system_table by the dropped-out
            system. Six scenarios, systems as in settings (the final run: 0-99).
 Seeds    : numpy default_rng([q, scenario index, replicate, N]) (heterogeneity_vs_regulation) and default_rng([3, q, scenario index, system]) (causal_direction_inference).
 Check    : q = 0 must reproduce the shipped tables (heterogeneity_vs_regulation: final_figure_data/heterogeneity_vs_regulation/analysis_data/
@@ -26,8 +26,7 @@ Outputs  : <out_dir>/fig2_dropout.csv       the columns of the heterogeneity_vs_
            <out_dir>/fig2_dropout_summary.csv  per scenario, q and N: median z, fraction |z| > threshold, fraction of each inference scenario,
                                             median % zeros
            <out_dir>/fig3_dropout.csv       the columns of the causal_direction_inference table + q, zero_x_tb, zero_y_tb (% zeros at 20 h after dropout)
-           <out_dir>/fig3_directed_dropout.csv  the directed-score table of merged_replicates_12k + q
-           <out_dir>/fig3_dropout_summary.csv  per scenario and q: median z and fraction |z| > threshold (20 h twin statistics, z_dag, z_rho_dag_minus_rho_s),
+           <out_dir>/fig3_dropout_summary.csv  per scenario and q: median z and fraction |z| > threshold (20 h twin statistics, z_dag),
                                             fraction of each inference scenario at 20 h, median % zeros
 Requires : numpy, pandas, the twinfer package (twinfer-code environment).
 Runtime  : reading the archives (6 + 6, 100 systems each) dominates: ~10-20 min; scoring a few minutes on 32 cores.
@@ -47,7 +46,7 @@ PA = os.path.join(PROJECT, "code", "TwINFER", "paper_analysis")
 sys.path.insert(0, os.path.join(PA, "heterogeneity_vs_regulation", "analysis_code"))
 sys.path.insert(0, os.path.join(PA, "causal_direction_inference", "analysis_code"))
 import twin_covariance_decomposition_z_scores as fig2                  # noqa: E402  heterogeneity_vs_regulation (final code)
-import merged_replicates_12k as fig3                                   # noqa: E402  causal_direction_inference (final code)
+import score_causal_scenarios as fig3                                   # noqa: E402  causal_direction_inference (final code)
 from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario   # noqa: E402
 from twinfer.simulation.sample_cells import split_clones   # noqa: E402
 
@@ -57,8 +56,8 @@ SHIPPED = os.path.join(FIG2_DIR, "analysis_data", "twin_covariance_decomposition
 FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
 FIG3_SIM_DIR = os.path.join(FIG3_DIR, "simulation_data")
 FIG3_SHIPPED = os.path.join(FIG3_DIR, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv")
-FIG3_Z = ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
-FIG3_THRESHOLDS = {"z_rho_tb": 1.96, "z_rho_s_tb": 1.96, "z_rho_Delta_tb": 1.96, "z_dag_xy": 1.96, "z_dag_yx": 1.96, "z_rho_dag_minus_rho_s_xy": 1.96, "z_rho_dag_minus_rho_s_yx": 1.96}
+FIG3_Z = ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx"]
+FIG3_THRESHOLDS = {"z_rho_tb": 1.96, "z_rho_s_tb": 1.96, "z_rho_Delta_tb": 1.96, "z_dag_xy": 1.96, "z_dag_yx": 1.96}
 Z_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta"]
 THRESHOLDS = {"z_rho": 1.96, "z_rho_s": 1.96, "z_rho_Delta": 1.96}  # the package's classification thresholds
 ORIGINAL_SCENARIO_DATA = fig2.scenario_data
@@ -95,7 +94,7 @@ def figure2_rows(rep, q, n_twins):
             rows.append(dict(scenario=name, rep=rep, N=n, **stats, q=q, zero_x=100 * float((x == 0).mean()), zero_y=100 * float((y == 0).mean())))
     return rows
 
-ORIGINAL_MERGED_TABLE = fig3.merged_table
+ORIGINAL_SYSTEM_TABLE = fig3.system_table
 FIG3_SPLIT = (1, 1, 2)                                                 # the final causal_direction_inference run
 N_MEASURED = {}
 FIG3_SCENARIOS = list(fig3.SCENARIOS)
@@ -119,12 +118,13 @@ def measured_cells(table, time_points, split, seed):
     return mask_a, mask_b
 
 
-def merged_table_with_dropout(sim_dir, scenario, p, time_points):
-    """causal_direction_inference's merged_table (a copy of the stored system), then dropout over the cells MEASURED at each time point (12,000 at 1 h,
+def system_table_with_dropout(scenario, p):
+    """causal_direction_inference's system_table (a copy of the stored system), then dropout over the cells MEASURED at each time point (12,000 at 1 h,
     12,000 at 20 h; each gene separately). Unmeasured cells are left as they are (no statistic uses them)."""
-    table = ORIGINAL_MERGED_TABLE(sim_dir, scenario, p, time_points)
+    table = ORIGINAL_SYSTEM_TABLE(scenario, p)
+    time_points = sorted(table["time_step"].unique())                  # the two scored time points
     table[fig3.GENES] = table[fig3.GENES].astype(float)
-    masks = measured_cells(table, time_points, FIG3_SPLIT, 101010 + p)                   # the seed of merged_replicates_12k.one
+    masks = measured_cells(table, time_points, FIG3_SPLIT, 101010 + p)                   # the seed of score_causal_scenarios.one
     rng = np.random.default_rng([3, Q, FIG3_SCENARIOS.index(scenario), p])
     for mask in masks:
         for g in fig3.GENES:
@@ -134,20 +134,19 @@ def merged_table_with_dropout(sim_dir, scenario, p, time_points):
     return table
 
 
-fig3.merged_table = merged_table_with_dropout                          # one() reads its system through this name
+fig3.system_table = system_table_with_dropout                          # one() reads its system through this name
 
 
 def score_fig3(job):
-    """Score one causal_direction_inference job (dropout level q, scenario, parameters) with the dropout of that q; returns the z-score row and the directed rows."""
+    """Score one causal_direction_inference job (dropout level q, scenario, parameters) with the dropout of that q; returns the z-score row."""
     q, scenario, p, time_points, split = job
     global Q
     Q = q
-    z, d = fig3.one((FIG3_SIM_DIR, scenario, p, time_points, split, 0, 2))   # no bootstrap, 2 permutations (as the final run)
+    z = fig3.one((FIG3_SIM_DIR, scenario, p, time_points, split, 2))   # 2 permutations (as the final run)
     z.insert(2, "q", q)
     z["zero_x_tb"], z["zero_y_tb"] = ZEROS[("fig3", scenario, p)]
     z["n_measured_ta"], z["n_measured_tb"] = N_MEASURED[("fig3", scenario, p)]
-    d["q"] = q
-    return z, d
+    return z
 
 
 def check_fig3_q0(table):
@@ -169,7 +168,7 @@ def summarise_fig3(table):
         row = dict(scenario=scenario, q=q, n_systems=len(g), zero_x_tb=g.zero_x_tb.median(), zero_y_tb=g.zero_y_tb.median())
         for c in FIG3_Z:
             row[f"median_{c}"] = g[c].median()
-            row[f"frac_{c}_sig"] = float((g[c].abs() > FIG3_THRESHOLDS[c]).mean()) if not c.startswith("z_rho_dag_minus_rho_s") else float((g[c] > 1.96).mean())
+            row[f"frac_{c}_sig"] = float((g[c].abs() > FIG3_THRESHOLDS[c]).mean())
         for k in (1, 2, 3, 4):
             row[f"frac_scenario_tb_{k}"] = float((g.inference_scenario_tb == k).mean())
         rows.append(row)
@@ -217,7 +216,7 @@ if __name__ == "__main__":
     os.makedirs(out_dir, exist_ok=True)
     if 2 in settings["figures"]:
         # read every needed system once (the heterogeneity_vs_regulation loader), before the workers start (fork shares fig2.SYSTEMS)
-        archives = sorted({fig2.archive_name(kind, c) for _, kind, source in fig2.SCENARIOS for c in source})
+        archives = sorted({c for _, _, source in fig2.SCENARIOS for c in source})
         load_jobs = [(os.path.join(SIM_DIR, fig2.MERGED_FOLDER, f"{name}.tar.gz"), set(reps)) for name in archives]
         with mp.Pool(min(settings["jobs"], len(load_jobs))) as pool:
             fig2.SYSTEMS.update(pool.map(fig2.load_merged_archive, load_jobs, chunksize=1))
@@ -244,12 +243,10 @@ if __name__ == "__main__":
         jobs = [(q, s, p, time_points, split) for q in settings["q"] for p in reps for s in FIG3_SCENARIOS]
         with mp.Pool(settings["jobs"]) as pool:
             results = pool.map(score_fig3, jobs, chunksize=1)
-        z3 = pd.concat([r[0] for r in results], ignore_index=True)
-        d3 = pd.DataFrame([r[1] for r in results])
+        z3 = pd.concat(results, ignore_index=True)
         if 0 in settings["q"]:
             check_fig3_q0(z3)
         z3.to_csv(os.path.join(out_dir, "fig3_dropout.csv"), index=False)
-        d3.to_csv(os.path.join(out_dir, "fig3_directed_dropout.csv"), index=False)
         summary3 = summarise_fig3(z3)
         summary3.to_csv(os.path.join(out_dir, "fig3_dropout_summary.csv"), index=False)
         with pd.option_context("display.width", 250, "display.max_columns", 40):

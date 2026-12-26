@@ -14,7 +14,7 @@ Measurement model per cell (one row = one cell at one time point; sisters measur
 Conditions: none (check), cell_cv0.3_lib<M>, both_p0.5_cv0.3_lib<M> for M in 0 (libnet), 200, 1000, 5000.
 Scoring  : run_fig2/3/4 of score_capture_thinning.py (final analysis code of each figure, unchanged); "none" must reproduce the shipped
            tables (same check). The "none" table is not written again (already in the folder, identical).
-Outputs  : <out-dir>/fig<F>_<condition>.csv (+ fig3_directed_<condition>.csv), libsize_mrna_means.csv. Default out-dir is the capture
+Outputs  : <out-dir>/fig<F>_<condition>.csv, libsize_mrna_means.csv. Default out-dir is the capture
            thinning folder, so plot_capture_thinning.py picks the new conditions up (series cell_lib).
 Usage    : python score_capture_libsize.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4]
 Requires : numpy, pandas, the twinfer package (the twinfer-code environment).
@@ -108,14 +108,11 @@ if __name__ == "__main__":
     for figure, run in ((2, sct.run_fig2), (3, sct.run_fig3), (4, sct.run_fig4)):
         if figure not in a.figures:
             continue
-        tables, directed, mrna = run(conds, a.jobs)
+        tables, mrna = run(conds, a.jobs)
         sct.check_against_shipped(figure, tables["none"])
         all_means += mrna
         for cname, t in tables.items():
             if cname != "none":
                 t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"fig{figure}_{cname}.csv"), index=False)
-        for cname, t in directed.items():
-            if cname != "none":
-                t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"fig{figure}_directed_{cname}.csv"), index=False)
         pd.DataFrame(all_means).to_csv(os.path.join(a.out_dir, "libsize_mrna_means.csv"), index=False)
     print(f"done: {a.out_dir}", flush=True)

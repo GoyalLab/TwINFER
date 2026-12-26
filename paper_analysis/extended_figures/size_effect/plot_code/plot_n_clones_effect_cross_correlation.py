@@ -15,20 +15,17 @@ Usage    : python plot_n_clones_effect_cross_correlation.py [--data CSV] [--out-
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.patches import Patch
 from scipy.stats import norm
 
 matplotlib.use("Agg")                                   # draw to files only, no display needed
-FONT_DIR = str(pathlib.Path(__file__).resolve().parents[4] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"   # Arial shipped with the package
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(FONT_DIR + font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "svg.fonttype": "none", "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 20, "xtick.labelsize": 12,
                      "ytick.labelsize": 12, "legend.fontsize": 12, "legend.title_fontsize": 12})
 

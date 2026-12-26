@@ -49,8 +49,8 @@ CONDITIONS = [("none", "no thinning", "open"),
               ("both_p0.5_cv0.3_lib1000", "+ CP10k (1,000 UMIs)", "hatched")]
 DASH = (0, (2, 1))  # dash pattern of the raw-count boxes (2 pt on, 1 pt off)
 OFFSETS, BOX_W = [-0.27, 0.0, 0.27], 0.22                               # box positions around each scenario centre
-STATS = [("z_rho", "z-score of expression\ncorrelation $z_\\rho$", "z_rho_capture.pdf"),
-         ("z_rho_s", "z-score of twin-shared\ncorrelation $z_{\\rho_s}$", "z_rho_s_capture.pdf"),
+STATS = [("z_rho", "z-score of expression\ncorrelation $z_{\\hat{\\rho}}$", "z_rho_capture.pdf"),
+         ("z_rho_s", "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_capture.pdf"),
          ("z_rho_Delta", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_capture.pdf")]
 SHARED_YLIM = ("z_rho", "z_rho_s")
 LEGEND_IN = "z_rho"                                                     # the legend is drawn in this PDF only

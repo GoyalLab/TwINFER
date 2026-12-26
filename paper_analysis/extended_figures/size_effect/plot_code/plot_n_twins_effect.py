@@ -22,20 +22,17 @@ Usage    : python plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-da
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.patches import Patch
 from scipy.stats import norm
 
 matplotlib.use("Agg")                                   # draw to files only, no display needed
-FONT_DIR = str(pathlib.Path(__file__).resolve().parents[4] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"   # Arial shipped with the package
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(FONT_DIR + font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "svg.fonttype": "none", "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 20, "xtick.labelsize": 12,
                      "ytick.labelsize": 12, "legend.fontsize": 12, "legend.title_fontsize": 12})
 
@@ -61,7 +58,7 @@ ARROW = r"$\!\rightarrow\!$"                                                 # A
 LABELS = ["1", "2", "3", "4"]                                               # heterogeneity_vs_regulation inference scenarios 1-4
 XLABEL = "scenarios"
 # z_rho label: "z-score of gene co-expression" -> "z-score of co-expression" (user)
-PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_\rho$", "z_rho_effect_n_twin.pdf"),
+PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_{\hat{\rho}}$", "z_rho_effect_n_twin.pdf"),
          ("z_rho_s", r"z-score of twin-shared" "\n" r"correlation $z_{\hat{\rho}_s}$", "z_rho_s_effect_n_twin.pdf"),
          ("z_rho_Delta", r"z-score of twin-difference" "\n" r"correlation $z_{\hat{\rho}_\Delta}$", "z_rho_delta_effect_n_twin.pdf")]
 BOX_SPACING = 0.16                                                         # distance between the boxes of one scenario

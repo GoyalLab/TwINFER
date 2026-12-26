@@ -55,7 +55,7 @@ def load(figure, n):
     systems = set(range(n))
     if figure == 2:
         f2 = sct.fig2
-        archives = sorted({f2.archive_name(kind, c) for _, kind, source in f2.SCENARIOS for c in source})
+        archives = sorted({c for _, _, source in f2.SCENARIOS for c in source})
         sim = os.path.join(sct.FFD, "heterogeneity_vs_regulation", "simulation_data", f2.MERGED_FOLDER)
         out = {}
         for ai, a in enumerate(archives):

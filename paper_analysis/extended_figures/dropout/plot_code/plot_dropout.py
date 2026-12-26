@@ -28,16 +28,13 @@ import pathlib
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
 from matplotlib.lines import Line2D
 from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
-FONT_DIR = HERE.parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2,
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
@@ -75,7 +72,7 @@ NETWORK_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": f"X{ARR
                   "A_rep_B": f"X{REPRESS}Y", "A_and_B_both_repress": f"X{REPRESS}Y\nY{REPRESS}X", "A_rep_B_B_to_A": f"X{REPRESS}Y\nY{ARROW}X"}
 PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
     # axis labels as heterogeneity_vs_regulation (plain "z-score", gene co-expression for rho, only rho without hat; user)
-    ("z_rho", "z_rho", 2, "z-score of gene\nco-expression $z_\\rho$", "z_rho_dropout.pdf"),
+    ("z_rho", "z_rho", 2, "z-score of gene\nco-expression $z_{\\hat{\\rho}}$", "z_rho_dropout.pdf"),
     ("z_rho_s", "z_rho_s", 2, "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_dropout.pdf"),
     ("z_rho_Delta", "z_rho_Delta", 2, "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_dropout.pdf"),
     ("z_rho_cross_xy", "z_dag_xy", 3, "z-score of twin cross-correlation\n$z_{\\hat{\\rho}^{\\dagger}_{x(t_1) \\rightarrow y(t_2)}}$", "z_rho_cross_xy_dropout.pdf"),

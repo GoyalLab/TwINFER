@@ -32,7 +32,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FixedLocator, MaxNLocator, MultipleLocator
@@ -40,10 +40,8 @@ from scipy.stats import norm
 
 matplotlib.use("Agg")
 HERE = pathlib.Path(__file__).resolve().parent
-FONT_DIR = HERE.parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(str(FONT_DIR / font_file))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2,
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
@@ -91,7 +89,6 @@ LEFT, AX = 29.0, 73.0                         # y tick numbers + y label inside 
 BOTTOM, TOP = 24.0, 66.0                      # x tick numbers + x label below; scenario + two z lines, then the legend, above
 ROW_H = BOTTOM + AX + TOP
 
-# 2 x 2 layout (points) and plain rho symbols (no hat; user), cross subscript x(t1) -> y(t2) in the paper's lowercase notation
 GRID_TOTAL_W = 500.0                                # total plot width (user)
 GRID_LEFT, GRID_HGAP, GRID_VGAP, GRID_RIGHT = 34.0, 30.0, 30.0, 6.0   # HGAP 30: room for the right column's y tick numbers
 GRID_AX = (GRID_TOTAL_W - GRID_LEFT - GRID_HGAP - GRID_RIGHT) / 2      # square panels: 215 pt
@@ -99,10 +96,10 @@ GRID_TOP, GRID_BOTTOM = 16.0, 24.0                 # figure legend above; x tick
 GRID_W = GRID_LEFT + 2 * GRID_AX + GRID_HGAP + GRID_RIGHT
 GRID_H = GRID_TOP + 2 * GRID_AX + GRID_VGAP + GRID_BOTTOM
 GRID_HEADROOM = 1.75                               # y range = 1.75 x the highest bar or curve: the framed box sits above the histogram
-GRID_SYMBOLS = {"rho": r"$\rho$", "rho_s": r"$\hat{\rho}_s$", "rho_Delta": r"$\hat{\rho}_\Delta$",  # only rho without hat (user)
+GRID_SYMBOLS = {"rho": r"$\hat{\rho}$", "rho_s": r"$\hat{\rho}_s$", "rho_Delta": r"$\hat{\rho}_\Delta$",
                 "rho_cross_xy": r"$\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$", "rho_cross_yx": r"$\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}$"}
 # rho x label: "gene co-expression" -> "co-expression" (user)
-GRID_XLABELS = {"rho": r"co-expression $\rho$", "rho_s": r"twin-shared correlation $\hat{\rho}_s$",
+GRID_XLABELS = {"rho": r"co-expression $\hat{\rho}$", "rho_s": r"twin-shared correlation $\hat{\rho}_s$",
                 "rho_Delta": r"twin-difference correlation $\hat{\rho}_\Delta$",
                 "rho_cross_xy": r"twin cross-correlation $\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$",
                 "rho_cross_yx": r"twin cross-correlation $\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}$"}

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fan-in motif (1 -> 3, 2 -> 3; not in identifying_motifs): 100 systems of 12,000 clones with the model of the figure motifs, stored as
-# <output_dir>/fan_in.tar.gz (identifying_motifs/simulation_code/simulate_12k_systems.py with the fan_in_settings.json next to this file; model in simulation_configs.py).
+# <output_dir>/fan_in.tar.gz (identifying_motifs/simulation_code/simulate_systems.py with the fan_in_settings.json next to this file; model in simulation_configs.py).
 #
 # Tasks    : 34 blocks of 3 systems (the last has 1); the 3 systems of a task run at the same time with 16 numba threads each.
 # Compute  : as the identifying_motifs motifs: about 2.2 h per 12,000-clone system on 12 threads (6,000 h burn-in), about 2-2.5 h per task;
@@ -34,5 +34,5 @@ cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/identifying_motifs/simulati
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fan_in_12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
-"$PY" simulate_12k_systems.py "$SETTINGS"
+"$PY" simulate_systems.py "$SETTINGS"
 echo "finished $(date)"

@@ -14,7 +14,7 @@ Data
            random order at 20 h, exactly the cells of the N = n_twins row of analysis_data/twin_covariance_decomposition_z_scores.csv.
   cross-time (settings "cross_time"): causal_direction_inference, causal_direction_inference, 12,000-clone systems
            final_figure_data/causal_direction_inference/simulation_data/merged_12k/<scenario>.tar.gz; time points 1 h and 20 h, split 1 : 1 : 2
-           with seed 101010 + system as in merged_replicates_12k.py: the 6000 cross clones (one sister at 1 h, the other at 20 h).
+           with seed 101010 + system as in score_causal_scenarios.py: the 6000 cross clones (one sister at 1 h, the other at 20 h).
   Gene X = gene_1_mRNA (A), gene Y = gene_2_mRNA (B).
 Statistics (Spearman) and their nulls:
   rho           S, correlation of X and Y over all twin cells          null: clone re-pairing (Y's twin pairs are permuted among the clones,

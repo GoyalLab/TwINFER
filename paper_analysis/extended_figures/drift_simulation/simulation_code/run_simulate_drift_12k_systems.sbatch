@@ -1,7 +1,7 @@
 #!/bin/bash
 # Extended figure drift_simulation (moved from heterogeneity_vs_regulation/simulation_code, 2026-12-01), drift scenarios: A_B and A_to_B, 100 systems of 12,000 clones each, every system with its own
 # burn-in, stored as <output_dir>/drift_<network>.tar.gz (simulate_drift_12k_systems.py; settings in drift_settings.json). Separate from the
-# single-state / two-state simulations (run_simulate_12k_systems.sbatch); the two can run at the same time.
+# single-state / two-state simulations (run_simulate_systems.sbatch); the two can run at the same time.
 #
 # Tasks    : 20 = 2 networks x 10 blocks of 10 systems (task t = network t // 10); 2 systems at a time with 10 numba threads each. If you
 #            change n_systems or systems_per_task, change --array to 0-(2 x ceil(n_systems / systems_per_task) - 1).

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Figure 2 (heterogeneity_vs_regulation), binomial division: the six single-state / two-state configurations, 100 systems of 12,000 clones
 # each, with the mother's mRNA and protein counts split binomially (p 0.5) between the sisters instead of copied. Stored as
-# <output_dir>/<configuration>.tar.gz. Runs the heterogeneity_vs_regulation script paper_analysis/heterogeneity_vs_regulation/simulation_code/simulate_12k_systems.py
+# <output_dir>/<configuration>.tar.gz. Runs the heterogeneity_vs_regulation script paper_analysis/heterogeneity_vs_regulation/simulation_code/simulate_systems.py
 # (models in its simulation_configs.py) with the settings file binomial_settings.json next to this launcher (extended_figures/binomial_division/simulation_code/).
 #
 # Tasks    : 30 = 6 configurations x 5 blocks of 20 systems; 4 systems at a time with 10 numba threads each (5 rounds per task).
@@ -37,5 +37,5 @@ SETTINGS="$TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/bin
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_binom12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"
-"$PY" simulate_12k_systems.py "$SETTINGS"   # the script takes the settings file (full path) as its argument
+"$PY" simulate_systems.py "$SETTINGS"   # the script takes the settings file (full path) as its argument
 echo "finished $(date)"

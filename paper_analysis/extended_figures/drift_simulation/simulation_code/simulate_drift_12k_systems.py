@@ -1,7 +1,7 @@
 """Extended figure drift_simulation (moved here from heterogeneity_vs_regulation/simulation_code, 2026-12-01), drift scenarios: simulate 100 systems of 12,000 clones for A_B and A_to_B and store them as
 <output_dir>/drift_<network>.tar.gz, the layout the analyses read (../analysis_code/drift_simulation_analysis.py and
 heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores_drift.py).
-Separate from the single-state / two-state simulations (simulate_12k_systems.py): every system has its own burn-in.
+Separate from the single-state / two-state simulations (simulate_systems.py): every system has its own burn-in.
 
 Model    : the model of simulate_drift_lowhigh_Kramp.py (the 6,000-clone drift set), with 12,000 clones and its own burn-in:
            1. burn-in: 12,000 parent cells, k_on = 0.66 for both genes, 1,000 h (same reactions, parameters and fixed K as the drift run).
@@ -12,7 +12,7 @@ Model    : the model of simulate_drift_lowhigh_Kramp.py (the 6,000-clone drift s
 Output   : member columns = those of the drift set (cell_id, time_step, gene columns, clone_id, replicate, state).
 Settings : drift_settings.json in this folder. Nothing is read from the environment except the SLURM array index.
 Run      : sbatch run_simulate_drift_12k_systems.sbatch; by hand: python simulate_drift_12k_systems.py <task>.
-Steps    : see paper_analysis/run_12k_systems.py.
+Steps    : see paper_analysis/simulate_and_compress.py.
 Requires : the twinfer package, numba, pandas.
 """
 import functools
@@ -22,8 +22,8 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(1, os.path.join(HERE, "..", "..", ".."))               # paper_analysis/run_12k_systems.py (shared runner)
-from run_12k_systems import read_settings, run_task
+sys.path.insert(1, os.path.join(HERE, "..", "..", ".."))               # paper_analysis/simulate_and_compress.py (shared runner)
+from simulate_and_compress import read_settings, run_task
 
 SETTINGS = read_settings(os.path.join(HERE, "drift_settings.json"),
                          ["input_dir", "output_dir", "n_cells", "n_systems", "systems_per_task", "workers", "cores_per_worker"])

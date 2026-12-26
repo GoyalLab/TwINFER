@@ -2,7 +2,7 @@
 
 The figure scripts of ``paper_analysis`` draw with matplotlib and save PDFs that open in Adobe Illustrator without surprises: text stays
 text (TrueType, fonttype 42), nothing is clipped or masked, the background is transparent, and every panel has an exact size in points
-(1 pt = 1/72 inch). The helpers below are the pieces that every one of those scripts needs; they used to be copied into each script.
+(1 pt = 1/72 inch). The helpers below are the pieces that these scripts share.
 
 Typical use at the top of a figure script::
 
@@ -10,7 +10,7 @@ Typical use at the top of a figure script::
     matplotlib.use("Agg")                                   # draw to files only
     from paper_analysis.plot_helpers import figure_style as fs
 
-    fs.illustrator_style({"font.size": 8, "axes.labelsize": 8})   # Arial, fonttype 42, cm math + your sizes
+    fs.illustrator_style({"font.size": 8, "axes.labelsize": 8})   # text font, fonttype 42, cm math + your sizes
 
 and at the end, for one panel of an exact width::
 
@@ -18,13 +18,12 @@ and at the end, for one panel of an exact width::
 
 Contents
 --------
-Style        : :func:`register_arial`, :func:`illustrator_style`
+Style        : :func:`register_arial`, :func:`text_font`, :func:`illustrator_style`
 Page size    : :func:`content_box`, :func:`pdf_width`, :func:`save_checked`, :func:`save_fixed_width`, :func:`save_box_plot`
 Legends      : :func:`save_legend_row`
 Panels       : :func:`unit_square`, :func:`clear_of_diagonal`, :func:`style_box_axes`, :func:`paper_box`, :func:`direction_legend`
 
-Every function is written so that a figure made with it is byte-identical to the one made with the copy it replaced (checked when the
-scripts were switched to this module).
+Text font: Arial if it is available, otherwise Liberation Sans, otherwise DejaVu Sans (the matplotlib default).
 """
 # %% Imports
 import io
@@ -39,18 +38,19 @@ from matplotlib.lines import Line2D
 from matplotlib.transforms import Bbox
 
 # %% Settings
-FONT_DIR = Path(__file__).resolve().parents[2] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
+FONT_DIR = Path(__file__).resolve().parents[2] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial files, if present
 ARIAL_FILES = ("Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf")
-CORE_RC = {                                                              # what makes a PDF editable in Illustrator, with Arial text and cm math
+SANS_SERIF = ("Arial", "Liberation Sans", "DejaVu Sans")   # the first installed one is used: Liberation Sans is an open font with the letter widths of Arial, DejaVu Sans is the matplotlib default
+CORE_RC = {                                                              # what makes a PDF editable in Illustrator, with cm math; the text font is added by illustrator_style
     "pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none",
-    "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm",
+    "font.family": "sans-serif", "mathtext.fontset": "cm",
 }
 
 
 # %% Functions
 # ----------------------------------------------------------------------------------------------------------------------------- style
 def register_arial(files=ARIAL_FILES):
-    """Make the Arial files shipped with the package known to matplotlib.
+    """Make the Arial files in :data:`FONT_DIR` known to matplotlib; files that are not there are skipped.
 
     Parameters
     ----------
@@ -59,11 +59,18 @@ def register_arial(files=ARIAL_FILES):
         a style that is registered changes how text in that style is drawn.
     """
     for name in files:
-        font_manager.fontManager.addfont(str(FONT_DIR / name))
+        if (FONT_DIR / name).exists():
+            font_manager.fontManager.addfont(str(FONT_DIR / name))
+
+
+def text_font():
+    """Name of the first font of :data:`SANS_SERIF` that matplotlib knows: Arial, or a similar font if Arial is not there."""
+    known = {font.name for font in font_manager.fontManager.ttflist}
+    return next((name for name in SANS_SERIF if name in known), "DejaVu Sans")
 
 
 def illustrator_style(rc=None, fonts=ARIAL_FILES):
-    """Register Arial and set the matplotlib settings of an Illustrator-editable figure.
+    """Set the matplotlib settings of an Illustrator-editable figure, with Arial or a similar font as text font (:func:`text_font`).
 
     Parameters
     ----------
@@ -74,7 +81,7 @@ def illustrator_style(rc=None, fonts=ARIAL_FILES):
     """
     import matplotlib.pyplot as plt
     register_arial(fonts)
-    plt.rcParams.update({**CORE_RC, **(rc or {})})
+    plt.rcParams.update({**CORE_RC, "font.sans-serif": [text_font()], **(rc or {})})
 
 
 # ------------------------------------------------------------------------------------------------------------------------- page size

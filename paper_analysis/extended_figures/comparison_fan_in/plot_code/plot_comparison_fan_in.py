@@ -15,7 +15,7 @@ import os, pathlib, sys
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = pathlib.Path(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
@@ -23,14 +23,14 @@ OUT_DIR = PROJECT / "final_plots/extended_figures/comparison_fan_in"
 PLOT_DATA = PROJECT / "final_figure_data/extended_figures/comparison_fan_in/plot_data/comparison_fan_in_plot_data.csv"
 OUT_DIR.mkdir(parents=True, exist_ok=True); PLOT_DATA.parent.mkdir(parents=True, exist_ok=True)
 FFD = PROJECT / "final_figure_data"
-for f in ["Arial.ttf", "Arial Bold.ttf"]:
-    fm.fontManager.addfont(str(PROJECT / "code/TwINFER/package/twinfer/plotting/assets/fonts" / f))
-plt.rcParams.update({"pdf.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm",
+fs.register_arial(("Arial.ttf", "Arial Bold.ttf"))
+plt.rcParams.update({"pdf.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": [fs.text_font()], "mathtext.fontset": "cm",
                      "axes.labelsize": 11, "xtick.labelsize": 9, "ytick.labelsize": 9, "axes.titlesize": 11})
 WIDTH = 470 / 72   # total figure width 470 pt (user 2026-12-09); no bbox_inches="tight" so the saved width is exact
 T = {"fig4": pd.read_csv(FFD / "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv"),
      "fan_in": pd.read_csv(FFD / "extended_figures/comparison_fan_in/analysis_data/twin_cross_correlation_z_scores_fan_in_12k.csv"),
-     "fig3": pd.read_csv(FFD / "causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv")}
+     "fig3": pd.read_csv(FFD / "causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv"),
+     "two_gene_direction": pd.read_csv(FFD / "extended_figures/comparison_fan_in/analysis_data/direction_scores_two_gene_networks_12k.csv")}
 GENE = {"Z": "gene_1_mRNA", "X": "gene_2_mRNA", "Y": "gene_3_mRNA"}
 ARROW, BOTH = r"$\rightarrow$", r"$\rightleftarrows$"
 NET = {"mutual_regulation": ("fig4", "RM"), "fan_in": ("fan_in", "Fan-in"), "feed_forward": ("fig4", "FFL"), "fan_out": ("fig4", "Fan-out"),
@@ -40,11 +40,12 @@ ALL = TRIP + ["A_to_B", "A_and_B"]
 COL = {"ZX": "#0274b3", "ZY": "#e6a025", "XY": "#d26127", "YX": "#029d74"}
 
 
-def rows(net, a, b):
-    """rows of the pair with gene a as 'x' and gene b as 'y' (two-gene networks: a=X -> gene_1, b=Y -> gene_2)"""
+def rows(net, a, b, direction_score=False):
+    """rows of the pair with gene a as 'x' and gene b as 'y' (two-gene networks: a=X -> gene_1, b=Y -> gene_2; their direction scores have their own table)"""
     src = NET[net][0]
     t = T[src]
     if src == "fig3":
+        t = T["two_gene_direction"] if direction_score else t
         return t[t.scenario == net]
     return t[(t.motif == net) & (t.gene_x == GENE[a]) & (t.gene_y == GENE[b])]
 
@@ -53,8 +54,8 @@ def values(net, kind, a, b):
     """Per-system values of the quantity kind (rho, rho_rev, zdir, zdir_rev, zdelta) for the pair (a, b) in network net."""
     if kind == "rho":  return rows(net, a, b)["rho_dag_xy"]
     if kind == "rho_rev": return rows(net, b, a)["rho_dag_xy"] if False else rows(net, a, b)["rho_dag_yx"]
-    if kind == "zdir":  return rows(net, a, b)["z_rho_dag_minus_rho_s_xy"]
-    if kind == "zdir_rev": return rows(net, a, b)["z_rho_dag_minus_rho_s_yx"]
+    if kind == "zdir":  return rows(net, a, b, direction_score=True)["z_rho_dag_minus_rho_s_xy"]
+    if kind == "zdir_rev": return rows(net, a, b, direction_score=True)["z_rho_dag_minus_rho_s_yx"]
     if kind == "zrho": return rows(net, a, b)["z_rho_tb"]
     if kind == "zdelta": return rows(net, a, b)["z_rho_Delta_tb"]
 
