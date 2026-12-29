@@ -102,7 +102,7 @@ def weighted_ranks(values, weights):
 # --------------------------------------------------------------------------------------------------
 # Twin pairs
 # --------------------------------------------------------------------------------------------------
-def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True, max_shuffles=SHUFFLE_MAX, shuffle_seed=0):
+def twin_stats(x, y, variance=DEFAULT_VARIANCE, max_shuffles=SHUFFLE_MAX, shuffle_seed=0):
     """Score two genes measured in N twin pairs. Every result is NaN if one of the genes never varies.
 
     Parameters
@@ -111,8 +111,6 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, warn=True, max_shuffles=SHUFFLE_
         Expression of the two genes. Each row is a twin pair, each column a sister.
     variance : {"exact", "normal_approximation"}
         How the standard deviation of rho_Delta is computed (formulas at the top of this file).
-    warn : bool
-        Has no effect; accepted so that older calls still work.
     max_shuffles : int
         Largest number of shuffles for the p-value of rho_Delta when few pairs contribute.
     shuffle_seed : int

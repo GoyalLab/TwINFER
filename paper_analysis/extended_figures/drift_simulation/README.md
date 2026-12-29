@@ -17,8 +17,7 @@
 ```
 final_plots/extended_figures/drift_simulation/
 trajectory_mRNA_y_<network>.pdf, trajectory_mRNA_x_<network>.pdf  mean +- SD of Y (X) mRNA per state over 0-48 h, system 0
-(state alpha = the low k_on branch, state beta = the high branch; dashed line t1 = 1 h, dash-dot t2 = 20 h), as the
-earlier drift figure (archived plot.ipynb, plot_state_dynamics)
+(state alpha = the low k_on branch, state beta = the high branch; dashed line t1 = 1 h, dash-dot t2 = 20 h)
 z_scores_drift.pdf  box plots over the 100 systems per network: z_rho and z_rho_Delta (twin pairs at t2 = 20 h),
 z_dag X(t1) -> Y(t2) and Y(t1) -> X(t2), and the hESC direction score z_L (both directions; shuffle z of 10,000
 re-pairings); dashed lines at +-1.96 (p = 0.05 two-sided)

@@ -36,8 +36,8 @@ import scipy.io as sio
 # %% Settings
 REPO = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "package"))
-from twinfer.inference.covariance_decomposition_z_scores import (CloneStructure, N_EFF_MIN, clone_twin_stats_matrix,  # noqa: E402
-                                                                  drop_singletons, weighted_ranks)
+from twinfer.inference.analytical_z_scores import weighted_ranks  # noqa: E402
+from twinfer.inference.covariance_decomposition_z_scores import CloneStructure, N_EFF_MIN, clone_twin_stats_matrix, drop_singletons  # noqa: E402
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")

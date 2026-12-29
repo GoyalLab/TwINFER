@@ -1,11 +1,11 @@
-"""Helpers shared by the benchmark figures (synthetic and real networks): top-k edge selection, F1 of a network, plain cross-correlation designs.
+"""Helpers shared by the benchmark figures (synthetic and real networks): top-k edge selection and F1 of a network.
 
-The radar, parallel-coordinate and inferred-network plots of ``paper_analysis/benchmarks`` for the synthetic and for the real networks used
-to carry their own copies of these functions. A network is a set of ordered gene pairs ``(source, target)``; scores are pandas Series
-indexed by such pairs.
+A network is a set of ordered gene pairs ``(source, target)``; scores are pandas Series indexed by such pairs.
 """
 # %% Imports
 import numpy as np
+
+from paper_analysis.benchmarks.analysis_code.tied_scores import tie_equal_scores
 
 
 # %% Functions
@@ -24,7 +24,9 @@ def top_k(scores, k):
     set
         The selected index values (pairs).
     """
-    s = scores.dropna().sort_values(ascending=False)
+    s = scores.dropna().astype(float)
+    s[:] = tie_equal_scores(s)
+    s = s.sort_values(ascending=False)
     return set(s.index[s >= s.iloc[k - 1]])
 
 
@@ -53,7 +55,7 @@ def f1_of(chosen, truth, k):
 def radar_select(scores, n, k, nonneg):
     """The top-k rule of ``compute_metrics.score_directed`` (the radar top-k F1) on one replicate.
 
-    Every ordered pair of the ``n`` genes is a candidate. A pair that is unscored or NaN gets 0 for BEELINE methods (``nonneg``) and
+    Every ordered pair of the ``n`` genes is a candidate. A pair that is unscored or NaN gets 0 with ``nonneg`` and
     the lowest score minus 1 for TwINFER. Every pair scoring at least the k-th score is selected (ties kept); with ``nonneg`` a zero
     score is never selected.
 
@@ -66,7 +68,7 @@ def radar_select(scores, n, k, nonneg):
     k : int
         Number of true directed edges.
     nonneg : bool
-        True for BEELINE methods (scores >= 0, zero means "no edge").
+        True for the other methods (scores >= 0, zero means "no edge"), False for TwINFER.
 
     Returns
     -------
@@ -78,25 +80,7 @@ def radar_select(scores, n, k, nonneg):
     values = [v for v in lookup.values() if np.isfinite(v)]
     floor = 0.0 if nonneg else (min(values) - 1.0 if values else -1.0)
     s = np.array([lookup.get(p, floor) for p in pairs], float)
-    s = np.where(np.isnan(s), floor, s)
+    s = tie_equal_scores(np.where(np.isnan(s), floor, s))
     kth = np.sort(s)[::-1][min(k, len(s)) - 1]
     threshold = max(s[s > 0].min() if (s > 0).any() else np.inf, kth) if nonneg else kth
     return {p for p, v in zip(pairs, s) if v >= threshold}
-
-
-def cross_only(summary):
-    """The plain cross-correlation design of a directed summary: TwINFER is ``|rho_cross|`` alone (the subtraction line is dropped).
-
-    Parameters
-    ----------
-    summary : pandas.DataFrame
-        Summary table with a ``method`` column that contains both ``"TwINFER"`` (the directed score) and ``"TwINFER |rho_cross|"``.
-
-    Returns
-    -------
-    pandas.DataFrame
-        A copy without the ``"TwINFER"`` rows, in which ``"TwINFER |rho_cross|"`` is renamed ``"TwINFER"``.
-    """
-    s = summary[summary.method != "TwINFER"].copy()
-    s["method"] = s.method.replace({"TwINFER |rho_cross|": "TwINFER"})
-    return s

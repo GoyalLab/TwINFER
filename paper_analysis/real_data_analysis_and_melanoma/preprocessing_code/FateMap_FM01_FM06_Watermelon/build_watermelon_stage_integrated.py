@@ -16,8 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
-from fig5_paths import FATEMAP_RAW, FINAL, REBUILD, WATERMELON_RAW                      # noqa: E402
-import json
+from fig5_paths import REBUILD                      # noqa: E402
 import os
 import sys
 
@@ -68,7 +67,7 @@ def umap_on(A, rep_key, name):
     A.obsm[f"X_umap_{name}"] = A.obsm["X_umap"].copy()
 
 
-def scatter(ax, emb, labels, order, colors, title, marker_by=None):
+def scatter(ax, emb, labels, order, colors, title):
     """Scatter of an embedding coloured by label, with counts in the legend."""
     labels = np.asarray(labels)
     for lab in order:

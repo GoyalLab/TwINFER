@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --job-name=rebuild_fullsheet
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -12,8 +12,6 @@
 set -uo pipefail
 ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma
-RAW=${FIG5_RAW_DATA:-$FIG/raw_data}                                  # links to the raw data (see raw_data/)
-FINAL=$FIG/final_data                                                # links to the final objects
 REBUILD=${FIG5_REBUILD_DIR:-$FIG/analysis_data/preprocessing_rebuild}  # rebuilt files go here, never into final_data
 CODE=$ROOT/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"   # conda activate does not work in batch jobs: call the environment python directly

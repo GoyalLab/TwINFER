@@ -1,77 +1,22 @@
-*This README.md file was generated on 1/19/2023 by Yiqi Su (yiqisu@vt.edu)*
-<!-- remove all comments (like this) before final save  -->
+# SCODE
 
-# SCODE: an efficient regulatory network inference algorithm from single-cell RNA-Seq during differentiation
+`SCODE.R` and `averageA.R` are the authors' own files, unchanged, from https://github.com/hmatsu1226/SCODE, commit d481cd8 (13 December 2019, "parameter optimization bug fix"). They were written by Hirotaka Matsumoto and are not covered by the licence of this repository; the SCODE repository does not state a licence.
 
-This is the instruction on how to integrate SCODE ([[Paper](https://doi.org/10.1093/bioinformatics/btx194)] [[GitHub](https://github.com/hmatsu1226/SCODE)]) to BEELINE. Please follow the following steps:
+If you use them, please cite
 
-1. **Create SCODE folder:** Create a folder called SCODE under Beeline/Algorithms for the new method to ensure easy set-up and portability and avoid conflicting libraries/software versions that may arise from the GRN algorithm implmentations.
+> Matsumoto H, Kiryu H, Furusawa C, Ko MSH, Ko SBH, Gouda N, Hayashi T, Nikaido I. SCODE: an efficient regulatory network inference algorithm from single-cell RNA-Seq during differentiation. Bioinformatics 33(15):2314-2321, 2017. https://doi.org/10.1093/bioinformatics/btx194
 
-2. **Create a Dockerfile:** Create a "Dockerfile" that contains necessary software specifications and commands listed in a specific order from top to bottom. 
+## How it was run
 
-        FROM r-base
-        
-        LABEL maintainer = "Aditya Pratapa <adyprat@vt.edu>"
-        
-        USER root
-        
-        WORKDIR /
-        
-        
-        RUN apt-get update 
-        
-        # RUN add-apt-repository ppa:ubuntu-toolchain-r/test
-        
-        RUN apt-get install -y  gcc
-        
-        RUN apt-get install -y git
-        
-        RUN apt-get install -y ruby
-        
-        RUN git clone https://github.com/hmatsu1226/SCODE
-        
-        WORKDIR SCODE/
-        
-        RUN git checkout a0512f8ec29aac188c9c27a8e89ddd2464e6d84d
-        
-        RUN R -e "install.packages('https://cran.r-project.org/src/contrib/MASS_7.3-51.3.tar.gz', type = 'source')"
-        
-        # RUN ruby run_R.rb data/exp_train.txt data/time_train.txt out 100 4 356 100 2
-        
-        RUN apt-get install -y time
+- z = 10 (`D`), 1,000 iterations (`I`), 6 runs averaged with `averageA.R`: the defaults of BEELINE.
+- Run r uses `set.seed(seed + r)` with seed 0, set before `SCODE.R` is started.
+- Input: raw mRNA counts, and the measurement time (1 h and 20 h) as pseudotime. `SCODE.R` divides the time by its maximum.
+- Needs R with the package MASS.
 
+## Reading the result
 
-The Dockerfile will run the SCODE algorithm within the Docker container.
+`A[i, j]` in the averaged matrix is the effect of gene j on gene i, so gene j is the regulator and gene i the target. Pairs are ranked by |A|.
 
-3. **Add the Dockerfile to initialize.sh script:** Once the Dockerfile is ready, add the following lines to 'initialize.sh' script to create Docker image for SCODE.
+## Difference from BEELINE
 
-        cd $BASEDIR/Algorithms/SCODE/
-        docker build -q -t scode:base .
-        if ([[ "$(docker images -q scode:base 2> /dev/null)" != "" ]]); then
-            echo "Do
-            cker container for SCODE is built and tagged as scode:base"
-        else
-            echo "Oops! Unable to build Docker container for SCODE"
-        fi
-
-4. **Create scodeRunner.py script:** After buliding the Docker image, create a Python script called scodeRunner.py in Beeline/BLRun folder to setup BLRun objects to read inputs and run SCODE inside the Docker image, and also parse the output for evaluation. Specifically, the scodeRunner.py script contains three functions:
-
-   - ``generateInputs()`` : This function reads the input data files (i.e., expression data and pseudotime data), and processes them into the format required by the SCODE. 
-   - ``run()`` : This function constructs a "docker run" system command with parameters including the path of input data files (i.e., expression data and pseudotime data). It also specifies where the outputs are written. The docker container run SCODE when the parameters are passed. 
-   - ``parseOutput()`` : This function reads the scode-specific output (i.e., outFile.txt) and formats it into a ranked edgelist comma-separated file (i.e., rankedEdges.csv) with columns Gene1, Gene2, and EdgeWeight. The Gene1 column should contain regulators, the Gene2 column the targets, and EdgeWeight column the absolute value of the weight predicted for edge (regulator,target). The ranked edgelist file will be subsequently used by BLEval object. 
-
-5. **Add SCODE to runner.py:** Next, update runner.py script in Beeline/BLRun folder by adding information related to SCODE. 
-
-    - add "import BLRun.scodeRunner as SCODE"
-    - add "'SCODE':SCODE.generateInputs" to InputMapper
-    - add "'SCODE':SCODE.run" to AlgorithmMapper
-    - add "'SCODE':SCODE.parseOutput" to OutputParser
-
-6. **Add SCODE to config.yaml:** The final step is to add the new algorithm SCODE and any necessary parameters to the config.yaml located in Beeline/config-files folder. Note that currently BEELINE can only handle one parameter set at a time eventhough multiple parameters can be passed onto the single parameter object.
-
-        - name: "SCODE"
-          params: 
-              should_run: [True]
-              z: [10]
-              nIter: [1000]
-              nRep: [6]
+BEELINE downloads an earlier commit (a0512f8). In it, an accepted optimisation step was not saved, which commit d481cd8 fixes. BEELINE also reads the matrix the other way round, so that regulator and target are swapped. `../../BLRun/scodeRunner.py` corrects this.

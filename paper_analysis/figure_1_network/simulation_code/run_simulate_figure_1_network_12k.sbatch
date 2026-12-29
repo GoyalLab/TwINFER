@@ -1,19 +1,14 @@
 #!/bin/bash
 # 14-gene network of Figure 1: 10 replicates of 12,000 clones (simulate_figure_1_network_12k.py, settings in simulation_settings.json), one replicate per array task.
 #
-# Compute  : measured on the 10-gene mixed networks at 12,000 clones on short with 52 CPUs: 2 h 09 min - 2 h 45 min (jobs 4467475, 4455578_105); scaled by gene count
-#            (14 vs 10) this network needs about 3.0-3.9 h (estimate, not measured). The short limit is 4 h: little margin; a replicate that times out is lost
-#            (no checkpoint) and is resubmitted with --array=<k>.
-# Memory   : 12,000 clones x 6,000 h x (4 species x 14 genes) x 8 bytes, doubled by the conversion to a table: ~62 GiB (the formula reproduces the measured 15 GiB
-#            for 3 genes and 45 GiB for 10 genes); 80 GB requested.
-# Rerun    : first run (job 5491993, short, 4 h) measured 3 h 53 min - 4 h 05 min per replicate and 65.6 GB peak memory; tasks 0,1,3,4,5,6,7 timed out.
-#            Rerun of those on normal with 6 h (original lines: partition short, array 0-9, time 04:00:00).
+# Compute  : measured with 52 CPUs: 3 h 53 min - 4 h 05 min per replicate. A replicate that times out is lost (no checkpoint); resubmit it with --array=<k>.
+# Memory   : 65.6 GB peak (12,000 clones x 6,000 h x 56 species x 8 bytes, doubled by the conversion to a table); 80 GB requested.
 # Disk     : one csv per replicate (a few GB).
-# Usage    : sbatch run_simulate_figure_1_network_12k.sbatch   (a resubmitted task skips a replicate that already finished)
+# Usage    : source env.sh (repository root), edit simulation_settings.json, then  sbatch run_simulate_figure_1_network_12k.sbatch   (a resubmitted task skips a replicate that already finished)
 #
-#SBATCH --account=p32655
-#SBATCH --partition=normal
-#SBATCH --array=0,1,3,4,5,6,7
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
+#SBATCH --array=0-9
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=52
@@ -29,7 +24,8 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
 fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/figure_1_network/simulation_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # also used in simulation_settings.json
+cd "$TWINFER_CODE_ROOT/paper_analysis/figure_1_network/simulation_code"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig1net_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

@@ -17,22 +17,19 @@ Requires : matplotlib, seaborn, numpy, pandas (twinfer-code environment).
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns                                   # only for despine
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")                                   # draw to files only, no display needed
 # %% Settings
-FONT_DIR = str(pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts") + "/"   # Arial shipped with the package
-for font_file in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(FONT_DIR + font_file)
+fs.register_arial()
 FONT = 6                                                # pt, every text of the figure
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif", "svg.fonttype": "none",
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": [fs.text_font()], "font.family": "sans-serif", "svg.fonttype": "none",
                      "mathtext.fontset": "cm", "font.size": FONT, "axes.labelsize": FONT, "xtick.labelsize": FONT, "ytick.labelsize": FONT,
                      "legend.fontsize": FONT, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
                      "xtick.major.size": 2, "ytick.major.size": 2})

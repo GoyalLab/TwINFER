@@ -85,7 +85,7 @@ def build(d, matrix, edges, tf_pairs, h):
     return candidates, pairs
 
 
-def draw_table(d, edges, h, candidates):
+def draw_table(edges, h, candidates):
     """Shared draw table: for every draw one candidate per TF, each gene used once per draw when possible."""
     e = edges[(h.h0.reindex(edges.x).values > 0) & (h.h0.reindex(edges.y).values > 0)]
     tfs = sorted(e.x.unique())
@@ -105,7 +105,7 @@ def run(d, matrix, edge_file, pair_folder, out):
     tf_pairs = pd.read_csv(pair_folder / "tf_stage1_pairs.csv.gz")
     edges = d.edges(edge_file)
     candidates, pairs = build(d, matrix, edges, tf_pairs, h)
-    draws = draw_table(d, edges, h, candidates)
+    draws = draw_table(edges, h, candidates)
     out.mkdir(parents=True, exist_ok=True)
     candidates.to_csv(out / "candidates.csv", index=False); pairs.to_csv(out / "standin_pairs.csv.gz", index=False); draws.to_csv(out / "draws.csv.gz", index=False)
     print("TFs", candidates.TF.nunique(), "| candidates", len(candidates), "| stand-in Stage I pairs", len(pairs), "| draw rows", len(draws), "->", out, flush=True)

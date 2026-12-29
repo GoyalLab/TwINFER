@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
-from fig5_paths import FATEMAP_RAW, FINAL, REBUILD, WATERMELON_RAW                      # noqa: E402
+from fig5_paths import FATEMAP_RAW                      # noqa: E402
 import sys
 
 import numpy as np
@@ -62,7 +62,6 @@ def build_sample_sheet(starcode_path, sample_num_to_replicate, barcode_col="BC50
     if not umi_col:
         df["UMI"] = range(len(df))  # each row is already one UMI record: give each a unique id so drop_duplicates keeps them all
     df = df[df["SampleNum"].isin(sample_num_to_replicate)].copy()
-    dropped_n = 0
     df["sample"] = df["SampleNum"].map(sample_num_to_replicate)
     sheet = (
         df.drop_duplicates(["cellID", "UMI", barcode_col, "sample"])

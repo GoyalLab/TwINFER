@@ -41,7 +41,7 @@ DS = os.environ.get("CT_SOURCE", dpath("celltag", "celltag_nosinglet_counts_mito
 # TABLE = os.path.join(HERE, "CellTag-multi-2023", "clone_tables", "hsc.rna&atac.r1&2_master_v2.csv")   # old place (a folder that is not in this repository)
 sys.path.insert(0, os.path.join(HERE, ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import CELLTAG_GEO      # noqa: E402
-TABLE = os.path.join(CELLTAG_GEO, "hsc.rna&atac.r1&2_master_v2.csv")      # the authors' master clone table (raw_data/CellTag3_GEO_yscher_copy; md5-identical to the old copy)
+TABLE = os.path.join(CELLTAG_GEO, "hsc.rna&atac.r1&2_master_v2.csv")      # the authors' master clone table (raw_data/CellTag3_GEO_copy)
 STEM = os.environ.get("OUT_STEM", "celltag_clones_published")
 OUT_S = dpath(f"{STEM}.h5ad")
 OUT_C = dpath(f"{STEM}_counts.h5ad")

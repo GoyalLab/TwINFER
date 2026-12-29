@@ -24,7 +24,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scanpy as sc
-import scipy.sparse as sp
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from qc_common import FIN, OUT, PETRACE, PETRACE_STAGES, ROOT, REGISTRY, final_counts, read_h5ad_csr, read_h5ad_obs_var
@@ -56,11 +55,6 @@ def load_counts(name):
         obs = pd.read_csv(f"{d}/obs_metadata.csv", index_col=0)
         assert list(obs.index) == cells
         return X, cells, genes, obs["library"].astype(str).to_numpy(), "LARRY_data/filtered raw counts"
-    if name == "hPSC_endo_yscher":
-        h = f"{FIN}/hPSC_endo_yscher_data/endo_counts_mito20_min200genes.h5ad"   # Cell Ranger counts (as every other dataset)
-        obs, var = read_h5ad_obs_var(h)
-        X = read_h5ad_csr(h, "X").astype(np.float32)
-        return X, list(obs.index), list(var.index), obs["timepoint"].astype(str).to_numpy(), "X of yscher's endo_counts_mito20_min200genes.h5ad (Cell Ranger integer counts)"
     if name == "hPSC_undifferentiated":
         # the copy in finalized_data holds log1pPF in X only; the same cells' raw counts are in the sibling file
         f_final = f"{FIN}/hPSC_undifferentiated_data/hPSC_undifferentiated.h5ad"
@@ -80,8 +74,8 @@ def load_counts(name):
 
 # %% Run
 DATASETS = ["FM01", "FM03", "FM05", "FM06", "FM07", "FM08", "HS054_Sot48h",
-            "Watermelon_naive", "Watermelon_lag", "Watermelon_late", "hPSC_20260927",
-            "hPSC_endo_yscher", "hPSC_undifferentiated", "LARRY",
+            "Watermelon_naive", "Watermelon_lag", "Watermelon_late",
+            "hPSC_undifferentiated", "LARRY",
             # not in finalized_data
             "Michaels_et_al", "CellTag3", "SpaceBar", "DTT_mouse"] + [f"PeTrace_{t}" for t in PETRACE] \
            + [f"PeTrace_{s}" for s in PETRACE_STAGES]      # last 5 = all replicates of a day merged

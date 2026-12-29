@@ -36,13 +36,14 @@ import numpy as np
 import pandas as pd
 
 PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
-PA = os.path.join(PROJECT, "code", "TwINFER", "paper_analysis")
+REPO = os.environ.get("TWINFER_CODE_ROOT") or os.path.join(PROJECT, "code", "TwINFER")        # the repository (set by env.sh)
+PA = os.path.join(REPO, "paper_analysis")
 FFD = os.path.join(PROJECT, "final_figure_data")
 for sub in ("heterogeneity_vs_regulation/analysis_code", "causal_direction_inference/analysis_code", "identifying_motifs/analysis_code"):
     sys.path.insert(0, os.path.join(PA, sub))
-import twin_covariance_decomposition_z_scores as fig2                  # noqa: E402  heterogeneity_vs_regulation (final code)
-import score_causal_scenarios as fig3                                   # noqa: E402  causal_direction_inference (final code)
-import score_motifs as fig4              # noqa: E402  identifying_motifs (final code)
+import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation
+import score_causal_scenarios as fig3     # causal_direction_inference
+import score_motifs as fig4     # identifying_motifs
 
 SHIPPED = {2: os.path.join(FFD, "heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv"),
            3: os.path.join(FFD, "causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv"),

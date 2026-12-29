@@ -101,7 +101,7 @@ NO_LEGEND_PLOTS = {"z_dagger", "z_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s_s
 ONE_WAY_PAIRS = {0, 1}  # pairs Z,X and Z,Y: only the Z -> X / Z -> Y direction is drawn
 
 
-def direction_colour(m, q, direction):
+def direction_colour(q, direction):
     """colour of the direction regulator -> target itself (Z->X, Z->Y, X->Y, Y->X), also where the motif has no such edge."""
     x, y = gene_index(PAIRS[q][0]), gene_index(PAIRS[q][1])
     return EDGE_COLOURS.get((x, y) if direction == "xy" else (y, x), NO_EDGE_COLOUR)
@@ -232,14 +232,14 @@ for name, (columns, ylabel, pdf_name) in PAPER_PLOTS.items():
                 z_ = data.loc[(data.motif == MOTIFS[m_]) & (data.gene_x == PAIRS[q_][0]) & (data.gene_y == PAIRS[q_][1]), RAW_PLOTS[name][3]].dropna().values
                 colour = sign_colour(np.median(z_))
             if name in EDGE_COLOUR_PLOTS or name in SYMMETRIC_PLOTS:  # one colour per direction, whether or not the motif has that edge
-                colour = direction_colour(*cells[i], ("xy", "yx")[k])
+                colour = direction_colour(cells[i][1], ("xy", "yx")[k])
             paper_box(box, j, colour, dashed=(k == 1 and name not in EDGE_COLOUR_PLOTS | SYMMETRIC_PLOTS))
     if len(columns) == 2 and name not in NO_LEGEND_PLOTS | SYMMETRIC_PLOTS:  # no legend on the symmetric z_rho / z_rho_s either
         direction_legend(ax)
     ax.set_facecolor("none")
     ax.set_xticks(positions, PAIR_LABELS_ZXY * len(MOTIFS))
     ax.set_xlim(positions[0] - 0.8, positions[-1] + 0.8)
-    for m, motif_name in enumerate(MOTIF_NAMES):
+    for m in range(len(MOTIF_NAMES)):
         ax.annotate(PAPER_MOTIF_NAMES[m], (1 + 3.6 * m + 1.2, 0), xycoords=("data", "axes fraction"), xytext=(0, -12), textcoords="offset points", ha="center", va="top", fontsize=8, annotation_clip=False, linespacing=1.0)
     ax.set_ylabel(ylabel)
     ax.tick_params(axis="both", which="both", top=False, right=False)
@@ -287,7 +287,7 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
                 column = column_pattern.format(direction)
                 v = d[column].dropna().values
                 box = ax.boxplot([v], positions=[x0 + (k - 0.5) * 0.46], patch_artist=True, showfliers=True, flierprops=FLIERPROPS, widths=0.38)
-                paper_box(box, 0, direction_colour(m, XY, direction))
+                paper_box(box, 0, direction_colour(XY, direction))
                 if not has_edge(m, direction):
                     dashed_box(box, 0)
                 rows += [dict(motif=motif, direction=label.replace(r"$\rightarrow$", "->"), true_edge=has_edge(m, direction), statistic=statistic, column=column, rep=r, value=x)
@@ -300,7 +300,7 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
     for m in range(len(MOTIFS)):
         ax.annotate(PAPER_MOTIF_NAMES[m], (centres[m], 0), xycoords=("data", "axes fraction"), xytext=(0, -12), textcoords="offset points",
                     ha="center", va="top", fontsize=8, annotation_clip=False, linespacing=1.0)
-    handles = [Line2D([0], [0], color=direction_colour(0, XY, "xy"), linewidth=LINE_PT), Line2D([0], [0], color=direction_colour(0, XY, "yx"), linewidth=LINE_PT),
+    handles = [Line2D([0], [0], color=direction_colour(XY, "xy"), linewidth=LINE_PT), Line2D([0], [0], color=direction_colour(XY, "yx"), linewidth=LINE_PT),
                Line2D([0], [0], color="black", linewidth=LINE_PT, linestyle=(0, XY_DASHES)),
                Line2D([], [], linestyle="none")]
     ax.legend(handles, [XY_DIRECTIONS[0][1], XY_DIRECTIONS[1][1], "no edge",
@@ -354,7 +354,7 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
             for k, (direction, label) in enumerate(XY_DIRECTIONS):
                 box = ax.boxplot([d[column_pattern.format(direction)].dropna().values], positions=[centres[m] + (k - 0.5) * 0.46], patch_artist=True,
                                  showfliers=True, flierprops=FLIERPROPS, widths=0.38)
-                paper_box(box, 0, direction_colour(m, XY, direction))
+                paper_box(box, 0, direction_colour(XY, direction))
                 if not has_edge(m, direction):
                     dashed_box(box, 0)
         ax.set_xticks(centres, PAPER_MOTIF_NAMES)
@@ -365,7 +365,7 @@ if "z_rho_dag_minus_rho_s_signed_xy" in data and not args.all_clones:
         ax.set_facecolor("none")
         ax.tick_params(axis="both", which="both", top=False, right=False)
         ax.spines[["top", "right"]].set_visible(False)
-    handles = [Line2D([0], [0], color=direction_colour(0, XY, "xy"), linewidth=LINE_PT), Line2D([0], [0], color=direction_colour(0, XY, "yx"), linewidth=LINE_PT),
+    handles = [Line2D([0], [0], color=direction_colour(XY, "xy"), linewidth=LINE_PT), Line2D([0], [0], color=direction_colour(XY, "yx"), linewidth=LINE_PT),
                Line2D([0], [0], color="black", linewidth=LINE_PT, linestyle=(0, XY_DASHES))]
     axes[0].legend(handles, [XY_DIRECTIONS[0][1], XY_DIRECTIONS[1][1], "no edge"], frameon=False, ncol=3, loc="lower left", bbox_to_anchor=(0, 1.0),
                    borderaxespad=0.2, borderpad=0, handlelength=1.6, handletextpad=0.3, columnspacing=0.8)

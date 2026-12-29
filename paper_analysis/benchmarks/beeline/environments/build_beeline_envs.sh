@@ -1,13 +1,13 @@
 #!/bin/bash
-# Rebuild the three conda envs of the BEELINE methods from their exact package lists (same builds as the envs the paper runs used).
-#   BEELINE      BLRunner.py, PEARSON, and the R-calling runners (python 3.7; originally: mamba create --file code/Beeline/utils/environment.yml)
-#   grnboost310  arboreto: GENIE3, GRNBoost2 (originally: mamba create -c conda-forge -c bioconda python=3.10.15 "numpy<2" "pandas<2.2" "scipy<1.12" scanpy arboreto;
-#                dask/distributed 2024.2.1 pinned with pip)
-#   scsgl        scSGL (originally: mamba create -c conda-forge -c bioconda python=3.8 r-base=4.1 r-pcapp numba=0.53.1 scipy=1.6.3 pandas=1.2.4 rpy2 numpy=1.20.2 scikit-learn=0.24.1)
-# <env>_explicit.txt = `conda list --explicit` of the original env (exact package URLs), <env>_pip.txt = its pip-installed packages (installed with --no-deps).
-# PIDC's Julia packages (julia_depot) and the R library of PPCOR/SCODE (r_lib) are plain folders: copy them next to the envs.
-# The paths go into the "environment" block of ../beeline_settings*.json (beeline_python, arboreto_python, scsgl_env, julia_depot, r_lib).
-# Usage : edit TARGET (and PKGS) below, then  bash build_beeline_envs.sh        Runtime: ~10-20 min (downloads ~1.5 GB). Skips an env that exists.
+# Build the three conda environments of the other methods from their exact package lists.
+#   BEELINE       run_other_methods.py, BLRunner.py and the runners that call R or Julia
+#   grnboost310   arboreto (GENIE3, GRNBoost2) and scikit-learn (GENIE3 with jitter)
+#   scsgl         scSGL
+# <env>_explicit.txt = exact conda packages, <env>_pip.txt = pip packages. An environment that exists is skipped.
+# Not included: the Julia package of PIDC (NetworkInference 0.1.0, folder julia_depot) and the R packages of PPCOR and SCODE
+# (ppcor 1.1 and MASS, folder r_lib); install them with Julia and R.
+# Put the paths into the "environment" block of ../settings.json.
+# Example : source env.sh; bash build_beeline_envs.sh    (10 to 20 min, downloads about 1.5 GB)
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 TARGET=$TWINFER_PROJECT_ROOT/envs/beeline           # the envs are created as $TARGET/<env>
 PKGS=$TARGET/.conda_pkgs_cache                                       # download cache (can be deleted afterwards)

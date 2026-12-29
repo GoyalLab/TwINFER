@@ -7,7 +7,7 @@ Writes <DTT_OUT>/counts_wanted/<GSM>.npz (csr counts) + <GSM>_cells.txt
 # %% Imports
 import sys, glob, os, time, numpy as np, pandas as pd, scipy.sparse as sp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
-from fig5_paths import DTT_GEO, DTT_REPO, FINAL, INPUT, REBUILD      # noqa: E402
+from fig5_paths import DTT_GEO, INPUT, REBUILD      # noqa: E402
 # %% Settings
 DTT_OUT = os.environ.get("DTT_OUT", os.path.join(REBUILD, "DTT_mouse", "F"))      # rebuilt files; final_data is never overwritten
 gsm = sys.argv[1]; OUT = DTT_OUT + '/counts_wanted/'; os.makedirs(OUT, exist_ok=True)

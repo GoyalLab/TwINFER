@@ -1,6 +1,5 @@
-#Updates
-# # Optimized Gillespie-SSA Simulation Pipeline
-# %% Input utilities
+"""Simulate twin cells of two genes whose promoter activation rate (k_on) drifts after the division."""
+# %% Imports
 import ast
 import os
 import uuid
@@ -11,11 +10,7 @@ import numpy as np
 import pandas as pd
 import numba
 from numba import prange, set_num_threads, get_num_threads
-from tqdm.auto import tqdm
-import time
-import concurrent.futures
 import argparse
-import gc 
 import glob
 # %% Input utilities
 
@@ -71,8 +66,6 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
         df = pd.read_csv(csv_path, index_col=0)
     except FileNotFoundError:
         raise ValueError(f"Parameter csv file not found at path: {csv_path}")
-    n = len(gene_list)
-    
     param_dict = {}
     for i,row in enumerate(rows):
         gene = gene_list[i]
@@ -143,8 +136,8 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray):
         - The propensity functions for reactions are defined using a set of predefined templates.
         - Parameters for each reaction are dynamically generated based on the gene and interaction 
           matrix information.
-        - The function aggregates reactions with identical species and changes into a single row 
-          with combined propensity functions.
+        - Every regulator adds a switch-on reaction of its own; they are not merged with the k_on reaction,
+          so that the drift can scale k_on alone. The simulation combines them (see `_floor_activation_rates`).
     """
     n_genes = connectivity_matrix.shape[0]
     gene_list = [f"gene_{i+1}" for i in range(n_genes)]
@@ -201,10 +194,6 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray):
                             "propensity":expr,"time":"-"})
     df = pd.DataFrame(reactions)
     df['propensity'] = df['propensity'].astype(str)
-    reactions_df = (
-        df.groupby(['species1','change1','species2','change2','time'])['propensity']
-        .agg(lambda x: ' + '.join(x)).reset_index()
-    )
     return df, gene_list
 
 def generate_initial_state_from_genes(gene_list):
@@ -242,7 +231,7 @@ def generate_k_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
                                       target_hill=0.5, scale_k=None):
     """
     Calculate steady-state protein levels and assign rate constants (k values) 
-    for gene interactions based on the provided parameters and interaction 
+    for gene interactions based on the provided parameters and interaction matrix.
 
     Args:
         param_dict (dict): Dictionary containing parameters for gene regulation, 
@@ -263,7 +252,7 @@ def generate_k_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
             - protein_levels (numpy.ndarray): Array of steady-state protein levels 
               for each gene.
             - param_dict (dict): Updated dictionary with assigned rate constants 
-              (k values) for gene intera
+              (k values) for gene interactions.
     Notes:
         - The function calculates steady-state protein levels based on burst 
           probabilities and production/degradation rates.
@@ -308,7 +297,7 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                           n_matrix=None, k_add_matrix=None, scale_k=None):
     """
     Adds interaction terms to the parameter dictionary based on the connectivity matrix 
-    and gene list, and calculates steady-state paramet
+    and gene list, and calculates steady-state parameters.
     Parameters:
         param_dict (dict): Dictionary to store the interaction parameters.
         connectivity_matrix (numpy.ndarray): Matrix representing interactions between genes.
@@ -342,22 +331,22 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
     """
     Sets up the parameters required for Gillespie simulation based on initial states, reaction definitions, 
     and a parameter dictionary. This function generates the initial population, update matrix, 
-    and a compiled function for updating propensities
+    and a compiled function for updating propensities.
     Args:
         init_states (pd.DataFrame): A DataFrame containing the initial states of species. 
                                     Must include columns 'species' and 'count'.
         reactions (pd.DataFrame): A DataFrame defining the reactions. 
                                   Must include columns 'species1', 'species2', 'change1', 'change2', and 'propensity'.
         param_dictionary (dict): A dictionary mapping parameter names to their values, 
-                                 used for substituting placeholders in propensity f
+                                 used for substituting placeholders in propensity formulas.
     Returns:
         tuple: A tuple containing:
             - pop0 (np.ndarray): Initial population counts as a NumPy array of integers.
             - update_matrix (np.ndarray): A matrix defining the changes in species counts for each reaction.
             - update_propensities (function): A compiled function for updating propensities using numba.
-            - species_index (dict): A dictionary mapping species names to their 
+            - species_index (dict): A dictionary mapping species names to their indices.
     Raises:
-        ValueError: If any placeholders in the propensity formulas are missing from the parameter dic
+        ValueError: If any placeholders in the propensity formulas are missing from the parameter dictionary.
     Notes:
         - The function dynamically generates and compiles a propensity update function using numba for performance.
         - Species names and parameters in the propensity formulas are replaced with their respective indices and values.
@@ -376,7 +365,7 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
         update_matrix.append(delta)
         expr = row['propensity']
         # inject species
-        for s,idx in species_index.items():
+        for s in species_index:
             expr = expr.replace(s, f"pop[idx_{s}]")
         # inject params
         placeholders = set(re.findall(r"{[^}]+}", expr))
@@ -407,13 +396,13 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
 def convert_samples_to_df(samples: np.ndarray, species_index: dict,
                               types=('mRNA','protein'), time_points=None) -> pd.DataFrame:
     """
-    Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataF
+    Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataFrame.
     Parameters:
         samples (np.ndarray): A 3D numpy array of shape (n_cells, n_time, n_species) containing simulation data.
                               Each entry represents the count of a species at a given cell and time step.
         species_index (dict): A dictionary mapping species names to their respective indices in the samples array.
         types (tuple, optional): A tuple of strings specifying the types of species to extract (e.g., 'mRNA', 'protein').
-                                 Defaults to ('mRNA', 'prote
+                                 Defaults to ('mRNA', 'protein').
         time_points (np.ndarray, optional): Time of every measurement in hours, one per entry of the second axis of samples.
     Returns:
         pd.DataFrame: A pandas DataFrame containing the extracted data. The DataFrame includes the following columns:
@@ -632,30 +621,9 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
     return samples
 
 
-# %%
-# Check for steady state
+# %% Steady state
 
-#     Args:
-#         samples (np.ndarray): Array of shape (n_cells, n_time, n_species)
-#         time_points (np.ndarray): Array of time values
-#         mean_tol (float): Max relative change in mean allowed
-#         std_tol (float): Max relative change in std allowed
-#         slope_tol (float): Max absolute slope allowed
-#         window_frac (float): Fraction of final time used to assess steady state
-#         verbose (bool): Whether to print detailed output
-
-#     Returns:
-#         bool: True if steady state is reached
-#     """
-
-#     # Mean & std relative change over last window
-
-#     # Slope check
-
-import numpy as np
-
-def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
-                    window_frac=0.1, param_dict=None, interaction_matrix=None,
+def is_steady_state(samples, window_frac=0.1, param_dict=None, interaction_matrix=None,
                     gene_list=None, verbose=True):
     """
     Check if simulation has reached steady state and matches
@@ -663,9 +631,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
 
     Args:
         samples (np.ndarray): Shape (n_cells, n_time, n_species)
-        time_points (np.ndarray): Time values
-        mean_tol, std_tol: Tolerances for mean/std change in last window
-        window_frac: Fraction of final time used to assess steady state
+        window_frac: Fraction of final time over which the printed mean/std changes are measured
         param_dict: dict with all kinetic + interaction params (already has k-values)
         interaction_matrix: np.ndarray (n_genes, n_genes)
         gene_list: ordered list of gene names
@@ -676,7 +642,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
         x = np.asarray(x)
         return x ** n / (x ** n + k ** n)
 
-    n_cells, n_time, n_species = samples.shape
+    _, n_time, n_species = samples.shape
     window = int(n_time * window_frac)
     if window < 2:
         raise ValueError("Window too small for steady state check.")
@@ -685,15 +651,13 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     protein_species_idx = np.arange(3, n_species, 4)
     n_genes = len(gene_list)
 
-    # --- Step 1: mean/std stability check ---
+    # --- Step 1: mean/std change over the last window (printed only) ---
     data = samples[:, -window:, :]
     mean_traj = data.mean(axis=0)
     std_traj  = data.std(axis=0)
 
     rel_mean_change = np.abs(mean_traj[-1] - mean_traj[0]) / (mean_traj[0] + 1e-6)
     rel_std_change  = np.abs(std_traj[-1] - std_traj[0]) / (std_traj[0] + 1e-6)
-
-    steady_mean_std = (rel_mean_change.max() < mean_tol) and (rel_std_change.max() < std_tol)
 
     # --- Step 2: compare expected vs simulated proteins at each t in last N steps ---
     last_n = min(100, n_time)
@@ -786,7 +750,6 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
         - Warnings are printed for cells that encounter issues during simulation:
             - Cell stuck due to zero propensities for too long.
     """
-    n_species = pop0.shape[0]
     pop0_mat = np.tile(pop0[:, None], (1, n_cells))
     verbose_flags = np.zeros(n_cells, dtype=np.int64)
     samples = gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat, time_points, verbose_flags)
@@ -795,602 +758,101 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
             print(f"⚠️ WARNING: Cell {cell} got stuck (zero propensities).")
     return samples
 #%%
-import numpy as np
-import numba
-
-def make_time_scaled_update(update_func, k_on_genes, final_value=2.0, t_start=950, tau=100,
-                            t_offset=0.0, start_value=1.0):
-    """
-    Linearly ramps the k_on multiplier for the specified genes from
-    ``start_value`` → ``final_value`` between t_start and t_start + tau
-    (using global time t + t_offset).  Before the ramp the multiplier is held
-    at ``start_value``; after it, at ``final_value``.
-
-    ``start_value`` defaults to 1.0 so the historical behaviour (ramp from the
-    unmodified k_on) is unchanged.  Set start_value < 1 to begin from a
-    suppressed k_on (e.g. a "down" state recovering toward baseline).
-    """
-    @numba.njit(fastmath=True)
-    def wrapped(prop, pop, t):
-        """Propensities of ``update_func`` with k_on of the drifting genes multiplied by a linear ramp from ``start_value`` to ``final_value`` between t_start and t_start + tau (global time t + t_offset)."""
-        update_func(prop, pop, t)
-        t_global = t + t_offset
-
-        # Linear ramp between t_start and t_start + tau
-        if t_global < t_start:
-            factor = start_value
-        elif t_global < t_start + tau:
-            frac = (t_global - t_start) / tau
-            factor = start_value + (final_value - start_value) * frac
-        else:
-            factor = final_value
-
-        for g_idx in k_on_genes:
-            prop[g_idx] *= factor
-
-    return wrapped
-
-
-def make_lowmid_mid_update(base_update, k_on_genes, reg_idx, g1_prot_idx, g2_I_idx,
-                           k_add, sign, hill_n, kon_factor_final, t_start, tau, t_offset):
-    """
-    Twin-continuation propensity with a k_on ramp (K left at the base system's
-    baked-in value -- "K frozen").  Ramps the k_on multiplier
-    1.0 -> kon_factor_final linearly over [t_start, t_start+tau] (global time
-    t + t_offset).  The K_ramp case uses gillespie_meanfield_K_all_cells instead
-    (live mean-field K), so this helper only covers the low half and K_frozen.
-    (g1_prot_idx, g2_I_idx, reg_idx, k_add, sign, hill_n kept for signature
-    symmetry; unused here.)
-    """
-    k_on_genes = np.asarray(k_on_genes, dtype=np.int64)
-
-    @numba.njit(fastmath=True)
-    def wrapped(prop, pop, t):
-        """Propensities of ``base_update`` with k_on of the drifting genes multiplied by 1 + (kon_factor_final - 1) x fraction of the ramp completed at global time t + t_offset."""
-        base_update(prop, pop, t)
-        tg = t + t_offset
-        if tg < t_start:
-            frac = 0.0
-        elif tg < t_start + tau:
-            frac = (tg - t_start) / tau
-        else:
-            frac = 1.0
-        kf = 1.0 + (kon_factor_final - 1.0) * frac
-        for i in range(k_on_genes.shape[0]):
-            prop[k_on_genes[i]] *= kf
-
-    return wrapped
-
-
-
-#%%
-# --- Worker for a single parameter set ---
 def process_param_set(rows, label, base_config):
     """
-    Processes a set of parameters for a Gillespie simulation, running the simulation for a specified number of cells and handling the results.
-    Parameters:
-        rows (list): A list of parameter rows to be processed.
-        label (str): A label for identifying the simulation run.
-        base_config (dict): A dictionary containing common parameters such as paths, connectivity matrix, and simulation settings.
-    Returns:
-        str: The file path of the saved DataFrame containing the results of the simulation.
-    Raises:
-        AssertionError: If the number of parameter rows is less than the number of genes.
+    Simulate twins of two genes whose k_on drifts after division, half of the clones to a low and half to a high level.
+
+    1. Burn-in: all mother cells keep the k_on of the parameter table. The Hill constant K of gene_1 -> gene_2 is fixed.
+    2. Division: every mother cell gives two sisters with its final state. The first half of the clones goes low, the second half high.
+    3. Drift: k_on of both genes changes linearly to its new level over drift_tau hours. K follows the current mean gene_1 protein of
+       the half (`gillespie_meanfield_K_all_cells`).
+
+    Parameters
+    ----------
+    rows : list of int
+        Row of the parameter table for each gene. The genes must have the same k_on.
+    label : str
+        Used in the file names.
+    base_config : dict
+        path_to_connectivity_matrix, param_csv, n_cells, simulation_time_before_division, twin_simulation_time_after_division,
+        twin_measurement_resolution, output_folder, log_file, type and, optionally, scale_k. Settings of the drift (optional):
+        drift_k_on_low (0.12) and drift_k_on_high (1.66), the k_on reached; drift_tau (10), length of the ramp in hours;
+        drift_dt_K (0.05), hours between two updates of K.
+        The network may only have the edge gene_1 -> gene_2 (or no edge), because only this K follows the drift.
+
+    Returns
+    -------
+    str
+        Path of the twin table. The cells before division are saved next to it.
     """
-    # base_config contains common parameters: paths, k_add_matrix, n_matrix, time_points
-    # Unpack base_config
-    path_to_connectivity_matrix = base_config['path_to_connectivity_matrix']
-    param_csv      = base_config['param_csv']
-    time_points    = np.arange(0, base_config['simulation_time_before_division'], 1)
-    sample_twins_time_points    = np.arange(0, base_config['twin_simulation_time_after_division'] + base_config['twin_measurement_resolution'], base_config['twin_measurement_resolution']) 
-    n_cells        = base_config['n_cells']
-    scale_k = base_config.get("scale_k", None)
-    # Build reactions and parameters for this row set
-    n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
-    assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
-    reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix)
-    init_states = generate_initial_state_from_genes(gene_list)
-    param_dict = assign_parameters_to_genes(param_csv, gene_list, rows)
-    n_matrix = np.zeros((n_genes, n_genes))
-    k_add_matrix = np.zeros((n_genes, n_genes))
-    for i in range(n_genes):
-        for j in range(n_genes):
-            #Check in the connectivity matrix if the edge is a regulation or not
-            if connectivity_matrix[i, j] != 0:
-                edge = f"{gene_list[i]}_to_{gene_list[j]}"
-                n_matrix[i,j]     = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i,j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
-    print("Done until addition of interaction terms")
-    steady_state, full_param_dict = add_interaction_terms(param_dict, connectivity_matrix, gene_list,
-                                                          n_matrix=n_matrix,
-                                                          k_add_matrix=k_add_matrix, scale_k=scale_k)
-    print(full_param_dict)
-
-    pop0, update_matrix, update_prop, species_index = setup_gillespie_params_from_reactions(
-        init_states, reactions_df, full_param_dict)
-    # --- Identify k_on-containing reactions ---
-    # NOTE: the original line below is buggy -- str.contains("gene_1", "gene_2")
-    # passes "gene_2" as the `case=` argument, not a second pattern, so only
-    # gene_1's k_on reaction was drifted and gene_2 never split into states.
-    # Both genes' hidden state must drift so gene_2 also forms up/down
-    # subpopulations.
-    k_on_reaction_indices = np.where(
-        reactions_df['propensity'].str.contains("k_on") &
-        reactions_df['species1'].str.contains("gene_1|gene_2", regex=True)
-    )[0]
-    # --- Drift ramp parameters (overridable via base_config; defaults reproduce
-    #     the original symmetric baseline->{up 1.66x, down 0.12x} drift over 15h) ---
-    d_up_final   = base_config.get("drift_final_up", 1.66)
-    d_down_final = base_config.get("drift_final_down", 0.12)
-    d_up_start   = base_config.get("drift_start_up", 1.0)
-    d_down_start = base_config.get("drift_start_down", 1.0)
-    d_t_start    = base_config.get("drift_t_start", 1500)
-    d_tau        = base_config.get("drift_tau", 15)
-
-    t_parent_end = base_config['simulation_time_before_division']
-
-    # --- Create two drifted variants: one up (scale>1), one down (scale<1) ---
-    update_prop_up = make_time_scaled_update(
-        update_prop, k_on_reaction_indices, final_value=d_up_final, t_start=d_t_start,
-        tau=d_tau, t_offset=0, start_value=d_up_start
-    )
-    update_prop_down = make_time_scaled_update(
-        update_prop, k_on_reaction_indices, final_value=d_down_final, t_start=d_t_start,
-        tau=d_tau, t_offset=0, start_value=d_down_start
-    )
-    update_prop_up_twins = make_time_scaled_update(
-        update_prop, k_on_reaction_indices, final_value=d_up_final, t_start=d_t_start,
-        tau=d_tau, t_offset=t_parent_end, start_value=d_up_start
-    )
-    update_prop_down_twins = make_time_scaled_update(
-        update_prop, k_on_reaction_indices, final_value=d_down_final, t_start=d_t_start,
-        tau=d_tau, t_offset=t_parent_end, start_value=d_down_start
-    )
-    # Quick verification
-    print("\n=== CHECKING TIME-SCALED UPDATES ===")
-    print(f"k_on reaction indices being modified: {k_on_reaction_indices}")
-    print(f"Number of reactions affected: {len(k_on_reaction_indices)}")
-    print("\nAffected reactions:")
-    for idx in k_on_reaction_indices:
-        print(f"  [{idx}] {reactions_df.iloc[idx]['propensity']}")
-
-    # Test at key time points
-    test_times = [0, d_t_start, d_t_start + d_tau / 2.0, d_t_start + d_tau, d_t_start + max(d_tau, 500)]
-    print(f"\nDrift ramp: up {d_up_start}->{d_up_final}x, down {d_down_start}->{d_down_final}x, "
-          f"t_start={d_t_start}, tau={d_tau}")
-    print("Scaling factors (up / down) at key times:")
-    for t in test_times:
-        def _f(s, e):
-            """Scaling factor at the current test time: ``s`` before the drift starts, a linear ramp to ``e`` over d_tau, ``e`` afterwards."""
-            if t < d_t_start:
-                return s
-            if t < d_t_start + d_tau:
-                return s + (e - s) * (t - d_t_start) / d_tau
-            return e
-        print(f"  t={t}: up={_f(d_up_start, d_up_final):.4f}  down={_f(d_down_start, d_down_final):.4f}")
-    print("=" * 50 + "\n")
-    print("Starting base simulation")
-    # 1) Run base simulation
-    # --- Split into two subpopulations with opposite drifts ---
-    print("Starting base simulations (up and down drift)")
-
-    # Half the population for up and half for down
-    n_cells_half = n_cells //2
-
-    base_samples_up = run_simulation(update_prop_up, update_matrix, pop0, time_points, n_cells_half)
-    base_samples_down = run_simulation(update_prop_down, update_matrix, pop0, time_points, n_cells_half)
-    
-    # Combine them into one array
-    base_samples = np.concatenate([base_samples_up, base_samples_down], axis=0)
-
-    flag = 1
-    if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list):
-        print(f"⚠️ Base simulation (basal) for {label} may not be steady. Please manually verify and increase pre-division time if it has not reached steady state.")
-        # Log the issue in a separate file
-        error_record = {
-            "id": uuid.uuid4().hex[:8],
-            "rows": rows,
-            "timestamp": datetime.now().strftime("%d%m%Y_%H%M%S"),
-            "issue": "Base simulation not steady",
-            "label": label
-        }
-        flag = 1
-        log_folder = os.path.join(os.path.dirname(base_config['log_file']))
-        os.makedirs(log_folder, exist_ok=True)
-        log_file_path = os.path.join(log_folder, f"error_log.jsonl")
-        with open(log_file_path, "a") as log_file:
-            log_file.write(json.dumps(error_record) + "\n")
-        
-    df_base_up = convert_samples_to_df(base_samples_up, species_index, time_points=time_points)
-    df_base_down = convert_samples_to_df(base_samples_down, species_index, time_points=time_points)
-    df_base_up['state'] = "up"
-    df_base_down['state'] = "down"
-    df_base = pd.concat([df_base_up, df_base_down])
-    # 2) Replicate into two to create daughter cells
-    # Separate the two groups before division
-    final_states_up = base_samples_up[:, -1, :]
-    final_states_down = base_samples_down[:, -1, :]
-
-    # Duplicate each for their two twins
-    pop0_up_twins = np.concatenate([final_states_up.T, final_states_up.T], axis=1)
-    pop0_down_twins = np.concatenate([final_states_down.T, final_states_down.T], axis=1)
-
-    # Simulate both groups independently with same drift logic continuing
-    rep_time = sample_twins_time_points
-    print("Simulating twins (up and down drift continued)...")
-
-    rep_samples_up = gillespie_simulation_all_cells(update_prop_up_twins, update_matrix,
-                                                    pop0_up_twins, rep_time,
-                                                    np.zeros(2 * n_cells_half, dtype=np.int64))
-    rep_samples_down = gillespie_simulation_all_cells(update_prop_down_twins, update_matrix,
-                                                    pop0_down_twins, rep_time,
-                                                    np.zeros(2 * n_cells_half, dtype=np.int64))
-    
-    # Combine everything
-    # Combine everything
-    rep_samples = np.concatenate([rep_samples_up, rep_samples_down], axis=0)
-
-    # Convert to dataframe
-    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
-
-    # ------------------------------- 
-    # CELL-LEVEL METADATA
-    # ------------------------------- 
-    n_cells_total = rep_samples.shape[0]  # This should be 2 * n_cells (twins!)
-    n_parents_half = n_cells // 2
-
-    # --- Clone IDs (parent cell that gave rise to this twin) ---
-    # For up drift: parents 0 to n_parents_half-1, each produces 2 twins
-    # For down drift: parents n_parents_half to n_cells-1, each produces 2 twins
-    clone_ids_up = np.tile(np.arange(n_parents_half), 2)                           # [0,1,2,...,N-1, 0,1,2,...,N-1]
-    clone_ids_down = np.tile(np.arange(n_parents_half, n_cells), 2)               # [N,N+1,...,2N-1, N,N+1,...,2N-1]
-    clone_ids = np.concatenate([clone_ids_up, clone_ids_down])
-
-    # --- Replicate IDs (which twin: 1 or 2) ---
-    # First half of each group is replicate 1, second half is replicate 2
-    replicate_ids_up = np.concatenate([
-        np.ones(n_parents_half, dtype=int),      # first set of up twins
-        np.full(n_parents_half, 2, dtype=int)    # second set of up twins
-    ])
-    replicate_ids_down = np.concatenate([
-        np.ones(n_cells - n_parents_half, dtype=int),      # first set of down twins
-        np.full(n_cells - n_parents_half, 2, dtype=int)    # second set of down twins
-    ])
-    replicate_ids = np.concatenate([replicate_ids_up, replicate_ids_down])
-
-    # --- State labels (inherited from parent) ---
-    cell_states = np.array(
-        ["up"] * (n_parents_half * 2) +                    # all twins from "up" parents
-        ["down"] * ((n_cells - n_parents_half) * 2)        # all twins from "down" parents
-    )
-
-    # ------------------------------- 
-    # ASSIGN TO DATAFRAME
-    # ------------------------------- 
-    assert len(clone_ids) == n_cells_total, f"clone_ids length mismatch: {len(clone_ids)} vs {n_cells_total}"
-    assert len(replicate_ids) == n_cells_total, f"replicate_ids length mismatch: {len(replicate_ids)} vs {n_cells_total}"
-    assert len(cell_states) == n_cells_total, f"cell_states length mismatch: {len(cell_states)} vs {n_cells_total}"
-
-    df_rep['clone_id'] = clone_ids[df_rep['cell_id']]
-    df_rep['replicate'] = replicate_ids[df_rep['cell_id']]
-    df_rep['state'] = cell_states[df_rep['cell_id']]
-
-    # Verification
-    assert df_rep.groupby('cell_id')['replicate'].nunique().eq(1).all(), "Each cell should have one replicate ID"
-    assert df_rep.groupby('cell_id')['clone_id'].nunique().eq(1).all(), "Each cell should have one clone ID"
-    assert df_rep.groupby('cell_id')['state'].nunique().eq(1).all(), "Each cell should have one state"
-    print(f"✓ Metadata assignment verified: {n_cells_total} cells, {n_cells} clones, 2 replicates per clone")
-
-
-    # -------------------------------
-    # ASSIGN TO DATAFRAME (time-safe)
-    # -------------------------------
-    print(len(df_rep))
-    print(len(clone_ids))
-    print(max(df_rep['cell_id']))
-    df_rep['clone_id']  = clone_ids[df_rep['cell_id']]
-    df_rep['replicate'] = replicate_ids[df_rep['cell_id']]
-    df_rep['state']     = cell_states[df_rep['cell_id']]
-    assert df_rep.groupby('cell_id')['replicate'].nunique().eq(1).all()
-
-    # 4) Save
-    timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
-    id = uuid.uuid4().hex[:8]
-    prefix = f"{label}_{timestamp}_ncells_{n_cells}_{base_config['type']}_{id}"
-    df_rep.to_csv(f"{base_config['output_folder']}/df_{prefix}.csv", index=False)
-    if flag:
-        df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
-    record = {
-        "id": id,
-        "rows": rows,
-        "n_cells": n_cells,
-        "type": base_config['type'],
-        "timestamp": timestamp,
-        "param_dict": full_param_dict,
-        "steady_state": steady_state.tolist()
-    }
-    os.makedirs(os.path.dirname(base_config['log_file']), exist_ok=True)
-    with open(base_config['log_file'],"a") as f:
-        f.write(json.dumps(record) + "\n")
-    return f"{base_config['output_folder']}/df_{prefix}.csv"
-
-
-#%%
-def process_param_set_lowmid(rows, label, base_config):
-    """
-    Clean rebuild of the low->mid 2-state drift.
-
-    Absolute k_on levels (base_config, NOT multipliers):
-        drift_k_on_burnin     -- k_on during the whole burn-in; K is calibrated here
-        drift_k_on_low_final  -- the "low" half holds this after division
-        drift_k_on_mid_final  -- the "mid" half reaches this after division
-
-    Two kinds (base_config["drift_kind"]):
-        "K_frozen" -- K stays at its burn-in value forever; the "mid" half's k_on
-                      RAMPS burnin->mid over drift_tau hours (true drift, fixed wiring)
-        "K_ramp"   -- the "mid" half's k_on ramps burnin->mid AND its gene_1->
-                      gene_2 Hill K ramps K(burnin)->K(mid) over the SAME window
-                      (K tracks k_on).  Only the mid half changes.
-
-    Twin structure: one homogeneous burn-in population, split 50/50 at division;
-    both siblings of a clone share the same fate. state column = "low" / "mid".
-    """
-    path_to_connectivity_matrix = base_config['path_to_connectivity_matrix']
-    param_csv = base_config['param_csv']
-    scale_k = base_config.get("scale_k", None)
     n_cells = base_config['n_cells']
-    kind = base_config["drift_kind"]
-    assert kind in ("K_frozen", "K_ramp"), kind
-
-    k_on_burnin = float(base_config["drift_k_on_burnin"])
-    k_on_low = float(base_config["drift_k_on_low_final"])
-    k_on_mid = float(base_config["drift_k_on_mid_final"])
-    t_start = int(base_config.get("drift_t_start", 1500))
-    tau = float(base_config.get("drift_tau", 15))
-
     time_points = np.arange(0, base_config['simulation_time_before_division'], 1)
-    rep_time = np.arange(0, base_config['twin_simulation_time_after_division']
-                         + base_config['twin_measurement_resolution'],
-                         base_config['twin_measurement_resolution'])
-    t_parent_end = base_config['simulation_time_before_division']
+    step = base_config['twin_measurement_resolution']
+    twin_time_points = np.arange(0, base_config['twin_simulation_time_after_division'] + step, step)
+    k_on_final = {"low": float(base_config.get("drift_k_on_low", 0.12)), "high": float(base_config.get("drift_k_on_high", 1.66))}
+    tau, dt_K = float(base_config.get("drift_tau", 10)), float(base_config.get("drift_dt_K", 0.05))
 
-    n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
-    reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix)
-    init_states = generate_initial_state_from_genes(gene_list)
-    param_dict = assign_parameters_to_genes(param_csv, gene_list, rows)
-
-    # burn-in k_on == K-calibration k_on
-    for g in gene_list:
-        param_dict[f"{{k_on_{g}}}"] = k_on_burnin
-
-    n_matrix = np.zeros((n_genes, n_genes)); k_add_matrix = np.zeros((n_genes, n_genes))
-    for i in range(n_genes):
-        for j in range(n_genes):
-            if connectivity_matrix[i, j] != 0:
-                edge = f"{gene_list[i]}_to_{gene_list[j]}"
-                n_matrix[i, j] = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
-
-    ss_burnin, fpd_burnin = add_interaction_terms(
-        param_dict, connectivity_matrix, gene_list,
-        n_matrix=n_matrix, k_add_matrix=k_add_matrix, scale_k=scale_k)
-    pop0, update_matrix, update_prop, species_index = setup_gillespie_params_from_reactions(
-        init_states, reactions_df, fpd_burnin)
-
-    k_on_idx = np.where(
-        reactions_df['propensity'].str.contains("k_on")
-        & reactions_df['species1'].str.contains("gene_1|gene_2", regex=True))[0]
-
-    # gene_1 -> gene_2 regulation reaction (Hill term with {k_gene_1_to_gene_2}); -1 if none
-    _reg = np.where(reactions_df['propensity'].str.contains(r"\{k_gene_1_to_gene_2\}", regex=True))[0]
-    reg_idx = int(_reg[0]) if len(_reg) else -1
-    k_add_e = float(param_dict.get("{k_add_gene_1_to_gene_2}", _default_k_add(connectivity_matrix, 0, 1)))
-    share_e = _signed_share(connectivity_matrix, 0, 1) if reg_idx >= 0 else 1.0      # negative for repression
-    hill_n_e = float(param_dict.get("{n_gene_1_to_gene_2}", 2.0))
-    K_burnin = float(fpd_burnin.get("{k_gene_1_to_gene_2}", 1.0))
-    g1p_idx = species_index["gene_1_protein"]
-    g2i_idx = species_index["gene_2_I"]
-
-    # K at k_on = mid (reference only)
-    pd_mid = dict(param_dict)
-    for g in gene_list:
-        pd_mid[f"{{k_on_{g}}}"] = k_on_mid
-    ss_mid, fpd_mid = add_interaction_terms(
-        pd_mid, connectivity_matrix, gene_list,
-        n_matrix=n_matrix, k_add_matrix=k_add_matrix, scale_k=scale_k)
-    K_mid = float(fpd_mid.get("{k_gene_1_to_gene_2}", 1.0))
-    dt_K = float(base_config.get("K_meanfield_dt", 0.05))   # ~3 min: << mRNA (4 h) & protein (45 h) timescales
-    use_meanfield = (kind == "K_ramp" and reg_idx >= 0)
-
-    print(f"[lowmid {kind}] burn-in k_on={k_on_burnin} K_burnin={K_burnin:.1f}  "
-          f"mid k_on={k_on_mid} K_mid(ref)={K_mid:.1f}  reg_idx={reg_idx} t_start={t_start} tau={tau}"
-          f"{'  live mean-field K, dt_K=%.2fh' % dt_K if use_meanfield else ''}")
-
-    # k_on ramp only (low half always; mid half when K is NOT live)
-    low_twins = make_lowmid_mid_update(
-        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, share_e, hill_n_e,
-        kon_factor_final=k_on_low / k_on_burnin,
-        t_start=t_start, tau=tau, t_offset=t_parent_end)
-    mid_twins = make_lowmid_mid_update(
-        update_prop, k_on_idx, reg_idx, g1p_idx, g2i_idx, k_add_e, share_e, hill_n_e,
-        kon_factor_final=k_on_mid / k_on_burnin,
-        t_start=t_start, tau=tau, t_offset=t_parent_end)
-    mid_update_matrix = update_matrix
-
-    # ---- 1) burn-in: one homogeneous population (or reuse a saved one) ----
-    n_half = n_cells // 2
-    burnin_csv = base_config.get("burnin_csv", None)
-    if burnin_csv:
-        import glob as _glob
-        bpath = burnin_csv if os.path.isfile(burnin_csv) else sorted(_glob.glob(burnin_csv))[0]
-        print(f"[lowmid] reusing burn-in end state from {os.path.basename(bpath)}", flush=True)
-        bdf = pd.read_csv(bpath)
-        bdf = bdf[bdf["time_step"] == bdf["time_step"].max()].sort_values("cell_id")
-        assert len(bdf) == n_cells, f"burn-in file has {len(bdf)} cells, need {n_cells}"
-        n_species = len(species_index)
-        final_all = np.zeros((n_cells, n_species), dtype=np.int64)
-        for g in gene_list:                       # promoter A/I relaxes in <1 h; seed inactive
-            final_all[:, species_index[f"{g}_I"]] = 1
-            for sp in ("mRNA", "protein"):
-                final_all[:, species_index[f"{g}_{sp}"]] = bdf[f"{g}_{sp}"].to_numpy()
-        final_low, final_mid = final_all[:n_half], final_all[n_half:]
-        df_base = None
-    else:
-        print("[lowmid] burn-in ...", flush=True)
-        base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells)
-        if not is_steady_state(samples=base_samples, time_points=time_points,
-                               param_dict=fpd_burnin, interaction_matrix=connectivity_matrix,
-                               gene_list=gene_list):
-            print(f"⚠️ burn-in for {label} may not be steady (expected for a deeply suppressed state).")
-        final_low = base_samples[:n_half, -1, :]        # parents -> "low"
-        final_mid = base_samples[n_half:, -1, :]        # parents -> "mid"
-        df_base = convert_samples_to_df(base_samples, species_index, time_points=time_points)
-        df_base['state'] = np.where(df_base['cell_id'] < n_half, "low", "mid")
-
-    # ---- 2) twins ----
-    print("[lowmid] twins (low half) ...", flush=True)
-    pop0_low = np.concatenate([final_low.T, final_low.T], axis=1)
-    pop0_mid = np.concatenate([final_mid.T, final_mid.T], axis=1)
-    rep_low = gillespie_simulation_all_cells(low_twins, update_matrix, pop0_low, rep_time,
-                                             np.zeros(2 * n_half, dtype=np.int64))
-    print(f"[lowmid] twins (mid half{', live mean-field K' if use_meanfield else ''}) ...", flush=True)
-    if use_meanfield:
-        rep_mid = gillespie_meanfield_K_all_cells(
-            update_prop, update_matrix, pop0_mid, rep_time,
-            np.zeros(2 * (n_cells - n_half), dtype=np.int64),
-            np.asarray(k_on_idx, dtype=np.int64), int(reg_idx), int(g1p_idx), int(g2i_idx),
-            float(k_add_e), float(share_e), float(hill_n_e), float(k_on_mid / k_on_burnin),
-            float(t_start), float(tau), float(t_parent_end), dt_K)
-    else:
-        rep_mid = gillespie_simulation_all_cells(mid_twins, mid_update_matrix, pop0_mid, rep_time,
-                                                 np.zeros(2 * (n_cells - n_half), dtype=np.int64))
-    rep_samples = np.concatenate([rep_low, rep_mid], axis=0)
-    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
-
-    # ---- metadata ----
-    n_low_p, n_mid_p = n_half, n_cells - n_half
-    clone_ids = np.concatenate([np.tile(np.arange(n_low_p), 2),
-                                np.tile(np.arange(n_low_p, n_cells), 2)])
-    replicate_ids = np.concatenate([np.ones(n_low_p, int), np.full(n_low_p, 2, int),
-                                    np.ones(n_mid_p, int), np.full(n_mid_p, 2, int)])
-    cell_states = np.array(["low"] * (2 * n_low_p) + ["mid"] * (2 * n_mid_p))
-    df_rep['clone_id'] = clone_ids[df_rep['cell_id']]
-    df_rep['replicate'] = replicate_ids[df_rep['cell_id']]
-    df_rep['state'] = cell_states[df_rep['cell_id']]
-    assert df_rep.groupby('cell_id')[['replicate', 'clone_id', 'state']].nunique().eq(1).all().all()
-    print(f"✓ {len(df_rep)} rows, {n_cells} clones, 2 reps/clone, states={sorted(df_rep.state.unique())}", flush=True)
-
-    # ---- save ----
-    ts = datetime.now().strftime("%d%m%Y_%H%M%S")
-    uid = uuid.uuid4().hex[:8]
-    prefix = f"{label}_{ts}_ncells_{n_cells}_{base_config['type']}_{uid}"
-    out = f"{base_config['output_folder']}/df_{prefix}.csv"
-    df_rep.to_csv(out, index=False)
-    if df_base is not None:
-        df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
-    os.makedirs(os.path.dirname(base_config['log_file']), exist_ok=True)
-    with open(base_config['log_file'], "a") as f:
-        f.write(json.dumps({
-            "id": uid, "rows": rows, "n_cells": n_cells, "type": base_config['type'],
-            "timestamp": ts, "drift_kind": kind, "burnin_reused": bool(burnin_csv),
-            "k_on_burnin": k_on_burnin, "k_on_low_final": k_on_low, "k_on_mid_final": k_on_mid,
-            "K_burnin": K_burnin, "K_mid": K_mid,
-            "K_steady_state_burnin": ss_burnin.tolist(),
-            "K_steady_state_mid": (ss_mid.tolist() if ss_mid is not None else None),
-        }) + "\n")
-    return out
-
-
-#%%
-def process_param_set_single(rows, label, base_config):
-    """
-    Single-state population (no drift, no split).  Cells run at
-    base_config['single_k_on'].  The gene_1->gene_2 Hill K is calibrated at
-    base_config['single_K_calib_k_on'] -- if that differs from single_k_on the
-    regulation is deliberately mis-tuned (e.g. cells at the median k_on but K
-    set for a low-k_on steady state).  Twins are simulated for the analysis;
-    state column = "single".
-    """
-    param_csv = base_config['param_csv']
-    scale_k = base_config.get("scale_k", None)
-    n_cells = base_config['n_cells']
-    k_on_run = float(base_config['single_k_on'])
-    k_on_K = float(base_config['single_K_calib_k_on'])
-
-    time_points = np.arange(0, base_config['simulation_time_before_division'], 1)
-    rep_time = np.arange(0, base_config['twin_simulation_time_after_division']
-                         + base_config['twin_measurement_resolution'],
-                         base_config['twin_measurement_resolution'])
-
+    # ---- network and parameters
     n_genes, connectivity_matrix = read_input_matrix(base_config['path_to_connectivity_matrix'])
+    assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
+    if n_genes != 2 or any(edge != (0, 1) for edge in zip(*np.nonzero(connectivity_matrix))):
+        raise ValueError("The drift simulation needs two genes with no edge other than gene_1 -> gene_2: only the K of this edge follows the drift.")
     reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix)
-    init_states = generate_initial_state_from_genes(gene_list)
-    param_dict = assign_parameters_to_genes(param_csv, gene_list, rows)
-    for g in gene_list:
-        param_dict[f"{{k_on_{g}}}"] = k_on_run
-
-    n_matrix = np.zeros((n_genes, n_genes)); k_add_matrix = np.zeros((n_genes, n_genes))
-    for i in range(n_genes):
-        for j in range(n_genes):
-            if connectivity_matrix[i, j] != 0:
-                edge = f"{gene_list[i]}_to_{gene_list[j]}"
-                n_matrix[i, j] = param_dict.get(f"{{n_{edge}}}", 2.0)
-                k_add_matrix[i, j] = param_dict.get(f"{{k_add_{edge}}}", _default_k_add(connectivity_matrix, i, j))
-
-    ss, fpd = add_interaction_terms(param_dict, connectivity_matrix, gene_list,
-                                    n_matrix=n_matrix, k_add_matrix=k_add_matrix, scale_k=scale_k)
-    K_native = float(fpd.get("{k_gene_1_to_gene_2}", np.nan))
-    K_used = K_native
-    if abs(k_on_K - k_on_run) > 1e-12 and "{k_gene_1_to_gene_2}" in fpd:
-        pd_k = dict(param_dict)
-        for g in gene_list:
-            pd_k[f"{{k_on_{g}}}"] = k_on_K
-        _, fpd_k = add_interaction_terms(pd_k, connectivity_matrix, gene_list,
-                                        n_matrix=n_matrix, k_add_matrix=k_add_matrix, scale_k=scale_k)
-        K_used = float(fpd_k["{k_gene_1_to_gene_2}"])
-        fpd["{k_gene_1_to_gene_2}"] = K_used
-
+    param_dict = assign_parameters_to_genes(base_config['param_csv'], gene_list, rows)
+    k_on_start = {float(param_dict[f"{{k_on_{gene}}}"]) for gene in gene_list}
+    if len(k_on_start) != 1:
+        raise ValueError(f"The genes must have the same k_on before the drift, got {sorted(k_on_start)}.")
+    k_on_start = k_on_start.pop()
+    n_matrix, k_add_matrix = np.zeros((n_genes, n_genes)), np.zeros((n_genes, n_genes))
+    n_matrix[0, 1] = hill_n = float(param_dict.get("{n_gene_1_to_gene_2}", 2.0))
+    k_add_matrix[0, 1] = k_add = float(param_dict.get("{k_add_gene_1_to_gene_2}", _default_k_add(connectivity_matrix, 0, 1)))
+    steady_state, full_param_dict = add_interaction_terms(param_dict, connectivity_matrix, gene_list, n_matrix=n_matrix,
+                                                          k_add_matrix=k_add_matrix, scale_k=base_config.get("scale_k"))
     pop0, update_matrix, update_prop, species_index = setup_gillespie_params_from_reactions(
-        init_states, reactions_df, fpd)
-    print(f"[single] k_on={k_on_run}  K calibrated @ k_on={k_on_K}  "
-          f"(native K={K_native:.1f}, used K={K_used:.1f})  steady_state={np.round(ss, 1).tolist()}")
+        generate_initial_state_from_genes(gene_list), reactions_df, full_param_dict)
+    k_on_reactions = np.where(reactions_df['propensity'].str.contains("k_on"))[0].astype(np.int64)
+    regulation = np.where(reactions_df['propensity'].str.contains("{k_gene_1_to_gene_2}", regex=False))[0]
+    regulation = int(regulation[0]) if len(regulation) else -1                                    # -1: no edge
+    sign = _signed_share(connectivity_matrix, 0, 1) if regulation >= 0 else 1.0                    # negative for repression
 
-    print("[single] burn-in ...", flush=True)
+    # ---- 1. burn-in
+    print("Starting base simulation")
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells)
-    if not is_steady_state(samples=base_samples, time_points=time_points, param_dict=fpd,
-                           interaction_matrix=connectivity_matrix, gene_list=gene_list):
-        print(f"⚠️ burn-in for {label} may not be steady (mean-field tolerance is tight).")
+    if not is_steady_state(samples=base_samples, param_dict=full_param_dict, interaction_matrix=connectivity_matrix, gene_list=gene_list):
+        print(f"⚠️ Base simulation for {label} may not be steady. Please check it and increase simulation_time_before_division if needed.")
+
+    # ---- 2. division, 3. drift
+    print("Simulating twins")
+    clones = {"low": np.arange(n_cells // 2), "high": np.arange(n_cells // 2, n_cells)}
+    samples, clone_ids, replicate_ids, states = [], [], [], []
+    for state, ids in clones.items():
+        final = base_samples[ids, -1, :].T
+        samples.append(gillespie_meanfield_K_all_cells(
+            update_prop, update_matrix, np.concatenate([final, final], axis=1), twin_time_points, np.zeros(2 * len(ids), dtype=np.int64),
+            k_on_reactions, regulation, species_index["gene_1_protein"], species_index["gene_2_I"],
+            k_add, float(sign), hill_n, k_on_final[state] / k_on_start, 0.0, tau, 0.0, dt_K))
+        clone_ids.append(np.tile(ids, 2))
+        replicate_ids.append(np.repeat([1, 2], len(ids)))
+        states.append(np.repeat(state, 2 * len(ids)))
+    df_twins = convert_samples_to_df(np.concatenate(samples), species_index, time_points=twin_time_points)
+    for column, values in (("clone_id", clone_ids), ("replicate", replicate_ids), ("state", states)):
+        df_twins[column] = np.concatenate(values)[df_twins['cell_id']]
     df_base = convert_samples_to_df(base_samples, species_index, time_points=time_points)
-    df_base['state'] = "single"
+    df_base['state'] = np.where(df_base['cell_id'] < n_cells // 2, "low", "high")
 
-    print("[single] twins ...", flush=True)
-    final = base_samples[:, -1, :]
-    pop0_tw = np.concatenate([final.T, final.T], axis=1)
-    rep_samples = gillespie_simulation_all_cells(update_prop, update_matrix, pop0_tw, rep_time,
-                                                 np.zeros(2 * n_cells, dtype=np.int64))
-    df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
-    clone_ids = np.tile(np.arange(n_cells), 2)
-    replicate_ids = np.concatenate([np.ones(n_cells, int), np.full(n_cells, 2, int)])
-    df_rep['clone_id'] = clone_ids[df_rep['cell_id']]
-    df_rep['replicate'] = replicate_ids[df_rep['cell_id']]
-    df_rep['state'] = "single"
-    assert df_rep.groupby('cell_id')[['replicate', 'clone_id']].nunique().eq(1).all().all()
-    print(f"✓ {len(df_rep)} rows, {n_cells} clones, 2 reps/clone", flush=True)
-
-    ts = datetime.now().strftime("%d%m%Y_%H%M%S")
-    uid = uuid.uuid4().hex[:8]
-    prefix = f"{label}_{ts}_ncells_{n_cells}_{base_config['type']}_{uid}"
-    out = f"{base_config['output_folder']}/df_{prefix}.csv"
-    df_rep.to_csv(out, index=False)
+    # ---- save
+    timestamp = datetime.now().strftime("%d%m%Y_%H%M%S")
+    run_id = uuid.uuid4().hex[:8]
+    prefix = f"{label}_{timestamp}_ncells_{n_cells}_{base_config['type']}_{run_id}"
+    path = f"{base_config['output_folder']}/df_{prefix}.csv"
+    df_twins.to_csv(path, index=False)
     df_base.to_csv(f"{base_config['output_folder']}/simulation_before_division_df_{prefix}.csv", index=False)
+    record = {"id": run_id, "rows": rows, "n_cells": n_cells, "type": base_config['type'], "timestamp": timestamp, "param_dict": full_param_dict,
+              "steady_state": steady_state.tolist(), "k_on_final": k_on_final, "drift_tau": tau, "drift_dt_K": dt_K}
     os.makedirs(os.path.dirname(base_config['log_file']), exist_ok=True)
     with open(base_config['log_file'], "a") as f:
-        f.write(json.dumps({
-            "id": uid, "rows": rows, "n_cells": n_cells, "type": base_config['type'], "timestamp": ts,
-            "single_k_on": k_on_run, "single_K_calib_k_on": k_on_K,
-            "K_native": K_native, "K_used": K_used, "steady_state": ss.tolist(),
-        }) + "\n")
-    return out
+        f.write(json.dumps(record) + "\n")
+    return path
 
 
 #%%
@@ -1440,7 +902,7 @@ if __name__ == "__main__":
     parser.add_argument("--n_cells", type=int, default=5000, required=False, help="Number of cells in the system (default: 5000).")
     parser.add_argument("--simulation_time_before_division", type=int, default=2500, required=False, help="Number of hours to run to achieve steady state (default: 2500h).")
     parser.add_argument("--twin_simulation_time_after_division", type=int, default=48, required=False, help="Number of hours to run after cell division for collecting twin data (default: 48h).")
-    parser.add_argument("--twin_measurement_resolution", type=int, default=1, required=False, help="The time duration between every twin measurement (default: 1). For example, if it is 1h, then, data is stored eevry hour.")
+    parser.add_argument("--twin_measurement_resolution", type=int, default=1, required=False, help="The time duration between every twin measurement (default: 1). For example, if it is 1h, then, data is stored every hour.")
     parser.add_argument("--scale_k", type=str, default=None, required=False, help="The matrix of values to scale Hill constant K for each interaction. "
                         "Provide as string representation of nested list, e.g., '[[0,1],[0,0]]'. "
                         "Default is matrix of 1s for all interactions.")    
@@ -1482,7 +944,7 @@ if __name__ == "__main__":
     
     # Read the connectivity matrix before using it
     path_to_connectivity_matrix = base_config["path_to_connectivity_matrix"]
-    n_genes, mat = read_input_matrix(path_to_connectivity_matrix)  # Ensure mat is defined
+    n_genes, _ = read_input_matrix(path_to_connectivity_matrix)
     
     if args.scale_k is not None:
         try:

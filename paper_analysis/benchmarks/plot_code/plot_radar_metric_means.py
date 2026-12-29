@@ -1,27 +1,22 @@
-"""Radar plots whose axes are SCORING SETTINGS (not networks): each axis is one metric averaged over all networks of a benchmark set.
+"""Radar plot of the mean performance over all networks of a benchmark set.
 
-Axes (clockwise from the top): undirected unsigned | undirected signed | directed unsigned | directed signed.
-One radar per metric (auprc = raw AUPRC (area under the precision-recall curve, not divided by the base rate); topk_f1 = top-k F1, k = number of true edges) and per set (synthetic, real). All 8 methods on every axis.
-Value of an axis = mean over the network types (synthetic: the 25 types = 5 six-gene + 16 cycle-chain-autoreg + 4 pure cycles, each already a mean over its networks x replicates;
-real: the 7 networks, each a mean over 10 replicates) of the value in the existing summary tables, every network type counting equally.
-Settings and their source tables (TwINFER score in brackets):
-  undirected unsigned  synthetic scheme t20_all in summary_by_type.csv | real design same_time in summary_by_network.csv      [|z_rho_Delta|]
-  undirected signed    same schemes in summary_signed_by_type.csv / summary_signed_by_network.csv                              [z_rho_Delta with its sign]
-  directed unsigned    summary_directed_by_type.csv / summary_directed_by_network.csv, method TwINFER                          [|rho_cross| - |rho_s|]
-  directed signed      design directed in summary_signed_by_type.csv / summary_signed_by_network.csv                           [rho_cross with its sign, as in the signed radars]
-Methods that give no sign claim activation everywhere (see signed_scoring.py), so they have a signed value too.
+Each axis is one way of scoring: undirected or directed, unsigned or signed, for AUPRC (right half) and top-k F1 (left half).
+The value is the mean over the network types (25 synthetic types, 7 real networks), each counting equally. The grey dashed line is
+a random ranking.
+TwINFER score: |z_rho_Delta| (undirected), z-score of |rho_dag| - |rho_s| (directed); signed axes also need the right sign.
+  --variant one_and_two_time   undirected axes from one time point (20 h), directed axes from 1 h and 20 h
+  --variant two_time           all axes from 1 h and 20 h; undirected TwINFER score |rho_dag|
 
-Inputs  : <figure>/<set>/plot_data/summary*.csv   (compute_metrics.py, compute_metrics_signed.py)
-Outputs : <figure>/<set>/plot_data/<prefix>_radar_metric_means_<metric>.csv (plotted values) and ..._n_networks.csv,
-          <final_plots>/benchmarks/<set>/radar/mean_metrics/<prefix>_radar_metric_means_<metric>.pdf and <prefix>_radar_metric_means_legend.pdf
-Usage   : source env.sh; python plot_radar_metric_means.py [--set synthetic_network|real_network|both] [--variant one_and_two_time|two_time]   (two_time: all four axes from the two time points, files *_two_time*)
+Input     <plot_data>/replicates*.csv    (compute_metrics.py, compute_metrics_signed.py, compute_metrics_undirected_two_time.py)
+Output    <plot_data>/<prefix>_radar_metric_means[_two_time]*.csv    plotted values
+          <final_plots>/benchmarks/<set>/radar/mean_metrics/<prefix>_radar_metric_means[_two_time].pdf and _legend.pdf
+Example   source env.sh; python plot_radar_metric_means.py --set real_network --variant two_time
 """
 # %% Imports
 import argparse
 from pathlib import Path
 
 import matplotlib
-import matplotlib.colors
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,28 +33,27 @@ FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
         font_manager.fontManager.addfont(str(FONTS / font))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
+plt.rcParams.update(
+    {"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"}
+)
 
-METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-GRADE = ["GENIE3", "SCODE", "PIDC", "GRNBOOST2", "SCSGL", "SPEARMAN", "PPCOR"]      # placeholder order; main() re-sorts it by the data (weakest first)
-_stops = ["#1B2A6B", "#285C9A", "#2E8A93", "#4FA56B"]                              # dark blue -> blue -> teal -> green
-_cmap = matplotlib.colors.LinearSegmentedColormap.from_list("blue_green", _stops)
+METHODS = ["TwINFER", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
+# Fixed order (last = strongest) and colours of the other methods, so that a method looks the same in every figure.
+GRADE = ["GENIE3_JITTER", "SCODE", "SCSGL", "PIDC", "SPEARMAN", "GRNBOOST2", "PPCOR"]
+COLOR = {
+    "TwINFER": "#C97B2E",
+    "PPCOR": "#4FA56B",
+    "GRNBOOST2": "#3F987F",
+    "SPEARMAN": "#2E8A93",
+    "PIDC": "#2B7396",
+    "SCSGL": "#285C9A",
+    "SCODE": "#214382",
+    "GENIE3_JITTER": "#1B2A6B",
+}
 
 
-# %% Functions
-def set_colors(order):
-    """Smooth blue -> green gradient over the competitors in `order` (weakest first); TwINFER orange."""
-    global GRADE
-    GRADE = list(order)
-    COLOR.update({m: matplotlib.colors.to_hex(_cmap(i / (len(order) - 1))) for i, m in enumerate(order)})
-
-
-# %% Run
-COLOR = {}
-set_colors(GRADE)
-COLOR["TwINFER"] = "#C97B2E"
-STYLE = {}                                                                         # all solid
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+STYLE = {}                                                                         # line styles; default solid
+LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 AXES = ["Undirected\nunsigned", "Undirected\nsigned", "Directed\nunsigned", "Directed\nsigned"]
 METRICS = {"auprc": None, "topk_f1": None}
 PAGE = 230.0 / 72.0
@@ -70,27 +64,37 @@ SETS = {
     "synthetic_network": ("synthetic", "network_type", [("replicates.csv", "scheme", "t20_all"), ("replicates_signed.csv", "design", "t20_all"),
                                                          ("replicates_directed.csv", "design", "directed"), ("replicates_signed.csv", "design", "directed")]),
     "real_network": ("real", "network", [("replicates.csv", "design", "same_time"), ("replicates_signed.csv", "design", "same_time"),
-                                         ("replicates_directed.csv", "design", "cross_12000"), ("replicates_signed.csv", "design", "directed")]),
+                                         ("replicates_directed.csv", "design", "two_time_points"), ("replicates_signed.csv", "design", "directed")]),
+}
+
+# variant two_time: the undirected axes also use 1 h and 20 h
+SETS_TWO_TIME = {
+    name: (
+        prefix,
+        col,
+        [
+            ("replicates_undirected_two_time.csv", "design", "undirected_two_time"),
+            ("replicates_signed_undirected_two_time.csv", "design", "undirected_two_time"),
+        ]
+        + src[2:],
+    )
+    for name, (prefix, col, src) in SETS.items()
 }
 
 
-# variant two_time: the two UNDIRECTED axes also use the two-time-point runs (compute_metrics_undirected_two_time.py); the directed axes are the same
-SETS_TWO_TIME = {name: (prefix, col, [("replicates_undirected_two_time.csv", "design", "undirected_two_time"), ("replicates_signed_undirected_two_time.csv", "design", "undirected_two_time")] + src[2:])
-                 for name, (prefix, col, src) in SETS.items()}
-
-
+# %% Functions
 def means(plot_data, net_col, sources):
-    """DataFrame (method x axis) per metric and the number of network types per axis."""
+    """Mean of every metric per method and axis (one table per metric), and the number of network types per axis."""
     out = {m: pd.DataFrame(index=METHODS, columns=AXES, dtype=float) for m in METRICS}
     counts = {}
     for axis, (file, col, value) in zip(AXES, sources):
         d = pd.read_csv(plot_data / file)
-        d = d[(d[col] == value) & d.method.isin(METHODS)]                      # drops the extra 'TwINFER |rho_cross|' line of the directed tables
+        d = d[(d[col] == value) & d.method.isin(METHODS)]
         counts[axis.replace("\n", " ")] = d[net_col].nunique()
         for metric in METRICS:
             per_net = d.groupby([net_col, "method"])[metric].mean().unstack()[METHODS]      # replicates -> network type
             out[metric][axis] = per_net.mean(axis=0)                           # every network type counts equally
-            # random predictor: AUPRC of a random ranking = base rate; top-k F1 of a random top-k (k = number of true items) = base rate too; base rate averaged like the metrics (network types equal)
+            # a random ranking has AUPRC and top-k F1 equal to the base rate
             out[metric].loc["Random", axis] = d[d.method == "TwINFER"].groupby(net_col).base_rate.mean().mean()
     return out, counts
 
@@ -123,7 +127,7 @@ def draw(table, metric, path):
     ax.set_rticks([ymax])
     ax.set_rlabel_position(360 - 180 / len(angle))
     ax.set_facecolor("none")
-    for artist in fig.findobj():                                               # no clips / masks (Illustrator-editable PDF)
+    for artist in fig.findobj():                                               # no clipping masks, so the PDF is easy to edit
         if hasattr(artist, "set_clip_on"):
             artist.set_clip_on(False)
     fig.savefig(path, format="pdf", facecolor="none", edgecolor="none", transparent=True)
@@ -138,9 +142,10 @@ RMAX = {"real_network": 0.8}
 
 
 def draw_grouped(tables, path, ymax=1.0):
-    """One radar per set: 8 axes = the 4 settings of AUPRC (right half) then the 4 settings of top-k F1 (left half); ONE circle (outer ring, shared scale: both metrics run 0 to 1)."""
+    """Radar plot of one set: the four scorings of AUPRC on the right half, those of top-k F1 on the left half."""
     n = 8
-    angle = (np.arange(n) + 0.5) * 2 * np.pi / n                               # AUPRC axes at 22.5 ... 157.5 deg (centre 90), F1 axes at 202.5 ... 337.5 (centre 270)
+    # AUPRC axes at 22.5 ... 157.5 deg (centre 90), F1 axes at 202.5 ... 337.5 (centre 270)
+    angle = (np.arange(n) + 0.5) * 2 * np.pi / n
     closed = np.r_[angle, angle[:1]]
     wide = pd.concat([tables[m].set_axis(range(4 * i, 4 * i + 4), axis=1) for i, (m, _) in enumerate(GROUPS)], axis=1)
     drawn = wide[[0, 1, 2, 3, 7, 6, 5, 4]]
@@ -153,7 +158,7 @@ def draw_grouped(tables, path, ymax=1.0):
         v = np.r_[drawn.loc[m].to_numpy(), drawn.loc[m].to_numpy()[:1]]
         t = m == "TwINFER"
         ax.plot(closed, v, color=COLOR[m], lw=1.6 if t else 0.9, ls=STYLE.get(m, "-"), zorder=5 if t else 3)
-    v = np.r_[drawn.loc["Random"].to_numpy(), drawn.loc["Random"].to_numpy()[:1]]  # random predictor: grey, dashed wide -> drawn
+    v = np.r_[drawn.loc["Random"].to_numpy(), drawn.loc["Random"].to_numpy()[:1]]    # random ranking
     ax.plot(closed, v, color="#8C8C8C", lw=0.9, ls=(0, (4, 2)), zorder=4)
     ax.set_xticks(angle)
     ax.set_xticklabels(SUB + SUB[::-1], fontsize=FONT)
@@ -166,7 +171,6 @@ def draw_grouped(tables, path, ymax=1.0):
     ax.set_rticks(list(np.round(np.arange(0.2, ymax + 1e-9, 0.2), 1)))
     ax.set_rlabel_position(0)
     ax.tick_params(axis="y", labelsize=FONT)
-    #     (arc + text, see git history / the 2026-11-12 handoff)
     from matplotlib.lines import Line2D
     for side, (_, name) in zip((1, -1), GROUPS):                              # right half = AUPRC (top-right corner), left half = top-k F1 (top-left corner)
         cx = W / 2 + side * 76.0
@@ -183,7 +187,9 @@ def draw_grouped(tables, path, ymax=1.0):
 
 def legend(path):
     """Save the method legend (including the random predictor) as its own PDF."""
-    handles = [Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.9, ls=STYLE.get(m, "-"), label=LABEL.get(m, m)) for m in ["TwINFER"] + GRADE[::-1]]      # legend in gradient order: TwINFER, then green (strongest) to dark blue (weakest)
+    handles = [
+        Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.9, ls=STYLE.get(m, "-"), label=LABEL.get(m, m)) for m in ["TwINFER"] + GRADE[::-1]
+    ]
     handles.append(Line2D([], [], color="#8C8C8C", lw=0.9, ls=(0, (4, 2)), label="Random predictor"))
     fig = plt.figure(figsize=(1.6, 0.18 * len(METHODS) + 0.2))
     fig.legend(handles=handles, loc="center", frameon=False, fontsize=FONT, handlelength=2.0)
@@ -192,11 +198,11 @@ def legend(path):
 
 
 def main():
-    """Command line entry point of the script: radar plots whose axes are SCORING SETTINGS (not networks): each axis is one metric averaged over all networks of a benchmark set."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--set", default="both", choices=["both"] + list(SETS))      # [--variant: see below]
+    parser.add_argument("--set", default="both", choices=["both"] + list(SETS))
     parser.add_argument("--variant", default="one_and_two_time", choices=["one_and_two_time", "two_time"],
-                        help="one_and_two_time (default): undirected axes from one time point (20 h), directed axes from two; two_time: all four axes from the two time points (files *_two_time)")
+                        help="time points of the undirected axes: 20 h, or 1 h and 20 h")
     parser.add_argument("--synthetic_plot_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/plot_data")
     parser.add_argument("--synthetic_output", default=None, help="default <final_plots>/benchmarks/synthetic_network (PDFs go to <output>/radar/mean_metrics)")
     args = parser.parse_args()
@@ -208,12 +214,6 @@ def main():
         OUTPUT["synthetic_network"] = Path(args.synthetic_output)
     SETS_USED = SETS_TWO_TIME if args.variant == "two_time" else SETS
     suffix = "_two_time" if args.variant == "two_time" else ""
-    pooled = 0
-    for name in SETS_USED:                                                           # gradient order: mean over all 8 axes of both sets, weakest first (always both sets, so the colours agree)
-        t, _ = means(PLOT_DATA[name], SETS_USED[name][1], SETS_USED[name][2])
-        pooled = pooled + pd.concat([t["auprc"], t["topk_f1"]], axis=1).mean(axis=1)
-    set_colors(list(pooled.drop(["TwINFER", "Random"]).sort_values().index))
-    print("gradient order (weakest -> strongest):", GRADE)
     for name in (SETS_USED if args.set == "both" else [args.set]):
         prefix, net_col, sources = SETS_USED[name]
         plot_data = PLOT_DATA[name]

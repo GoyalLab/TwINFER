@@ -28,9 +28,8 @@ and what they produce.
    |---|---|
    | `FateMap_GEO_and_barcode_tables` | GSE233766 matrices, `Processed_FM01_.../<FM>/step*StarcodeShavedReads.txt`, Goyal et al. cluster labels |
    | `Watermelon_cellranger_and_barcodes` | `T47D-<stage>-<rep>/` Cell Ranger output, `Watermelon_barcode_cellID_UMIcounts.csv` |
-   | `hPSC_endo_cellranger_and_fastq_Hanxiao` | `fastq/`, `cellranger_out/` of the hESC run |
    | `LARRY_authors_zips_and_barcode_fastq` + `LARRY_published_LSK_d2_d4_d6.h5ad` | the 15 library zips, the barcode FASTQ, the published annotated object |
-   | `CellTag3_GEO_yscher_copy` | the 9 Cell Ranger h5 files, `all_samples.csv`, the authors' master clone table |
+   | `CellTag3_GEO_copy` | the 9 Cell Ranger h5 files, `all_samples.csv`, the authors' master clone table |
    | `Michaels_GEO`, `Michaels_TLB_fastq` | GEO matrices; TLB amplicon FASTQs |
    | `DTT_GEO_GSE341627`, `DTT_authors_repo_tree` | GEO matrices; the dtt-mouse repository (tree, support data) |
    | `PeTrace_zenodo_23088914`, `SpaceBar_authors_tables` | the authors' files |

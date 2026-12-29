@@ -48,7 +48,6 @@ extensions = [
     "sphinx.ext.autosummary",
     "sphinx.ext.napoleon",
     "sphinx.ext.viewcode",
-    # "sphinx.ext.mathjax",   # [2026-12-07 replaced: KaTeX is faster (equations are pre-rendered at build time)]
     "sphinxcontrib.katex",
     "sphinx_copybutton",
     "sphinx_design",
@@ -90,19 +89,3 @@ html_context = {
     "github_version": "TwINFER_v2",
     "conf_py_path": "/docs/",
 }
-
-
-# Sphinx wraps every multi-line display equation in \begin{split}...\end{split}, where \tag is not allowed
-# ("\tag not allowed in split environment"). Equations with their own \tag are passed to MathJax as written.
-def _tagged_math_as_written(app, doctree):
-    from docutils import nodes
-    for node in doctree.findall(nodes.math_block):
-        text = node.astext()
-        if r"\tag" in text and not node.get("nowrap"):
-            node["nowrap"] = True
-            node.children = [nodes.Text(r"\[" + text + r"\]")]
-
-
-def setup(app):
-    # app.connect("doctree-read", _tagged_math_as_written)   # [2026-12-07 replaced: only needed for MathJax; KaTeX handles \tag in display equations itself]
-    pass

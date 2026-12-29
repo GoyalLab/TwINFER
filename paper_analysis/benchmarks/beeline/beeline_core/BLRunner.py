@@ -10,13 +10,13 @@ from BLRun.pidcRunner import PIDCRunner
 from BLRun.ppcorRunner import PPCORRunner
 from BLRun.scodeRunner import SCODERunner
 from BLRun.scsglRunner import SCSGLRunner
-from BLRun.pearsonRunner import PearsonRunner
+from BLRun.genie3JitterRunner import GENIE3JitterRunner
 
 # %% Settings
 RUNNERS = {
     'GENIE3':       GENIE3Runner,
     'GRNBOOST2':    GRNBoost2Runner,
-    'PEARSON':      PearsonRunner,
+    'GENIE3_JITTER': GENIE3JitterRunner,
     'PIDC':         PIDCRunner,
     'PPCOR':        PPCORRunner,
     'SCODE':        SCODERunner,

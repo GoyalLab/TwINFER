@@ -38,15 +38,14 @@ SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A
 # tight arrows (X$\!\rightarrow\!$Y), as the other extended plots; the six names nearly touched at 234 pt
 LABELS = ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\dashv\!$Y", r"X$\!\dashv\!$Y" "\n" r"Y$\!\dashv\!$X", r"X$\!\dashv\!$Y" "\n" r"Y$\!\rightarrow\!$X",
           r"X$\!\rightarrow\!$Y" "\n" r"Y$\!\rightarrow\!$X"]                   # Arial letters, Computer Modern arrows
-#          ("z_dag_yx", rf"$z$-score of cross-time correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_YX}}}}}$", "z_rho_cross_yx_effect_n_clones.pdf")]
 SUB_XY = r"x(t_1) \rightarrow y(t_2)"
 SUB_YX = r"y(t_1) \rightarrow x(t_2)"
 PLOTS = [("z_dag_xy", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_XY}}}}}$", "z_rho_cross_xy_effect_n_clones.pdf"),
          ("z_dag_yx", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_YX}}}}}$", "z_rho_cross_yx_effect_n_clones.pdf")]
 BOX_SPACING = 0.16                                                           # distance between the boxes of one scenario
 
-# paper size (user): 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
-# the p-value key moved from the right of the axes into a row above them (no room at 234 pt)
+# paper size: 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
+# the p-value key is a row above the axes (no room beside them at 234 pt)
 plt.rcParams.update({"axes.labelsize": 8, "axes.titlesize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6,
                      "legend.title_fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
                      "xtick.major.size": 2, "ytick.major.size": 2, "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
@@ -70,7 +69,7 @@ data[data.scenario.isin(SCENARIOS) & data.N.isin(N_CLONES)].melt(id_vars=["scena
     var_name="statistic", value_name="value").to_csv(os.path.join(args.plot_data_dir, "z_cross_n_clones_plot_data.csv"), index=False)
 P_LINES = [(p, norm.ppf(1 - p / 2), dash) for p, dash in zip(P_VALUES, P_DASHES)]   # (p, |z| threshold, dash pattern)
 pd.DataFrame([(p, z) for p, z, _ in P_LINES], columns=["p_two_sided", "abs_z"]).to_csv(os.path.join(args.plot_data_dir, "p_value_lines.csv"), index=False)
-# variant plots (user): p = 0.05 lines (|z| = 1.96), no axis titles or labels; files *_p005_nolabels.pdf,
+# variant plots: p = 0.05 lines (|z| = 1.96), no axis titles or labels; files *_p005_nolabels.pdf,
 # lines in p_value_lines_p005_nolabels.csv (shared with plot_n_twins_effect.py: the same line)
 VARIANT_SUFFIX = "_p005_nolabels"
 VARIANT_P_LINES = [(0.05, norm.ppf(1 - 0.05 / 2), (0, (5, 3)))]
@@ -119,7 +118,7 @@ for column, fig, ax, pdf_name in figures:
             artist.set_clip_on(False)
     fig.savefig(os.path.join(args.out_dir, pdf_name), format="pdf", facecolor="none", edgecolor="none", transparent=True)
     print(pdf_name)
-    # variant (user), as plot_n_twins_effect.py: p = 0.05 lines instead of p = 0.01, no axis titles and no network labels
+    # variant, as plot_n_twins_effect.py: p = 0.05 lines instead of p = 0.01, no axis titles and no network labels
     # (y tick numbers kept), same page size; <name>_p005_nolabels.pdf
     for line in [a for a in ax.get_lines() if a.get_gid() == "p_line"]:
         line.remove()
@@ -129,14 +128,14 @@ for column, fig, ax, pdf_name in figures:
     ax.set_xlabel("")
     ax.set_ylabel("")
     ax.set_xticklabels([])
-    ax.tick_params(axis="x", length=2)                                      # x tick marks at the network centres (user)
+    ax.tick_params(axis="x", length=2)                                      # x tick marks at the network centres
     variant_name = pdf_name.replace(".pdf", VARIANT_SUFFIX + ".pdf")
     fig.savefig(os.path.join(args.out_dir, variant_name), format="pdf", facecolor="none", edgecolor="none", transparent=True)
     plt.close(fig)
     print(variant_name)
 
-# the keys as a separate plot (user): 2 x the panel width (468 pt); row 1 = number of cross clones (grey boxes), row 2 = the two-sided p-value
-# lines with their |z| (user); each row starts with its title as a text entry (no handle)
+# the keys as a separate plot: 2 x the panel width (468 pt); row 1 = number of cross clones (grey boxes), row 2 = the two-sided p-value
+# lines with their |z|; each row starts with its title as a text entry (no handle)
 LEGEND_W, LEGEND_H = 2 * PAPER_W, 22.0                     # two 6 pt rows
 fig = plt.figure(figsize=(LEGEND_W / 72, LEGEND_H / 72))
 fig.patch.set_alpha(0)

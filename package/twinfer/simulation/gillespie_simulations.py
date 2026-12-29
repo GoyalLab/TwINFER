@@ -1,6 +1,5 @@
-#Updates
-# # Optimized Gillespie-SSA Simulation Pipeline
-# %% Input utilities
+"""Simulate twin cells of a gene regulatory network with the Gillespie algorithm."""
+# %% Imports
 import os
 import uuid
 import json
@@ -10,9 +9,6 @@ import numpy as np
 import pandas as pd
 import numba
 from numba import prange, set_num_threads, get_num_threads
-from tqdm.auto import tqdm
-import time
-import concurrent.futures
 import argparse
 import gc 
 from numba.typed import List
@@ -101,19 +97,6 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
             else:
                 param_dict[f"{{{k}_{gene}}}"] = float(v)  # Gene-specific parameter
     return param_dict
-
-#     """
-#     Per-edge additive regulation for opposing-sign 2-regulator or >2-regulator
-#     genes. k_on and every regulator's signed Hill term are summed together
-#     FIRST, then floored at 0 as a single combined expression -- matching
-#     generate_K_from_steady_state_calc's k_on_eff_clamped formula exactly.
-#     Flooring the regulatory term alone (before adding k_on) is wrong: it lets
-#     repression floor to zero contribution but never subtract below baseline.
-#     Each k_add is divided by the number of regulators of the same sign
-#     (sign * k_add * H / n_same_sign), so all activators together reach at most k_add(+) and
-#     all repressors together at most k_add(-).
-#     """
-#                       "propensity": expr, "time": "-"})
 
 
 def _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_interaction_type="additive"):
@@ -280,15 +263,14 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray,
     reactions = []
     for j, curr_gene in enumerate(gene_list):
         param = lambda k: f"{{{k}_{curr_gene}}}"
-        kon_term = param("k_on")
 
-        # inactivation (unchanged, unregulated)
+        # inactivation
         expr = prop["inactivation"].replace("{k_off}", param("k_off")).replace("{curr_gene}", curr_gene)
         reactions.append({"species1": f"{curr_gene}_I", "change1": 1,
                         "species2": f"{curr_gene}_A", "change2": -1,
                         "propensity": expr, "time": "-"})
 
-        # production/degradation (unchanged)
+        # production/degradation
         for label, suffix, chg in [
             ("mRNA_prod", "mRNA", 1), ("mRNA_deg", "mRNA", -1),
             ("protein_prod", "protein", 1), ("protein_deg", "protein", -1)
@@ -442,19 +424,11 @@ def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
     protein_levels = np.zeros(n_genes)
 
     for i, gene in enumerate(gene_list):
-        k_on        = param_dict[f'{{k_on_{gene}}}']
         k_off       = param_dict[f'{{k_off_{gene}}}']
         k_prod_mRNA = param_dict[f'{{k_prod_mRNA_{gene}}}']
         k_deg_mRNA  = param_dict[f'{{k_deg_mRNA_{gene}}}']
         k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
         k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
-
-        #     # original per-gene k_add path
-
-        #         # original per-gene k_add path
-        #         # new per-edge path — opposing signs
-
-        #     # new per-edge path — >2 regulators
 
         # k_on_eff with every Hill term at target_hill: a Hill term depends only on (protein/K)**n,
         # so K = 1, n = 1 and protein = target_hill/(1 - target_hill) give exactly that value.
@@ -605,9 +579,6 @@ def resolve_all_k_add(param_dict, connectivity_matrix, gene_list,
             elif use_csv_k_add and key in param_dict:
                 value, source = param_dict[key], "CSV (direct)"
             else:
-                #     [v for k, v in param_dict.items()
-                #      if k.startswith("{k_add_") and k.endswith(f"_to_{curr_gene}}}")]
-                #     if use_csv_k_add else []
                 csv_edge_values = (
                     [param_dict[f"{{k_add_{gene_list[i]}_to_{curr_gene}}}"] for i in regulators
                      if f"{{k_add_{gene_list[i]}_to_{curr_gene}}}" in param_dict]
@@ -671,7 +642,7 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
     """
     Sets the Hill exponent (n) for every regulatory edge and calculates
     steady-state K values. k_add must already be resolved in param_dict
-    (see resolve_all_k_add) — this function no longer handles k_add itself.
+    (see resolve_all_k_add) — this function does not handle k_add itself.
 
     Parameters:
         param_dict (dict): Dictionary to store/read interaction parameters.
@@ -732,14 +703,14 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
     """
     Sets up the parameters required for Gillespie simulation based on initial states, reaction definitions, 
     and a parameter dictionary. This function generates the initial population, update matrix, 
-    and a compiled function for updating propensities
+    and a compiled function for updating propensities.
     Args:
         init_states (pd.DataFrame): A DataFrame containing the initial states of species. 
                                     Must include columns 'species' and 'count'.
         reactions (pd.DataFrame): A DataFrame defining the reactions. 
                                   Must include columns 'species1', 'species2', 'change1', 'change2', and 'propensity'.
         param_dictionary (dict): A dictionary mapping parameter names to their values, 
-                                 used for substituting placeholders in propensity f
+                                 used for substituting placeholders in propensity formulas.
     Returns:
         tuple: A tuple containing:
             - pop0 (np.ndarray): Initial population counts as a NumPy array of integers.
@@ -747,7 +718,7 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
             - update_propensities (function): A compiled function for updating propensities using numba.
             - species_index (dict): A dictionary mapping species names to their indices
     Raises:
-        ValueError: If any placeholders in the propensity formulas are missing from the parameter dic
+        ValueError: If any placeholders in the propensity formulas are missing from the parameter dictionary.
     Notes:
         - The function dynamically generates and compiles a propensity update function using numba for performance.
         - Species names and parameters in the propensity formulas are replaced with their respective indices and values.
@@ -767,7 +738,7 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
         update_matrix.append(delta)
         expr = row['propensity']
         # inject species
-        for s,idx in species_index.items():
+        for s in species_index:
             expr = expr.replace(s, f"pop[idx_{s}]")
         # inject params
         placeholders = set(re.findall(r"{[^}]+}", expr))
@@ -798,7 +769,7 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
 def convert_samples_to_df(samples: np.ndarray, species_index: dict,
                               types=('mRNA','protein', "_A", "_I"), time_points=None) -> pd.DataFrame:
     """
-    Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataF
+    Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataFrame.
     Parameters:
         samples (np.ndarray): A 3D numpy array of shape (n_cells, n_time, n_species) containing simulation data.
                               Each entry represents the count of a species at a given cell and time step.
@@ -980,32 +951,11 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 
 
 
-# %%
-# Check for steady state
-
-#     Args:
-#         samples (np.ndarray): Array of shape (n_cells, n_time, n_species)
-#         time_points (np.ndarray): Array of time values
-#         mean_tol (float): Max relative change in mean allowed
-#         std_tol (float): Max relative change in std allowed
-#         slope_tol (float): Max absolute slope allowed
-#         window_frac (float): Fraction of final time used to assess steady state
-#         verbose (bool): Whether to print detailed output
-
-#     Returns:
-#         bool: True if steady state is reached
-#     """
-
-#     # Mean & std relative change over last window
-
-#     # Slope check
+# %% Steady state
 
 def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01, min_r2=0.80):
     """
-    Per-gene relaxation-curve steady-state check, ported verbatim (same
-    algorithm, same defaults) from check_system_in_steady_state in
-    twinfer/inference/correlation_functions.py (now in _archive), so the simulation's own
-    burn-in check and the downstream inference-side check agree.
+    Per-gene relaxation-curve steady-state check of the burn-in.
 
     1. If the observed trajectory is already flat,
            (max(y) - min(y)) / mean(y) <= flat_tol
@@ -1112,10 +1062,8 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
       1. Param-based match: the observed mean protein level over the last
          `last_n` time points is within 1% of the theoretical steady-state
          level predicted from the kinetic rate constants, for >=80% of
-         those time points (unchanged from before).
-      2. Relaxation-curve check (_relaxation_steady_state_fit, ported
-         verbatim from check_system_in_steady_state in
-         correlation_functions.py): flat-trajectory short-circuit, else fit
+         those time points.
+      2. Relaxation-curve check (_relaxation_steady_state_fit): flat-trajectory short-circuit, else fit
          P(t) = P_inf + (P0-P_inf)*exp(-(t/tau)**beta) to the gene's full
          mean-protein trajectory and check the fit reaches steady_tol of
          P_inf, with R2 >= min_r2, by the last time point. This catches
@@ -1147,14 +1095,13 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     Returns:
         bool: True if steady state is reached
     """
-    n_cells, n_time, n_species = samples.shape
+    _, n_time, n_species = samples.shape
     window = int(n_time * window_frac)
     if window < 2:
         raise ValueError("Window too small for steady state check.")
 
     protein_species_idx = np.arange(3, n_species, 4)
     n_genes = len(gene_list)
-    comb_type = combinatorial_interaction_type.lower()
 
     # --- Step 1: mean/std stability check ---
     data = samples[:, -window:, :]
@@ -1185,20 +1132,11 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
         proteins_by_gene = {f"{g}_protein": proteins_at_t[:, k] for k, g in enumerate(gene_list)}
 
         for i, gene in enumerate(gene_list):
-            k_on        = param_dict[f'{{k_on_{gene}}}']
             k_off       = param_dict[f'{{k_off_{gene}}}']
             k_prod_mRNA = param_dict[f'{{k_prod_mRNA_{gene}}}']
             k_deg_mRNA  = param_dict[f'{{k_deg_mRNA_{gene}}}']
             k_prod_prot = param_dict[f'{{k_prod_protein_{gene}}}']
             k_deg_prot  = param_dict[f'{{k_deg_protein_{gene}}}']
-
-            #     # original — per-gene k_add, matches simulation exactly
-
-            #         # original — per-gene k_add, normalised combinatorial formula
-
-            #         # new — opposing-sign, per-edge k_add, simple additive
-
-            #     # new — >2 regulators, per-edge k_add, simple additive
 
             p_on_eff = _evaluate_k_on_eff(k_on_eff_per_gene[i], proteins_by_gene)  # scalar or (n_cells,)
 
@@ -1219,8 +1157,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     frac_within_tol   = np.mean(rel_error_tp < 0.01, axis=0)
     match_per_gene    = frac_within_tol >= 0.8
 
-    # --- Step 4: per-gene relaxation-curve check on the full trajectory
-    # (ported from check_system_in_steady_state; see _relaxation_steady_state_fit) ---
+    # --- Step 4: per-gene relaxation-curve check on the full trajectory (_relaxation_steady_state_fit) ---
     relaxation_results = [
         _relaxation_steady_state_fit(
             full_mean_protein_traj[:, i], time_points,
@@ -1262,7 +1199,7 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     return steady_match
 
 # %% Wrapping functions 
-def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cells=1000, promoter_indices = None, pop0_mat = None, cell_seeds = None):
+def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cells=1000, pop0_mat = None, cell_seeds = None):
     """
     Simulates the dynamics of a population of cells using the Gillespie algorithm.
 
@@ -1520,7 +1457,7 @@ def process_param_set(rows, label, base_config):
     # Unpack base_config
     path_to_connectivity_matrix = base_config['path_to_connectivity_matrix']
     param_csv      = base_config['param_csv']
-    k_add_list    = base_config.get("k_add_list", None)     # unchanged key name
+    k_add_list    = base_config.get("k_add_list", None)     #defaults to None
     k_add_matrix  = base_config.get("k_add_matrix", None)    #defaults to None
     use_csv_k_add = base_config.get("use_csv_k_add", True)   #defaults to True
     n_matrix      = base_config.get("n_matrix", None)
@@ -1597,7 +1534,7 @@ def process_param_set(rows, label, base_config):
     if callable(pop0_mat_override):
         pop0_mat_override = pop0_mat_override(species_index, gene_list, n_cells)
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells,
-                                  promoter_indices=promoter_indices, pop0_mat=pop0_mat_override, cell_seeds=mother_seeds)
+                                  pop0_mat=pop0_mat_override, cell_seeds=mother_seeds)
     flag = 0
     if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list,
                            combinatorial_interaction_type = combinatorial_interaction_type):
@@ -1613,7 +1550,7 @@ def process_param_set(rows, label, base_config):
         flag = 1
         log_folder = os.path.join(os.path.dirname(base_config['log_file']))
         os.makedirs(log_folder, exist_ok=True)
-        log_file_path = os.path.join(log_folder, f"error_log.jsonl")
+        log_file_path = os.path.join(log_folder, "error_log.jsonl")
         with open(log_file_path, "a") as log_file:
             log_file.write(json.dumps(error_record) + "\n")
         
@@ -1666,7 +1603,6 @@ def process_param_set(rows, label, base_config):
     validate_no_stuck_cells(verbose_flags, label=label)
     # 3) Extract from simulation and label
     df_rep = convert_samples_to_df(rep_samples, species_index, time_points=rep_time)
-    n_total = 2 * n_cells
     replicate_ids = np.repeat([1, 2], n_cells)
     clone_ids = np.tile(np.arange(n_cells), 2)
 
@@ -1740,7 +1676,7 @@ if __name__ == "__main__":
     parser.add_argument("--n_cells", type=int, default=5000, required=False, help="Number of cells in the system (default: 5000).")
     parser.add_argument("--simulation_time_before_division", type=int, default=2500, required=False, help="Number of hours to run to achieve steady state (default: 2500h).")
     parser.add_argument("--twin_simulation_time_after_division", type=int, default=48, required=False, help="Number of hours to run after cell division for collecting twin data (default: 48h).")
-    parser.add_argument("--twin_measurement_resolution", type=int, default=1, required=False, help="The time duration between every twin measurement (default: 1). For example, if it is 1h, then, data is stored eevry hour.")
+    parser.add_argument("--twin_measurement_resolution", type=int, default=1, required=False, help="The time duration between every twin measurement (default: 1). For example, if it is 1h, then, data is stored every hour.")
     parser.add_argument("--scale_K", type=str, default=None, required=False, help="The matrix of values to scale Hill constant K for each interaction. "
                         "Provide as string representation of nested list, e.g., '[[0,1],[0,0]]'. "
                         "Default is matrix of 1s for all interactions.")    
@@ -1838,7 +1774,7 @@ if __name__ == "__main__":
         print(f"row_to_end not specified: simulating only parameter set {base_config['row_to_start']}")
     # Read the connectivity matrix before using it
     path_to_connectivity_matrix = base_config["path_to_connectivity_matrix"]
-    n_genes, mat = read_input_matrix(path_to_connectivity_matrix)  # Ensure mat is defined
+    n_genes, _ = read_input_matrix(path_to_connectivity_matrix)
     
     if args.scale_K is not None:
         try:

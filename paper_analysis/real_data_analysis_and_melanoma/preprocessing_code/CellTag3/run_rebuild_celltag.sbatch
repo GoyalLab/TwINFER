@@ -1,13 +1,13 @@
 #!/bin/bash
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --job-name=rebuild_celltag
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=96G
 #SBATCH --time=08:00:00
-# Figure 4 preprocessing, CellTag3 (final file: celltag_clones_repaired_nopad.h5ad): the 7-step chain run with yscher's scripts (copied here) and her interpreter (python 3.10 of the shared
+# Figure 4 preprocessing, CellTag3 (final file: celltag_clones_repaired_nopad.h5ad): the 7-step chain run with the scripts of this folder and their interpreter (python 3.10 of the shared
 # mamba, raw_data/external_tools) from the GEO Cell Ranger matrices + all_samples.csv + the authors' master clone table. The scripts work relative to helpers/../datasets and ../exports, so the
-# launcher builds a work tree <REBUILD>/CellTag3/mirror (copy of this folder as helpers/, empty datasets/ and exports/) and every intermediate is compared with yscher's file of the same name
+# launcher builds a work tree <REBUILD>/CellTag3/mirror (copy of this folder as helpers/, empty datasets/ and exports/) and every intermediate is compared with the reference file of the same name
 # (h5ad: element-wise; csv: byte). Last line: md5 of the rebuilt final file vs final_data/cellTag3_data. final_data is never touched.   Usage: sbatch run_rebuild_celltag.sbatch
 set -uo pipefail
 ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
@@ -26,7 +26,7 @@ rsync -a --exclude __pycache__ --exclude '*.sbatch' "$CODE/CellTag3/" $M/helpers
 cp "$CODE/fig5_paths.py" $M/fig5_paths.py                                              # imported by helpers/ scripts through sys.path .. = the mirror root
 cd $M; export MPLBACKEND=Agg PYTHONUNBUFFERED=1
 step(){ echo "=== $1 $(date)"; shift; "$@" > $W/step_$(date +%s).log 2>&1; echo "exit $?"; }
-D=$M/datasets/celltag; YD=$RAW/yscher_celltag_datasets; YE=$RAW/yscher_celltag_clone_exports; E=exports/legacy_reproductions/pairing/celltag_clones     # her files = reference; $M/$E = the rebuilt ones
+D=$M/datasets/celltag; YD=$RAW/celltag_reference_datasets; YE=$RAW/celltag_reference_clone_exports; E=exports/legacy_reproductions/pairing/celltag_clones     # YD, YE = reference files; $M/$E = the rebuilt ones
 step 1_build_nosinglet  $PY helpers/build_nosinglet_dataset.py
 step 2_finalize         $PY helpers/finalize_nosinglet.py
 $CMP $D/celltag_nosinglet_counts.h5ad "$YD/celltag_nosinglet_counts.h5ad" $W/cmp_1_nosinglet.json | tail -3

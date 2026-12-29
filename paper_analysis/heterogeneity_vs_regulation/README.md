@@ -11,7 +11,7 @@ Part of this analysis lives with the extended figures (see "Extended figures bui
 ## Requirements
 
 - Python environment with `twinfer` installed.
-- Environment file: `cp env.sh.example env.sh` in the repository root (`code/TwINFER`) and set the two lines of its section A: `TWINFER_PROJECT_ROOT` (your project folder) and `TWINFER_PYTHON` (full path of the python with `twinfer`). Then run every command below from the repository root after `source env.sh`; it also sets `PYTHONPATH`. (Exporting the two variables before `source env.sh` works as well.)
+- Environment file: `cp env.sh.example env.sh` in the repository root and set the two lines of its section A: `TWINFER_PROJECT_ROOT` (your project folder) and `TWINFER_PYTHON` (full path of the python with `twinfer`). Then run every command below from the repository root after `source env.sh`; it also sets `PYTHONPATH`. (Exporting the two variables before `source env.sh` works as well.)
 - Step 1 needs a SLURM cluster: 60 array tasks, 20 cores, 12 GB and a 4 h limit each (about 2.5 h expected), about 1,250 CPU-hours and 34 GB of disk in total. The finished archives are about 7 GB. Steps 2 and 3 need no SLURM: step 2 runs 8 worker processes by default (`--jobs 8`; lower it on a shared or login node, e.g. `--jobs 4`) and reads the six archives (about 1.2 GB each, compressed); step 3 is a single short process.
 
 ## Quick start: re-make the plots from the stored simulations

@@ -1,16 +1,15 @@
 """Triangle heatmaps of the twin cross-correlation for every pair of measurement times t1 < t2 (extended figure: effect_time_cross_correlation).
 
-Figure   : extended_figures / effect_time_cross_correlation. Remake of the old extended-figure panel (old plot: _archive/nonfinal_code_20261129/
-           paper_analysis/extended_figures/plot.ipynb cells 17-18, direction_matrix.pdf): left repression (x -| y), right activation (x -> y),
-           x axis t1 [h], y axis t2 [h], colour = z of rho_dag x(t1) -> y(t2) (RdBu, -12 ... 12; was rho_dag, -0.2 ... 0.2), grey = not significant, upper-left half (t2 <= t1) empty.
+Figure   : extended_figures / effect_time_cross_correlation. Left repression (x -| y), right activation (x -> y),
+           x axis t1 [h], y axis t2 [h], colour = z of rho_dag x(t1) -> y(t2) (RdBu, -12 ... 12), grey = not significant, upper-left half (t2 <= t1) empty.
 Produces : final_plots/extended_figures/effect_time_cross_correlation/cross_correlation_time_pairs.pdf
 Input    : final_figure_data/extended_figures/effect_time_cross_correlation/analysis_data/cross_correlation_time_pairs.csv
            (analysis_code/cross_correlation_time_pairs.py). No analysis is done here.
-Significance: |z| >= 1.96 (z = rho_dag sqrt(N_cross - 1), the package's z_dag; user 2026-11-29: z-score 1.96, not the old p < 0.01 shuffle test).
+Significance: |z| >= 1.96 (z = rho_dag sqrt(N_cross - 1), the package's z_dag).
 Plot data: final_figure_data/extended_figures/effect_time_cross_correlation/plot_data/cross_correlation_time_pairs_plot_data.csv
            (panel, scenario, t1, t2, rho_dag_xy, z_dag_xy, significant, colour): every drawn cell.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 0.5 pt lines; every cell is a vector
-           rectangle (one collection per panel) with a thin white edge, as the seaborn heatmap of the old plot.
+           rectangle (one collection per panel) with a thin white edge.
 Notation : twin cross-correlation rho-hat-dagger with the subscript x(t1) -> y(t2), lowercase italic x, y as in the paper.
 Usage    : python plot_cross_correlation_time_pairs.py
 """
@@ -43,11 +42,11 @@ OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_
 
 PANELS = [("A_rep_B", "repression"), ("A_to_B", "activation")]
 Z_THRESHOLD = 1.96                                   # grey when |z| < 1.96
-VALUE = "z_dag_xy"  # the coloured value: z of rho_dag x(t1) -> y(t2) (was rho_dag_xy)
+VALUE = "z_dag_xy"  # the coloured value: z of rho_dag x(t1) -> y(t2)
 VMIN, VMAX = -12.0, 12.0                             # symmetric z range (data: -10.0 ... 12.3; beyond +-12 the end colour)
 BAR_TICKS = np.arange(-12, 13, 4)
 CMAP = plt.cm.RdBu
-GREY = "#d9d9d9"                                     # not significant (the old plot's grey 0.85)
+GREY = "#d9d9d9"                                     # not significant
 CELL_EDGE = 0.25                                     # white edge of every cell (pt)
 TICK_STEP = 5                                        # ticks every 5 h
 COLORBAR_LABEL = r"z-score of twin cross-correlation $z_{\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}}$"

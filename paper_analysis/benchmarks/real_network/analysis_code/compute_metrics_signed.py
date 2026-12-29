@@ -1,16 +1,14 @@
-"""Signed scores of TwINFER and the BEELINE methods on the real-network rule-model simulations: signed AUPRC x base rate and signed top-k F1 (see paper_analysis/benchmarks/analysis_code/signed_scoring.py).
-10 replicates per network, 12,000 clones. Three designs:
-  same_time   undirected pairs, one time point (20 h): TwINFER ranks by |z_rho_Delta| and its sign is the sign of z_rho_Delta; BEELINE on the same cells (sign of the weight)
-  directed    ordered pairs X -> Y, two time points, on the 12,000-clone split 3,000 | 3,000 | 6,000 (see run_twinfer.py): TwINFER ranks by |rho_cross| - |rho_s| (absolute values subtracted) and its sign is the
-              sign of rho_cross in that direction; BEELINE on the same cells
-  cross_time  the same ordered pairs ranked by plain |rho_cross| (no |rho_s| subtracted), with the sign of rho_cross; kept apart from the new metric
-True positions: the (pair, sign) of the signed ground truth (self-loops ignored). Only the methods that give a sign are drawn in the signed radars (PEARSON, PPCOR, SCSGL).
+"""Signed AUPRC x base rate and signed top-k F1 of TwINFER and the other methods on the real networks.
 
-Inputs  : <analysis_data>/twinfer_scores/{same_time,cross_12000}/<network>/<network>_rep<k>.csv      <analysis_data>/beeline_output/{same_time,cross_12000}/<network>/simrep<k>/<METHOD>/rankedEdges.csv
-          <simulation_folder>/<network>/GroundTruthNetwork.csv  (Gene1, Gene2, Type +/-)
-Outputs : <plot_data>/replicates_signed.csv, summary_signed_by_network.csv   (design, network, method; mean over the replicates)
-Usage   : source env.sh; python compute_metrics_signed.py
-Requires: numpy, pandas, scikit-learn
+An edge counts as recovered only if its sign (activation or repression) is right as well; see ../../analysis_code/signed_scoring.py.
+  same_time   unordered pairs, one time point: TwINFER ranks by |z_rho_Delta|, sign of z_rho_Delta
+  directed    ordered pairs, 1 h and 20 h: TwINFER ranks by the z-score of |rho_dag| - |rho_s|, sign of rho_dag in that direction
+
+Input     <analysis_data>/twinfer_scores/{same_time,two_time_points}/<network>/<network>_rep<k>.csv
+          <analysis_data>/beeline_output/{same_time,two_time_points}/<network>/simrep<k>/<METHOD>/rankedEdges.csv
+          <simulation_folder>/<network>/{GroundTruthNetwork.csv,gene_order.txt}
+Output    <plot_data>/replicates_signed.csv, summary_signed_by_network.csv
+Example   source env.sh; python compute_metrics_signed.py
 """
 # %% Imports
 import argparse
@@ -27,46 +25,40 @@ from twinfer.utils.paths import get_data_root
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "real_network"
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
-BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]  # SPEARMAN (compute_spearman_baseline.py) replaces the PEARSON baseline
+BEELINE = ["GENIE3", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 METRICS = ["auprc_x", "topk_f1", "topk_precision", "topk_recall"]
-DESIGNS = {"same_time": dict(scores="same_time", beeline="same_time", directed=False), "directed": dict(scores="cross_12000", beeline="cross_12000", directed=True),
-           "cross_time": dict(scores="cross_12000", beeline="cross_12000", directed=True)}      # cross_time: plain |rho_cross| (no |rho_s| subtracted), sign of rho_cross
+DESIGNS = {
+    "same_time": dict(scores="same_time", beeline="same_time", directed=False),
+    "directed": dict(scores="two_time_points", beeline="two_time_points", directed=True),
+}
 
 
 # %% Functions
 def twinfer_items(z, design, score_file="score table"):
-    """Scores of TwINFER for the signed metrics: {pair or directed pair: (|score|, sign)} for the design (same time, cross time, directed)."""
-    if design == "same_time":                                              # undirected: |z_rho_Delta| ranks, its sign is the sign
+    """TwINFER scores as {pair: (score, sign)}; pairs are unordered for same_time and ordered for directed."""
+    if design == "same_time":
         return {frozenset((a, b)): (abs(v), 1 if v >= 0 else -1) for a, b, v in zip(z.gene_1, z.gene_2, z.z_rho_Delta) if np.isfinite(v)}
     out = {}
-    if design == "cross_time":                                             # plain |rho_cross| ranks, sign of rho_cross
-        for a, b, r12, r21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21):
-            if np.isfinite(r12) and np.isfinite(r21):
-                out[(a, b)] = (abs(r12), 1 if r12 >= 0 else -1)
-                out[(b, a)] = (abs(r21), 1 if r21 >= 0 else -1)
-        return out
-    missing = [c for c in ("z_rho_dag_minus_rho_s_12", "z_rho_dag_minus_rho_s_21") if c not in z]
+    missing = [c for c in ("z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx") if c not in z]
     if missing:
         raise ValueError(f"{score_file}: missing {missing}; rerun run_twinfer.py with --variance exact")
-    # Direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, ranked using the sign of rho_cross
-    for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.z_rho_dag_minus_rho_s_12, z.z_rho_dag_minus_rho_s_21):
+    # score = z-score of |rho_dag| - |rho_s| (jackknife standard error), sign = sign of rho_dag
+    for a, b, r12, r21, d12, d21 in zip(z.gene_1, z.gene_2, z.rho_dag_xy, z.rho_dag_yx, z.z_rho_dag_minus_rho_s_xy, z.z_rho_dag_minus_rho_s_yx):
         if np.isfinite(d12) and np.isfinite(d21):
             out[(a, b)] = (d12, 1 if r12 >= 0 else -1)
             out[(b, a)] = (d21, 1 if r21 >= 0 else -1)
-    # old fallback without z-scores:
-    # for a, b, r12, r21, c in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21, z.rho_s):
-    #     if np.isfinite(r12) and np.isfinite(c):
-    #         out[(a, b)] = (abs(r12) - abs(c), 1 if r12 >= 0 else -1)
-    #         out[(b, a)] = (abs(r21) - abs(c), 1 if r21 >= 0 else -1)
     return out
 
 
 def main():
-    """Command line entry point of the script: signed scores of TwINFER and the BEELINE methods on the real-network rule-model simulations: signed AUPRC x base rate and signed top-k F1 (see paper_analysis/benchmarks/analysis_code/signed_scoring.py)."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
-    parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
+    parser.add_argument(
+        "--simulation_folder",
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+    )
     args = parser.parse_args()
     rows = []
     for design, cfg in DESIGNS.items():
@@ -81,7 +73,7 @@ def main():
                 rep = int(re.search(r"_rep(\d+)$", f.stem).group(1))
                 runs = {"TwINFER": (twinfer_items(pd.read_csv(f), design, f), False)}
                 sp = Path(args.analysis_data) / "beeline_output" / cfg["beeline"] / net / f"simrep{rep}" / "SPEARMAN" / "rankedEdges.csv"
-                signs = spearman_signs(pd.read_csv(sp, sep="\t"), directed) if sp.exists() else None       # sign of the Spearman correlation: the sign of the methods without a sign
+                signs = spearman_signs(pd.read_csv(sp, sep="\t"), directed) if sp.exists() else None       # sign for the methods without signed weights
                 for m in BEELINE:
                     g = Path(args.analysis_data) / "beeline_output" / cfg["beeline"] / net / f"simrep{rep}" / m / "rankedEdges.csv"
                     if g.exists():

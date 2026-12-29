@@ -14,8 +14,7 @@ Output  : final_figure_data/hesc_data_analysis/preprocessing/clone_labels.csv (c
 Usage   : python call_clones.py      Requires: anndata, h5py, pandas, singletCode.      Runtime: a few minutes, about 4 GB."""
 # %% Imports
 import contextlib, io, sys
-from pathlib import Path
-import anndata as ad, h5py, numpy as np, pandas as pd
+import anndata as ad, h5py, pandas as pd
 import singletCode
 from settings import OUT, ROOT, SETTINGS, path
 

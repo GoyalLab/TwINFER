@@ -27,6 +27,8 @@ def get_parser() -> argparse.ArgumentParser:
         help='Negative density')
     parser.add_argument('--assoc', default='correlation', #to infer a signed graph with correlation kernel
         help='Association type')
+    parser.add_argument('--seed', type=int, default=None, #scSGL starts its search from random numbers
+        help='Random seed (default: none = unseeded)')
     parser.add_argument('--out_file',
         help='Path to output file')
     
@@ -44,6 +46,9 @@ def main(args):
 
     """Learn the signed gene graph with scSGL from the expression table and write the edge list."""
     opts = parse_arguments()
+    if opts.seed is not None: # scSGL calls numpy.random.default_rng() without a seed
+        unseeded = np.random.default_rng
+        np.random.default_rng = lambda seed=None: unseeded(opts.seed if seed is None else seed)
     expression_df = pd.read_csv(opts.expression_file, index_col=0)  #to read gene expression file
     ref_net_df = pd.read_csv(opts.ground_truth_net_file) #to read reference network file
 

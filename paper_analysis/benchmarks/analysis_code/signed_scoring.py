@@ -1,12 +1,13 @@
-"""Signed scoring of inferred networks (shared by the real_network and synthetic_network analyses).
+"""Signed scoring of inferred networks, shared by the synthetic and the real networks.
 
-Every item (an unordered gene pair for the undirected scoring, an ordered pair X -> Y for the directed scoring) has two POSITIONS, activation (+1) and repression (-1).
-A true edge makes the position of its true sign true (an unordered pair with opposite signs in its two directions has both positions true). A method gives every item a score and a sign:
-its score goes to the position of its own sign, the other position of the item gets a floor value below every score (so an edge with the wrong sign counts as a false positive for its position and
-leaves the true position unscored).
-  signed AUPRC x base rate : area under the precision-recall curve over all positions / (true positions / all positions);  1.0 = chance
-  signed top-k F1          : the k highest-scoring items (k = number of true items; items tied with the k-th score are kept) as (item, sign) positions; precision, recall, F1 against the true positions
-Methods whose weights are all positive (PIDC, GENIE3, GRNBoost2, SCODE) take the sign of the Spearman correlation of the pair (SPEARMAN baseline, compute_spearman_baseline.py).
+Every item (an unordered gene pair, or an ordered pair X -> Y for directed scoring) has two positions: activation (+1) and
+repression (-1). A true edge makes the position of its sign true. A method's score goes to the position of the sign it inferred;
+the other position gets a floor value. An edge with the wrong sign is therefore a false positive and leaves the true position
+unscored.
+  signed AUPRC x base rate   area under the precision-recall curve over all positions / share of true positions (1.0 = random)
+  signed top-k F1            F1 of the k highest-scoring items, k = number of true items; items tied with the k-th are kept
+Scores that differ only by floating-point rounding count as tied (tied_scores.py).
+GENIE3, GRNBoost2, PIDC and SCODE are used without a sign of their own; they take the sign of the Spearman correlation of the two genes.
 """
 # %% Imports
 from itertools import combinations, permutations
@@ -14,11 +15,18 @@ from itertools import combinations, permutations
 import numpy as np
 from sklearn.metrics import auc, precision_recall_curve
 
+from paper_analysis.benchmarks.analysis_code.tied_scores import tie_equal_scores
+
 
 # %% Functions
 def score_signed(scored, genes, true_positions, directed, nonneg):
-    """scored: {item: (score, sign)} with item = (a, b) ordered (directed) or frozenset({a, b}) (undirected), sign +1 / -1;  true_positions: set of (item, sign).
-    nonneg=True: scores are >= 0 and unscored items get 0 (BEELINE-style, zero scores are never selected); False: scores can be negative, unscored items rank last."""
+    """Signed AUPRC and top-k metrics of one method.
+
+    scored: {item: (score, sign)}, item = (a, b) if directed, else frozenset({a, b}); true_positions: set of (item, sign).
+    nonneg=True: scores are >= 0, unscored items get 0 and zeros are never selected.
+    nonneg=False: scores can be negative and unscored items rank last."""
+    tied = tie_equal_scores([value for value, _ in scored.values()])
+    scored = {item: (value, sign) for value, (item, (_, sign)) in zip(tied, scored.items())}
     items = list(permutations(genes, 2)) if directed else [frozenset(p) for p in combinations(genes, 2)]
     values = [scored[i][0] for i in items if i in scored and np.isfinite(scored[i][0])]
     floor = 0.0 if nonneg else (min(values) - 1.0 if values else -1.0)
@@ -39,12 +47,22 @@ def score_signed(scored, genes, true_positions, directed, nonneg):
     tp = len(selected & true_positions)
     p = tp / len(selected) if selected else 0.0
     r = tp / len(true_positions)
-    return dict(auprc=auprc, base_rate=base, auprc_x=auprc / base, topk_precision=p, topk_recall=r, topk_f1=(2 * p * r / (p + r) if p + r > 0 else 0.0), k=k, n_selected=len(selected))
+    return dict(
+        auprc=auprc,
+        base_rate=base,
+        auprc_x=auprc / base,
+        topk_precision=p,
+        topk_recall=r,
+        topk_f1=(2 * p * r / (p + r) if p + r > 0 else 0.0),
+        k=k,
+        n_selected=len(selected),
+    )
 
 
 def beeline_items(ranked, directed, signs=None):
-    """BEELINE rankedEdges (Gene1, Gene2, EdgeWeight) -> {item: (|weight|, sign)}: for the undirected scoring the stronger of the two directions of a pair; sign of the weight (0 -> +1).
-    signs: {item: +1/-1} (see spearman_signs) for the methods whose weights are all positive (GENIE3, GRNBoost2, PIDC, SCODE): the sign of an item is then the sign of the Spearman correlation of its two genes."""
+    """Ranked edges (Gene1, Gene2, EdgeWeight) as {item: (|weight|, sign)}; undirected: the stronger direction of each pair.
+
+    signs: {item: +1 or -1} from spearman_signs, for the methods in SIGNLESS; otherwise the sign of the weight is used."""
     ranked = ranked[ranked.Gene1 != ranked.Gene2]
     weight = ranked.EdgeWeight.fillna(0.0).to_numpy(float)
     out = {}
@@ -56,11 +74,10 @@ def beeline_items(ranked, directed, signs=None):
     return out
 
 
-# %% Run
-SIGNLESS = ("GENIE3", "GRNBOOST2", "PIDC", "SCODE")      # methods whose weights are all positive: they take the sign of the Spearman correlation (2026-11-12; before: activation everywhere)
+SIGNLESS = ("GENIE3", "GENIE3_JITTER", "GRNBOOST2", "PIDC", "SCODE")    # these take the sign of the Spearman correlation
 
 
 def spearman_signs(spearman_ranked, directed):
-    """{item: +1/-1} from the rankedEdges.csv of the SPEARMAN baseline (signed rho of every ordered pair; rho = 0 -> +1)."""
+    """{item: +1 or -1}: sign of the Spearman correlation, from the rankedEdges.csv of the co-expression baseline."""
     s = spearman_ranked[spearman_ranked.Gene1 != spearman_ranked.Gene2]
     return {((a, b) if directed else frozenset((a, b))): (1 if w >= 0 else -1) for a, b, w in zip(s.Gene1, s.Gene2, s.EdgeWeight.fillna(0.0))}

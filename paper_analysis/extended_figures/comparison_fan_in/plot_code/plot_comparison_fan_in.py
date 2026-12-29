@@ -1,4 +1,4 @@
-"""Box plots across motifs in the layout of the reference figure (panels b and c): rho_dag, z_rho_dag_minus_rho_s, z_rho_Delta.
+"""Box plots across motifs: rho_dag, z_rho_dag_minus_rho_s, z_rho_Delta.
 Figure   : extended_figures / comparison_fan_in. Networks: RM = regulated mutual, fan-in, FFL = feed-forward loop, fan-out (triplets; gene 1 = Z, 2 = X, 3 = Y),
            plus X->Y and X<->Y (two-gene networks, gene 1 = X, 2 = Y) in the X/Y panels. 100 systems of 12,000 clones, t1 = 1 h, t2 = 20 h.
 Produces : final_plots/extended_figures/comparison_fan_in/
@@ -17,7 +17,6 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from paper_analysis.plot_helpers import figure_style as fs
 
-HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = pathlib.Path(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 OUT_DIR = PROJECT / "final_plots/extended_figures/comparison_fan_in"
 PLOT_DATA = PROJECT / "final_figure_data/extended_figures/comparison_fan_in/plot_data/comparison_fan_in_plot_data.csv"
@@ -26,7 +25,7 @@ FFD = PROJECT / "final_figure_data"
 fs.register_arial(("Arial.ttf", "Arial Bold.ttf"))
 plt.rcParams.update({"pdf.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": [fs.text_font()], "mathtext.fontset": "cm",
                      "axes.labelsize": 11, "xtick.labelsize": 9, "ytick.labelsize": 9, "axes.titlesize": 11})
-WIDTH = 470 / 72   # total figure width 470 pt (user 2026-12-09); no bbox_inches="tight" so the saved width is exact
+WIDTH = 470 / 72   # total figure width 470 pt; no bbox_inches="tight" so the saved width is exact
 T = {"fig4": pd.read_csv(FFD / "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv"),
      "fan_in": pd.read_csv(FFD / "extended_figures/comparison_fan_in/analysis_data/twin_cross_correlation_z_scores_fan_in_12k.csv"),
      "fig3": pd.read_csv(FFD / "causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv"),
@@ -67,10 +66,9 @@ def panel(ax, kind, a, b, nets, colour, title, ylabel=None, hline=(0,)):
     vals = [values(n, kind, a, b).dropna().to_numpy() for n in nets]
     bp = ax.boxplot(vals, positions=range(len(nets)), widths=0.6, patch_artist=True, showfliers=True, manage_ticks=False,
                     flierprops=dict(marker="o", markersize=3, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=1))
-    bp["boxes"][0].set  # noqa
     for b_ in bp["boxes"]: b_.set(facecolor="none", edgecolor=colour, linewidth=1.5)
     for l in bp["whiskers"] + bp["caps"] + bp["medians"]: l.set(color=colour, linewidth=1.5)
-    ax.axvline(0.5, color="grey", lw=0.8, ls=(0, (3, 3)))                     # RM | the rest, as in the reference
+    ax.axvline(0.5, color="grey", lw=0.8, ls=(0, (3, 3)))                     # RM | the rest
     ax.set_xticks(range(len(nets)), [NET[n][1] for n in nets])
     if len(nets) > 4:                                                         # six labels do not fit side by side at 470 pt width
         plt.setp(ax.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
@@ -81,13 +79,13 @@ def panel(ax, kind, a, b, nets, colour, title, ylabel=None, hline=(0,)):
     return [dict(panel=title, network=n, system=i, value=v) for n, vv in zip(nets, [values(n, kind, a, b).dropna() for n in nets]) for i, v in enumerate(vv)]
 
 
-def grid(fname, kind, ylabel, hline=(0,)):
+def grid(kind, ylabel, hline=(0,)):
     """Make the 2x2 figure (Z->X, Z->Y, X->Y, Y->X) of kind; returns the figure and the plotted rows."""
     fig, axs = plt.subplots(2, 2, figsize=(WIDTH, WIDTH * 7.5 / 9))
-    spec = [(axs[0, 0], "ZX", "Z", "X", TRIP, "", r"Z $\rightarrow$ X"), (axs[0, 1], "ZY", "Z", "Y", TRIP, "_", r"Z $\rightarrow$ Y"),
-            (axs[1, 0], "XY", "X", "Y", ALL, "", r"X $\rightarrow$ Y"), (axs[1, 1], "YX", "X", "Y", ALL, "_rev", r"Y $\rightarrow$ X")]
+    spec = [(axs[0, 0], "ZX", "Z", "X", TRIP, r"Z $\rightarrow$ X"), (axs[0, 1], "ZY", "Z", "Y", TRIP, r"Z $\rightarrow$ Y"),
+            (axs[1, 0], "XY", "X", "Y", ALL, r"X $\rightarrow$ Y"), (axs[1, 1], "YX", "X", "Y", ALL, r"Y $\rightarrow$ X")]
     out = []
-    for ax, c, a, b, nets, rev, title in spec:
+    for ax, c, a, b, nets, title in spec:
         k = kind + ("_rev" if c == "YX" else "")
         out += panel(ax, k, a, b, nets, COL[c], title, ylabel if c in ("ZX", "XY") else None, hline)
     fig.tight_layout()
@@ -102,8 +100,8 @@ def save(fig, stem):
 
 
 data = []
-fig, out = grid("rho", "rho", r"twin cross-correlation $\hat{\rho}^{\dagger}$"); save(fig, "rho_cross_motifs"); data += [dict(plot="rho_cross", **o) for o in out]
-fig, out = grid("zdir", "zdir", r"$z$-score of $|\hat{\rho}^{\dagger}| - |\hat{\rho}_s|$", hline=(-1.96, 1.96)); save(fig, "z_rho_dag_minus_rho_s_motifs"); data += [dict(plot="z_rho_dag_minus_rho_s", **o) for o in out]
+fig, out = grid("rho", r"twin cross-correlation $\hat{\rho}^{\dagger}$"); save(fig, "rho_cross_motifs"); data += [dict(plot="rho_cross", **o) for o in out]
+fig, out = grid("zdir", r"$z$-score of $|\hat{\rho}^{\dagger}| - |\hat{\rho}_s|$", hline=(-1.96, 1.96)); save(fig, "z_rho_dag_minus_rho_s_motifs"); data += [dict(plot="z_rho_dag_minus_rho_s", **o) for o in out]
 for kind, plot, stem, ylabel in [("zrho", "z_rho", "z_rho_motifs", r"$z$-score of $\hat{\rho}$"), ("zdelta", "z_rho_Delta", "z_rho_Delta_motifs", r"$z$-score of $\hat{\rho}_\Delta$")]:
     fig, axs = plt.subplots(1, 3, figsize=(WIDTH, WIDTH * 3.8 / 12), sharey=True)
     for ax, (c, a, b, nets, title) in zip(axs, [("ZX", "Z", "X", TRIP, "Z - X"), ("ZY", "Z", "Y", TRIP, "Z - Y"), ("XY", "X", "Y", ALL, "X - Y")]):

@@ -4,13 +4,13 @@ import unittest
 
 import numpy as np
 
-from twinfer.inference.covariance_decomposition_z_scores import twin_stats, weighted_ranks
+from twinfer.inference.analytical_z_scores import twin_stats, weighted_ranks
 from twinfer.inference.numerical_z_scores import _search_fraction, bootstrap_rho_s
 
 from .common import PAPER_ANALYSIS
 
 sys.path.insert(0, str(PAPER_ANALYSIS / "extended_figures" / "null_distribution_plots" / "analysis_code"))
-from shuffle_nulls import twin_draws  # noqa: E402
+from shuffle_nulls import twin_draws
 
 
 class TestSharedNull(unittest.TestCase):

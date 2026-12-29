@@ -12,7 +12,7 @@ Input    : analysis_data/transcriptomic_distance_analysis/{pca5k/<dataset>_pca5k
 Output   : plot_data/transcriptomic_distance_pairs.csv.gz    columns panel, pair_type (clonal / random), dist_K (Euclidean distance over all 50 PCs), dist_norm
            plot_data/transcriptomic_distance_panels.csv      one row per panel: dataset, sample, x-axis label, lineage tracing technology, pairs used / available / plotted,
                                                               median clonal distance, two-sided Mann-Whitney p-value (clonal vs random)
-Panels   : FM01, FM06, Watermelon naive, hESC endoderm biased (hPSC_2timepoint_endo_20261024, T0 = 10 h; replaced hESC T0 of hPSC_endo_yscher), LARRY day 2, CellTag3 day 2, DTT exp1 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
+Panels   : FM01, FM06, Watermelon naive, hESC endoderm biased (hPSC_2timepoint_endo_20261024, T0 = 10 h), LARRY day 2, CellTag3 day 2, DTT exp1 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
            Michaels T1, SpaceBar section 2 (PANELS below). Pair definitions: clonal pair = two cells of one clone in one sample; DTT and PeTrace have no clone ids
            and use sister cells; random pair = two cells of different clones of the same sample.
 Usage    : python build_distance_plot_data.py [--analysis-dir DIR] [--plot-data-dir DIR]
@@ -77,7 +77,7 @@ def merged_watermelon(pca_dir):
     cells, pcs = z["cells"].astype(str), z["pca"].astype(np.float32)
     clones = pdist.meta("Watermelon_naive").reindex(cells)["clone"].astype(object).to_numpy()
     pdist.KE = max(5, int(json.load(open(f"{pca_dir}/summary_Watermelon_naive.json"))["elbow_pc"]))   # only feeds the secondary elbow-K column
-    return pdist.group_stats(pcs, pcs.shape[1], np.arange(len(cells)), clones, "ALL")
+    return pdist.group_stats(pcs, pcs.shape[1], np.arange(len(cells)), clones)
 
 
 # %% Main

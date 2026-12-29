@@ -8,7 +8,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[4]))
 SETTINGS = json.loads((HERE / "settings.json").read_text())
 OUT = ROOT / "final_figure_data/hesc_data_analysis/preprocessing"
-IN = ROOT / "final_figure_data/hesc_data_analysis/input_folder"
 
 
 # %% Functions

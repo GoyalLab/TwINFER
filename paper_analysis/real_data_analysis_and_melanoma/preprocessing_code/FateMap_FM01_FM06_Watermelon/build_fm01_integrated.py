@@ -9,11 +9,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
-from fig5_paths import FATEMAP_RAW, FINAL, REBUILD, WATERMELON_RAW                      # noqa: E402
+from fig5_paths import FATEMAP_RAW, REBUILD                      # noqa: E402
 import os
 
 import anndata as ad
-import numpy as np
 import pandas as pd
 import scanpy as sc
 import scipy.io as sio

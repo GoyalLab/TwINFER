@@ -1,10 +1,10 @@
 #!/bin/bash
 # Capture thinning / cell-level capture factor for Figure 2 (score_capture_thinning.py): 12 measurement conditions x the stored
 # 12,000-clone systems of each figure, scored with the final analysis code. Condition "none" must reproduce the shipped tables (checked).
-# Compute  : the 2026-11-22 scoring of the three figures took about 1.5 min on 32 cores; 12 conditions about 20-30 min.
+# Compute  : 12 conditions took 14 min on 32 cores.
 # Output   : $TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -22,7 +22,8 @@ fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONUNBUFFERED=1
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/capture_thinning/analysis_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+cd "$TWINFER_CODE_ROOT/paper_analysis/extended_figures/capture_thinning/analysis_code"
 echo "start $(date)"
 "$PY" -u score_capture_thinning.py --jobs 32
 echo "done $(date)"

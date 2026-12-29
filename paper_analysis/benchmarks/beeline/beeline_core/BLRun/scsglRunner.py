@@ -1,5 +1,5 @@
+"""Run scSGL through BEELINE's runner interface."""
 # %% Imports
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -8,19 +8,11 @@ from BLRun.runner import Runner
 from BLRun import settings
 
 # %% Settings
-# scSGL runs natively via a dedicated "scsgl" conda env (Python 3.8 + R 4.1 +
-# r-pcaPP together, so rpy2 can find R at runtime) rather than through Docker,
-# which isn't available on this HPC cluster.
 _REPO_ROOT      = Path(__file__).resolve().parent.parent
 _SCSGL_DIR      = _REPO_ROOT / "Algorithms" / "SCSGL"
 _SCSGL_SCRIPT   = _SCSGL_DIR / "run_scSGL.py"
-# Invoked by absolute path rather than `conda run -n scsgl` -- this host has
-# more than one conda installation, and name-based env resolution can
-# silently pick up the wrong one depending on which install's `conda` binary
-# is first on PATH for a given shell/node. R_HOME and PATH are set explicitly
-# (rather than relying on conda's activate.d hooks, which only run through
-# `conda activate`/`conda run`) so rpy2 can still find this env's bundled R.
-_ENV_PREFIX     = settings.SCSGL_ENV  # path from beeline_settings.json (BLRun/settings.py)
+# R_HOME and PATH are set explicitly so that rpy2 finds the R of this environment
+_ENV_PREFIX     = settings.SCSGL_ENV
 _ENV_PYTHON     = _ENV_PREFIX / "bin" / "python"
 _ENV_R_HOME     = _ENV_PREFIX / "lib" / "R"
 
@@ -30,11 +22,7 @@ class SCSGLRunner(Runner):
     """Concrete runner for the scSGL GRN inference algorithm."""
 
     def generateInputs(self):
-        '''
-        Function to generate desired inputs for scSGL.
-        If the folder/files under self.input_dir exist,
-        this function will not do anything.
-        '''
+        """Write the expression matrix in the format scSGL reads."""
 
         # Create ExpressionData.csv file in the created input directory
         SCSGL_EXPRESSION_FILE = self.working_dir / "ExpressionData.csv"
@@ -57,9 +45,7 @@ class SCSGLRunner(Runner):
                                  sep = ',', header  = True)
 
     def run(self):
-        '''
-        Function to run SCSGL algorithm
-        '''
+        """Run SCSGL."""
 
         pos_density = str(self.params['pos_density'])
         neg_density = str(self.params['neg_density'])
@@ -73,14 +59,13 @@ class SCSGLRunner(Runner):
                             f"--expression_file={self.working_dir}/ExpressionData.csv",
                             f"--ground_truth_net_file={self.working_dir}/GroundTruthNetwork.csv",
                             f"--out_file={self.working_dir}/outFile.txt",
-                            '--pos_density='+pos_density, '--neg_density='+neg_density, '--assoc='+assoc])
+                            '--pos_density='+pos_density, '--neg_density='+neg_density, '--assoc='+assoc]
+                            + ([f'--seed={settings.SEED}'] if settings.SEED is not None else []))
 
         self._run_docker(cmdToRun)
 
     def parseOutput(self):
-        '''
-        Function to parse outputs from SCSGL.
-        '''
+        """Write the edges of SCSGL to rankedEdges.csv."""
         workDir = self.working_dir
         outFile = workDir / 'outFile.txt'
 

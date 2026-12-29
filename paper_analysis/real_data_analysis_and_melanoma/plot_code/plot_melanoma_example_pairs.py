@@ -21,20 +21,17 @@ Requires : matplotlib, numpy, pandas.
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 
 matplotlib.use("Agg")
 # %% Settings
-FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
-for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
-    fm.fontManager.addfont(font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": [fs.text_font()],
                      "mathtext.fontset": "cm", "font.size": 8, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5,
                      "xtick.major.size": 2, "ytick.major.size": 2})
 
@@ -42,9 +39,9 @@ ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT
 COL = {"unshared": "#ffffbf", "shared": "#fdae61"}
 EDGE = "#666666"
 GROUP = {"unshared": "unshared pairs", "shared": "shared pairs"}
-DELTA_TERM = r"$|\rho_{\Delta}|\sqrt{(1-h_x)(1-h_y)}$"
-RATIO = {"unshared": r"unshared pairs:  $\dfrac{|\rho_{\Delta}|\sqrt{(1-h_x)(1-h_y)}}{|\rho_{s}|}$",
-         "shared": r"shared pairs:  $\dfrac{|\rho_{s}|}{|\rho_{\Delta}|\sqrt{(1-h_x)(1-h_y)}}$"}   # what each bar is (as a fraction)
+DELTA_TERM = r"$|\hat{\rho}_{\Delta}|\sqrt{(1-h_x)(1-h_y)}$"
+RATIO = {"unshared": r"unshared pairs:  $\dfrac{|\hat{\rho}_{\Delta}|\sqrt{(1-h_x)(1-h_y)}}{|\hat{\rho}_{s}|}$",
+         "shared": r"shared pairs:  $\dfrac{|\hat{\rho}_{s}|}{|\hat{\rho}_{\Delta}|\sqrt{(1-h_x)(1-h_y)}}$"}   # what each bar is (as a fraction)
 LIM = 0.2                                                  # axis maximum of the scatter (both axes)
 # hand-placed label offsets (points) and alignment, so that every label sits next to its own point without leader lines
 POS = {"AR–IGFBP7": (4, 0, "left"), "TEAD4–RHNO1": (4, 0, "left"), "VDR–SOX4": (0, -6, "center"), "REST–LAMP1": (4, 3, "left"),
@@ -122,7 +119,7 @@ def scatter(T, out_dir, lim=LIM, low=-0.012, ticks=(0, 0.05, 0.1, 0.15, 0.2), na
             ax.annotate(lab, (x, yv), xytext=(tx, ty), textcoords="data", fontsize=5, style="italic", ha=ha, va="center",
                         arrowprops=dict(arrowstyle="-", lw=0.3, color="#999999", shrinkA=0.5, shrinkB=3) if line else None)
     ax.set_xlabel(DELTA_TERM)
-    ax.set_ylabel(r"$|\rho_{s}|$")
+    ax.set_ylabel(r"$|\hat{\rho}_{s}|$")
     ax.legend(frameon=False, fontsize=6, loc="center left", bbox_to_anchor=legend_at)
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()

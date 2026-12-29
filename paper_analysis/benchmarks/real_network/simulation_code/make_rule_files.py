@@ -1,21 +1,26 @@
-"""Build the Boolean rule files (BoolODE format, columns Gene<TAB>Rule) read by simulate_real_networks_rule_model_ssa.py.
+"""Build the Boolean rule files (BoolODE format, columns Gene<TAB>Rule) read by simulate_real_networks.py.
 
-Seven real networks, two origins:
+Seven networks from two kinds of sources:
   mCAD, VSC, HSC, GSD   Curated Boolean models that ship with BoolODE / BEELINE (https://github.com/Murali-group/BoolODE, data/, checkout at commit ba8884a).
                         The rule files and the initial conditions (<net>_ics.txt, none for VSC) are copied unchanged.
-  B_cell_activation     Generated here from a signed adjacency matrix (edge_sources/B_cell.txt; Singh, Medina & Pongubala, PNAS 2005, Fig. 3, 20 edges)
-  Pluripotent           Generated here from a signed adjacency matrix (edge_sources/Pluripotent.txt, 36 genes, 85 edges)
-  EMT                   Generated here from the 100-edge EMT list with miRNAs (edge_sources/EMT_with_miRNA_edges.tsv; Type 1 = activation, 2 = inhibition)
+  B_cell_activation     Generated here from a signed adjacency matrix (edge_sources/B_cell.txt, 20 edges; Singh, Medina and Pongubala, PNAS 2005, Fig. 3)
+  Pluripotent           Generated here from a signed adjacency matrix (edge_sources/Pluripotent.txt, 36 genes, 85 edges; Keshet and Benvenisty, Cell Reports
+                        2026)
+  EMT                   Generated here from the 100-edge EMT list with miRNAs (edge_sources/EMT_with_miRNA_edges.tsv; Type 1 = activation, 2 = inhibition;
+                        Ramirez, Kessler, Lu and Levine, npj Systems Biology and Applications 2025)
 No curated rules exist for the three generated networks (BoolODE's own data/EMT.txt is a different, 61-node network).
 
 Convention of the generated rules (a signed edge list holds no information on AND / OR between regulators, so regulators are assumed independent):
     target = (activator_1 or activator_2 ...) and not (repressor_1 or repressor_2 ...)
 A gene that is never a target gets the rule "its own name" (keep your state); the simulation treats such a gene as unregulated.
-Gene names are made valid Python identifiers (every character outside [A-Za-z0-9_] becomes '_': IL-7R -> IL_7R), because BoolODE evaluates the rules as Python code.
+Gene names are made valid Python identifiers (every character outside [A-Za-z0-9_] becomes '_': IL-7R -> IL_7R), because BoolODE evaluates the rules as Python
+code.
 Row order = gene numbering (gene_1, gene_2, ...) of the simulation:
-  matrix networks   targets in order of first appearance in the edge list (scanned source by source), then genes that are only regulators (alphabetical), then genes without any edge
+  matrix networks   targets in order of first appearance in the edge list (scanned source by source), then genes that are only regulators (alphabetical), then
+                    genes without any edge
                     (Pluripotent: SALL2, TEAD2, ZBTB12, ZNF286A, ZNF286B), in the order of the gene list
-  EMT               the 17 genes of edge_sources/EMT_genes.txt, in that order. Edges whose source is a miRNA are post-transcriptional and not part of any rule, so the miRNAs
+  EMT               the 17 genes of edge_sources/EMT_genes.txt, in that order. Edges whose source is a miRNA are post-transcriptional and not part of any rule,
+                    so the miRNAs
                     do not appear (this is the 17 transcription-factor genes of the EMT-with-miRNA model).
 B cell gene list: PAX5 is the matrix's Pax-5 (a name containing the substring 'x_' is misread by BoolODE's species classification).
 
@@ -23,7 +28,8 @@ Inputs  : <input_folder>/edge_sources/{B_cell.txt, B_cell_genes.txt, Pluripotent
           --boolode_data: the data/ folder of the BoolODE checkout (default: code/BoolODE/data under the project root)
 Outputs : <input_folder>/rules/{mCAD,VSC,HSC,GSD,B_cell_activation,EMT,Pluripotent}_rules.txt and {GSD,HSC,mCAD}_ics.txt
 Usage   : source env.sh; python make_rule_files.py [--input_folder DIR] [--boolode_data DIR] [--output DIR] [--reference DIR]
-          --reference DIR compares every written file with the file of the same name in DIR and reports identical / same regulators in another operand order / different.
+          --reference DIR compares every written file with the file of the same name in DIR and reports identical / same regulators in another operand order /
+          different.
 Requires: numpy, pandas, twinfer (for the project root only)
 Runtime : seconds
 """
@@ -71,8 +77,7 @@ def rule_text(activators, repressors, gene):
 
 
 # %% Run
-# B cell: the operand order of two rules differs from the order of the matrix scan. The simulations use this order; the order matters for a rule with three or more operands
-# because the continuous OR 1 - (1 - a)(1 - b)(1 - c) is rounded in the order of the operands.
+# Operand order of two B cell rules. It changes the rounding of the continuous OR, so it is fixed to reproduce the simulations.
 OPERAND_ORDER = {"B_cell_activation": {"EBF": {"+": ["PU_1", "E2A", "IL_7R"]}, "E2A": {"-": ["Notch_1", "C_EBPa"]}}}
 
 
@@ -114,13 +119,15 @@ def compare(written, reference):
     if a == b:
         return "identical"
     rows_a, rows_b = [r.split("\t", 1) for r in a.splitlines()[1:]], [r.split("\t", 1) for r in b.splitlines()[1:]]
-    if [g for g, _ in rows_a] == [g for g, _ in rows_b] and all(sorted(re.findall(r"\w+|[()]", x)) == sorted(re.findall(r"\w+|[()]", y)) for (_, x), (_, y) in zip(rows_a, rows_b)):
+    if [g for g, _ in rows_a] == [g for g, _ in rows_b] and all(
+        sorted(re.findall(r"\w+|[()]", x)) == sorted(re.findall(r"\w+|[()]", y)) for (_, x), (_, y) in zip(rows_a, rows_b)
+    ):
         return "same genes, same order, same regulators (other operand order in " + str(sum(x != y for (_, x), (_, y) in zip(rows_a, rows_b))) + " rules)"
     return "DIFFERENT"
 
 
 def main():
-    """Command line entry point of the script: build the Boolean rule files (BoolODE format, columns Gene<TAB>Rule) read by simulate_real_networks_rule_model_ssa.py."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input_folder", default=str(ROOT / "final_figure_data/benchmarks/real_network/input_folder"))
     parser.add_argument("--boolode_data", default=str(ROOT / "code/BoolODE/data"))
@@ -132,7 +139,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
 
-    for net in BOOLODE_NETWORKS:                                      # curated BoolODE / BEELINE models: copied unchanged
+    for net in BOOLODE_NETWORKS:                                      # curated models, copied
         shutil.copyfile(Path(args.boolode_data) / f"{net}.txt", out_dir / f"{net}_rules.txt")
         written.append(out_dir / f"{net}_rules.txt")
     for net in BOOLODE_INITIAL_CONDITIONS:

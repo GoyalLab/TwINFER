@@ -17,22 +17,19 @@ Requires : matplotlib, numpy, pandas, scipy.
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from scipy.ndimage import distance_transform_edt
 from scipy.optimize import minimize
 
 matplotlib.use("Agg")
 # %% Settings
-FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
-for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
-    fm.fontManager.addfont(font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": [fs.text_font()],
                      "mathtext.fontset": "cm", "axes.labelsize": 9, "axes.titlesize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8, "font.size": 8})
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
@@ -40,7 +37,7 @@ N = 1000                                                  # pairs per list
 PANELS = (("FM01", "vemurafenib-treated"), ("FM06", "untreated"))
 COL = ["#2b83ba", "#fdae61", "#ffffbf"]                   # circle fill: co-expression, shared, unshared (order of the region code)
 TXT = ["#2b83ba", "#fdae61", "#c4b100"]                   # key text colours (darker yellow so that it is readable)
-NAMES = [r"co-expression ($|z_{\rho}|$)", r"shared ($|z_{\rho_{s}}|$)", r"unshared ($|z_{\rho_{\Delta}}|$)"]
+NAMES = [r"co-expression ($|z_{\hat{\rho}}|$)", r"shared ($|z_{\hat{\rho}_{s}}|$)", r"unshared ($|z_{\hat{\rho}_{\Delta}}|$)"]
 WPT, GAP, KEY_SIZE = 160.0, 0.25, 8.6                     # figure width (pt), gap between the panels (data units), key text size (pt)
 CODES = ["100", "010", "001", "110", "101", "011", "111"]
 

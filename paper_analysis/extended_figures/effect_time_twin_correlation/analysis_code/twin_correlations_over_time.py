@@ -29,7 +29,8 @@ import tarfile
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import sister_arrays, twin_stats
+from twinfer.inference.analytical_z_scores import twin_stats
+from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
@@ -76,7 +77,7 @@ def job(args):
             data = parts[0][1]
         chosen = np.random.RandomState(rep * 100 + index + 12345).permutation(N_CLONES)[:n_twins]
         for t, d in data.items():
-            stats = twin_stats(d[GENES[0]][chosen], d[GENES[1]][chosen], variance="exact", warn=False)
+            stats = twin_stats(d[GENES[0]][chosen], d[GENES[1]][chosen], variance="exact")
             rows.append(dict(scenario=scenario, rep=rep, time_step=t, N=n_twins, **{c: stats[c] for c in COLUMNS}))
     print(f"{scenario}: {len({r['rep'] for r in rows})} replicates x {len(data)} time points", flush=True)
     return rows
@@ -89,7 +90,7 @@ if __name__ == "__main__":
         results = pool.map(job, [(s, wanted, settings["n_twins"]) for s in SCENARIOS], chunksize=1)
     table = pd.DataFrame([r for rows in results for r in rows])
     # check: 20 h = the shipped heterogeneity_vs_regulation table
-    fig2 = pd.read_csv(FIG2_TABLE).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # tables written before these renames
+    fig2 = pd.read_csv(FIG2_TABLE).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # also reads tables with the column names S and r_delta
     at = table[table.time_step == CHECK_TIME].merge(fig2[fig2.N == settings["n_twins"]], on=["scenario", "rep"], suffixes=("", "_fig2"))
     if len(at) != len(wanted) * len(SCENARIOS):
         raise SystemExit(f"check: {len(at)} rows matched the heterogeneity_vs_regulation table, expected {len(wanted) * len(SCENARIOS)}")

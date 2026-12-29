@@ -18,9 +18,9 @@ import pandas as pd
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "causal_direction_inference" / "analysis_code"))
-from twin_cross_correlation_z_scores import GENES, load_merged_systems   # noqa: E402
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer   # noqa: E402
-from twinfer.simulation.sample_cells import sample_cells_once   # noqa: E402
+from twin_cross_correlation_z_scores import GENES, load_merged_systems
+from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.simulation.sample_cells import sample_cells_once
 
 NETWORKS, TIME_POINTS, SPLIT = ["A_to_B", "A_and_B"], [1, 20], (1, 1, 2)
 COLUMNS = ["scenario", "rep", "sigma_dir_xy", "sigma_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]

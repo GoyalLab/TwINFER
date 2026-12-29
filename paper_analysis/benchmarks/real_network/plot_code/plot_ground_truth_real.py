@@ -1,14 +1,11 @@
-"""All ground-truth networks of the real-network benchmark as one single-page PDF per network, drawn with the package's plot_grn (twinfer.plotting.network_plots).
+"""Every true real network as its own PDF with gene names.
 
-TEMPORARY: the rule-model simulations may still change; the networks themselves come from <simulation_folder>/<network>/GroundTruthNetwork.csv and are remade from it.
+EMT is also drawn with its miRNAs. Blue arrowhead = activation, red bar = repression, loop = autoregulation.
 
-Pages: mCAD, VSC, HSC, GSD, B cell activation, EMT, Pluripotent. Blue arrowhead = activation (#2c52a0), red bar = repression (#d03031), a loop on a gene = autoregulation. Genes are labelled with their names; the circular
-order of the genes is chosen to give few crossing edges (twinfer.plotting.network_plots.low_crossing_circle, fixed seed). The name of the network is written above the network (no title).
-
-Inputs  : <simulation_folder>/<network>/{GroundTruthNetwork.csv (Gene1, Gene2, Type +/-), gene_order.txt (gene_<i> and its name)}
-Outputs : <plot_data>/ground_truth_real_networks.csv (every edge: network, source, target, sign), <output>/ground_truth/real_ground_truth_<network>.pdf (one file per network, plus EMT_with_miRNA)
-Usage   : source env.sh; python plot_ground_truth_real.py [--simulation_folder DIR] [--plot_data DIR] [--output DIR]
-Requires: numpy, pandas, matplotlib
+Input     <simulation_folder>/<network>/{GroundTruthNetwork.csv,gene_order.txt}, <edge_sources>/EMT_with_miRNA_edges.tsv
+Output    <plot_data>/ground_truth_real_networks.csv    every edge
+          <output>/ground_truth/real_ground_truth_<network>.pdf
+Example   source env.sh; python plot_ground_truth_real.py
 """
 # %% Imports
 import argparse
@@ -20,7 +17,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib import font_manager
-from matplotlib.backends.backend_pdf import PdfPages
 
 import twinfer
 from twinfer.plotting.network_plots import low_crossing_circle, plot_grn
@@ -46,14 +42,16 @@ FONTS = Path(twinfer.__file__).parent / "plotting" / "assets" / "fonts"
 for font in ("Arial.ttf", "Arial Bold.ttf"):
     if (FONTS / font).exists():
         font_manager.fontManager.addfont(str(FONTS / font))
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"})
+plt.rcParams.update(
+    {"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"], "mathtext.fontset": "cm"}
+)
 
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
 NAME = {"B_cell_activation": "B cell activation", "EMT_with_miRNA": "EMT with miRNAs (open nodes = miRNAs: simulated, not in the scores or the ground truth)"}
 
 
 class OnePagePerFile:
-    """Stands in for PdfPages: every savefig writes its own single-page PDF <folder>/<prefix>_ground_truth_<name>.pdf (one sheet per file, to place in Illustrator); name = the next of `names`, or .name if set."""
+    """Used like PdfPages, but every savefig writes its own PDF, <folder>/<prefix>_ground_truth_<name>.pdf."""
     def __init__(self, folder, prefix, names=None):
         """Collect the output folder, file prefix and the panel names."""
         self.folder, self.prefix, self.names, self.name = Path(folder), prefix, iter(names or []), None
@@ -73,7 +71,8 @@ class OnePagePerFile:
 
 
 def grouped_circle(n, edges, first_group, radius=0.36, n_restarts=8, n_steps=3000, seed=0):
-    """Circle layout with the nodes of first_group (the miRNAs) in one block and all the others in the other block; the order inside each block is chosen to give few crossing edges (random swaps, fixed seed)."""
+    """Circle layout with the nodes of first_group (the miRNAs) in one block and all the others in the other block; the order inside each block is chosen to
+    give few crossing edges (random swaps, fixed seed)."""
     rng = np.random.default_rng(seed)
     others = [k for k in range(n) if k not in set(first_group)]
 
@@ -81,7 +80,12 @@ def grouped_circle(n, edges, first_group, radius=0.36, n_restarts=8, n_steps=300
         """Layout cost of a node order on the circle: crossing chords plus 0.02 x total chord length."""
         pos = {k: p for p, k in enumerate(order)}
         chords = [(min(pos[a], pos[b]), max(pos[a], pos[b])) for a, b in edges]
-        crossings = sum(1 for x in range(len(chords)) for y in range(x + 1, len(chords)) if chords[x][0] < chords[y][0] < chords[x][1] < chords[y][1] or chords[y][0] < chords[x][0] < chords[y][1] < chords[x][1])
+        crossings = sum(
+            1
+            for x in range(len(chords))
+            for y in range(x + 1, len(chords))
+            if chords[x][0] < chords[y][0] < chords[x][1] < chords[y][1] or chords[y][0] < chords[x][0] < chords[y][1] < chords[x][1]
+        )
         return crossings + 0.02 * sum(min(abs(pos[a] - pos[b]), n - abs(pos[a] - pos[b])) for a, b in edges)
     best = None
     for _ in range(n_restarts):
@@ -102,12 +106,14 @@ def grouped_circle(n, edges, first_group, radius=0.36, n_restarts=8, n_steps=300
 
 
 def main():
-    """Command line entry point of the script: all ground-truth networks of the real-network benchmark as one single-page PDF per network, drawn with the package's plot_grn (twinfer.plotting.network_plots)."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
+    parser.add_argument(
+        "--simulation_folder",
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+    )
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--edge_sources", default=str(FIGURE / "input_folder" / "edge_sources"))
-    parser.add_argument("--png_check", default=None, help="optional folder: also save one low-resolution png per network (for looking only)")
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
     args = parser.parse_args()
     out_dir = Path(args.output) / "ground_truth"
@@ -125,7 +131,7 @@ def main():
                 matrix[int(a[5:]) - 1, int(b[5:]) - 1] = 1.0 if t == "+" else -1.0
                 edge_rows.append(dict(network=net, source=names[int(a[5:]) - 1], target=names[int(b[5:]) - 1], sign=1 if t == "+" else -1))
             pages.append((net, names, matrix, None))
-            if net == "EMT":                                          # the full EMT model with its miRNAs (the miRNAs are simulated but are not in the scores or the ground truth), right after the simulated EMT page
+            if net == "EMT":                                          # EMT with its miRNAs, which are simulated but not scored
                 table = pd.read_csv(Path(args.edge_sources) / "EMT_with_miRNA_edges.tsv", sep="\t")
                 all_names = sorted(set(table.Source) | set(table.Target), key=lambda g: (g.startswith("miR"), g))
                 index = {g: k for k, g in enumerate(all_names)}
@@ -145,16 +151,30 @@ def main():
                 layout = low_crossing_circle(n, edges, n_restarts=6 if n > 20 else 12, n_steps=2000 if n > 20 else 2500)
                 size = 9 + 0.35 * n
             fig, ax = plt.subplots(figsize=(size, size))
-            # every network: same node size on the page (radius 0.012 at the 21.6 in page of the 36-gene network), staggered heads, loops straight outward with the label beside them
+            # every network: same node size on the page (radius 0.012 at the 21.6 in page of the 36-gene network), staggered heads, loops straight outward with
+            # the label beside them
             extra = dict(SPACING, node_radius=0.012 * 21.6 / size, loop_outward=True)
-            plot_grn(matrix, node_labels=names, ax=ax, show_colorbar=False, fixed_pos=layout, font_size=11, label_font_size=13 if n < 20 else 11, label_distance=1.25, label_anchored=True,
-                     label_fontweight="normal", label_halo=False, edge_halo=False, node_styles=node_styles, edge_colors=sign_colours(matrix), **extra)
+            plot_grn(
+                matrix,
+                node_labels=names,
+                ax=ax,
+                show_colorbar=False,
+                fixed_pos=layout,
+                font_size=11,
+                label_font_size=13 if n < 20 else 11,
+                label_distance=1.25,
+                label_anchored=True,
+                label_fontweight="normal",
+                label_halo=False,
+                edge_halo=False,
+                node_styles=node_styles,
+                edge_colors=sign_colours(matrix),
+                **extra,
+            )
             ax.text(0.5, 1.02, NAME.get(net, net), transform=ax.transAxes, ha="center", va="bottom", fontsize=18)
-            for artist in fig.findobj():                               # no clips / masks (Illustrator-editable PDF)
+            for artist in fig.findobj():                               # no clipping masks, so the PDF is easy to edit
                 if hasattr(artist, "set_clip_on"):
                     artist.set_clip_on(False)
-            if args.png_check:
-                fig.savefig(Path(args.png_check) / f"{net}.png", dpi=60, bbox_inches="tight")
             pdf.name = net
             pdf.savefig(fig, bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True)
             plt.close(fig)

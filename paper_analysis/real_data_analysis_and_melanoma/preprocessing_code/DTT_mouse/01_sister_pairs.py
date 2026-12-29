@@ -5,9 +5,9 @@ Funnel: all pairs -> parent dated >= E12.5 -> both cells also in the 655,701-tip
 Outputs (<DTT_OUT> = <REBUILD>/DTT_mouse/F): sister_pairs_strict.csv, cousin_cells.csv
 """
 # %% Imports
-import sys, os, gzip, csv, numpy as np, pandas as pd
+import sys, os, numpy as np, pandas as pd
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
-from fig5_paths import DTT_GEO, DTT_REPO, FINAL, INPUT, REBUILD      # noqa: E402
+from fig5_paths import DTT_REPO, REBUILD      # noqa: E402
 # %% Settings
 DTT_OUT = os.environ.get("DTT_OUT", os.path.join(REBUILD, "DTT_mouse", "F"))      # rebuilt files; final_data is never overwritten
 REPO = DTT_REPO                                   # the authors' dtt-mouse repository (raw_data link): dated tape tree, support data

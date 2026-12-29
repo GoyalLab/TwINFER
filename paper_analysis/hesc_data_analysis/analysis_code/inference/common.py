@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
 sys.path.insert(0, str(HERE.parents[3] / "package"))        # REMINDER: replace with the pip-installed twinfer at release
 sys.path.insert(0, str(HERE.parents[1] / "preprocessing_code"))
-from twinfer.inference.covariance_decomposition_z_scores import clone_twin_stats_matrix, benjamini_hochberg, weighted_ranks
+from twinfer.inference.covariance_decomposition_z_scores import clone_twin_stats_matrix
 import settings as pre
 
 DATA = ROOT / "final_figure_data/hesc_data_analysis"

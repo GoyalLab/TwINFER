@@ -14,8 +14,8 @@ Produces : final_plots/extended_figures/dropout/
            the causal_direction_inference colour rule (blue median z > 1.96, red < -1.96, grey otherwise; causal_direction_inference network order);
            dashed grey lines at +-1.96.
 Dropout  : per gene and per dataset of MEASURED cells (heterogeneity_vs_regulation: the 2N cells of the scored twin pairs; causal_direction_inference: the 12,000 cells measured at
-           each time point), the cells in the lowest q-th percentile are set to 0 with probability q (analysis_code/score_dropout.py; the run
-           of record: job 4268798; q = 0 reproduces the shipped tables).
+           each time point), the cells in the lowest q-th percentile are set to 0 with probability q (analysis_code/score_dropout.py;
+           q = 0 reproduces the shipped tables).
 Inputs   : final_figure_data/extended_figures/dropout/analysis_data/{fig2_dropout.csv, fig3_dropout.csv}
 Plot data: final_figure_data/extended_figures/dropout/plot_data/dropout_plot_data.csv (statistic, q, scenario, system, value): every plotted value.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines,
@@ -61,9 +61,9 @@ CROSS_SERIES = [("z_rho_cross_xy", 0, "-", f"$q$ = 0: {XY}"), ("z_rho_cross_yx",
                 ("z_rho_cross_xy", 50, (0, (3, 2)), f"$q$ = 50 %: {XY}"), ("z_rho_cross_yx", 50, (0, (5, 1.5, 1, 1.5)), f"$q$ = 50 %: {YX}"),
                 ("z_rho_cross_xy", 70, (0, (1, 1.2)), f"$q$ = 70 %: {XY}"), ("z_rho_cross_yx", 70, (0, (4, 1.5, 1, 1.5, 1, 1.5)), f"$q$ = 70 %: {YX}")]
 THRESHOLD = 1.96
-# network names on the x axis and the colour rule of the causal_direction_inference plots (user):
+# network names on the x axis and the colour rule of the causal_direction_inference plots:
 # cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
-# twin z-score boxes (z_rho, z_rho_s, z_rho_Delta): the heterogeneity_vs_regulation network colour (user 2026-11-29)
+# twin z-score boxes (z_rho, z_rho_s, z_rho_Delta): the heterogeneity_vs_regulation network colour
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"   # causal_direction_inference/plot_code/plot_z_scores_cross_correlation.py
 sign_colour = lambda median: ACTIVATION if median > THRESHOLD else (REPRESSION if median < -THRESHOLD else NOT_SIGNIFICANT)
 ARROW, REPRESS = r"$\!\rightarrow\!$", r"$\!\dashv\!$"                     # Arial letters, Computer Modern arrows
@@ -71,7 +71,7 @@ NETWORK_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": f"X{ARR
                   "A_B (two states)": "X, Y\n2 states", "A_B": "X, Y", "A_to_B": f"X{ARROW}Y", "A_and_B": f"X{ARROW}Y\nY{ARROW}X",
                   "A_rep_B": f"X{REPRESS}Y", "A_and_B_both_repress": f"X{REPRESS}Y\nY{REPRESS}X", "A_rep_B_B_to_A": f"X{REPRESS}Y\nY{ARROW}X"}
 PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
-    # axis labels as heterogeneity_vs_regulation (plain "z-score", gene co-expression for rho, only rho without hat; user)
+    # axis labels as heterogeneity_vs_regulation (plain "z-score", gene co-expression for rho, only rho without hat)
     ("z_rho", "z_rho", 2, "z-score of gene\nco-expression $z_{\\hat{\\rho}}$", "z_rho_dropout.pdf"),
     ("z_rho_s", "z_rho_s", 2, "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_dropout.pdf"),
     ("z_rho_Delta", "z_rho_Delta", 2, "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_dropout.pdf"),
@@ -80,8 +80,8 @@ PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
 ]
 # layout (points)
 PT = 1 / 72
-# the style of the size-effect plots (user): every plot 234 x 189 pt (one heterogeneity_vs_regulation null panel), no key in the plot (separate legend plot)
-PANEL_W, PANEL_H, LEGEND_H = 234.0, 125.0, 16.0   # height 125 pt (user 2026-12-09)
+# the style of the size-effect plots: every plot 234 x 189 pt (one heterogeneity_vs_regulation null panel), no key in the plot (separate legend plot)
+PANEL_W, PANEL_H, LEGEND_H = 234.0, 125.0, 16.0   # height 125 pt
 LEFT, RIGHT, BOTTOM, TOP = 40.0, 4.0, 28.0, 6.0
 AX_H = PANEL_H - BOTTOM - TOP
 AX_W = {2: PANEL_W - LEFT - RIGHT, 3: PANEL_W - LEFT - RIGHT}
@@ -112,7 +112,7 @@ def box_plot(data, statistic, figure, ylabel, path):
         ax.axhline(y, color="#808080", linewidth=0.5, linestyle=(0, (6, 2)))
     width = 0.8 / len(Q_SERIES)
     for i, (scenario, colour) in enumerate(zip(scenarios, colours)):
-        for j, (q, style, _) in enumerate(Q_SERIES):   # (the scenario colour of the loop is no longer used)
+        for j, (q, style, _) in enumerate(Q_SERIES):
             values = data.loc[(data.statistic == statistic) & (data.q == q) & (data.scenario == scenario), "value"].dropna().to_numpy()
             pos = i + 1 + (j - (len(Q_SERIES) - 1) / 2) * width
             box = ax.boxplot(values, positions=[pos], widths=width * 0.8, patch_artist=True, showfliers=True, manage_ticks=False,

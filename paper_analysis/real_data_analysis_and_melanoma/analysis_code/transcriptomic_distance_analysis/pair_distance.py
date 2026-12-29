@@ -38,7 +38,7 @@ import pandas as pd
 from scipy.stats import mannwhitneyu
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from qc_common import FIN, OUT, ROOT, REGISTRY, PETRACE, read_h5ad_obs_var
+from qc_common import FIN, OUT, read_h5ad_obs_var
 
 # %% Settings
 PCA_DIR = f"{OUT}/pca5k"
@@ -47,15 +47,13 @@ CAP = 20_000          # max clonal pairs per group (clone-balanced, see balanced
 KEEP = 20_000         # pair-level rows saved per group and pair type
 MIN_PAIRS = 20        # min homotypic clonal pairs for a (sample, cell type) group
 MAX_PANELS = 24
-EXCLUDE_FROM_COMBINED = {"hPSC_20260927",                       # removed from the analysis on request
-                         "PeTrace_E7.5-R1", "PeTrace_E8.0-R2"}   # old per-replicate tree-level test runs       # cell-type panels per figure (the rest stay in the CSV)
-BLUE, ORANGE, INK, MUTED, SURFACE = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#fcfcfb"
+EXCLUDE_FROM_COMBINED = {"PeTrace_E7.5-R1", "PeTrace_E8.0-R2"}   # old per-replicate tree-level test runs       # cell-type panels per figure (the rest stay in the CSV)
 rng = np.random.default_rng(0)
 
 
 # %% Functions
 # ----------------------------------------------------------------------------- labels
-def _qc(ds_dir, extra=None):
+def _qc(ds_dir):
     """Observation table (obs_metadata.csv) of the QC-filtered folder of a dataset."""
     o = pd.read_csv(f"{FIN}/{ds_dir}/qc_filtered/obs_metadata.csv", index_col=0)
     return o
@@ -77,13 +75,8 @@ def meta(name):
     if name.startswith("Watermelon_"):
         o = _qc(f"{name}_data")
         return pd.DataFrame({"sample": o["sample"], "clone": o["fatemap_clone_singletcode"], "celltype": np.nan}, index=o.index)
-    if name == "hPSC_20260927":
-        o = _qc("hPSC_20260927_data")
-        return pd.DataFrame({"sample": o["sample"], "clone": o["fatemap_clone_singletcode"], "celltype": np.nan}, index=o.index)
-    if name in ("hPSC_endo_yscher", "hPSC_undifferentiated"):
-        f = (f"{FIN}/hPSC_endo_yscher_data/endo_counts_mito20_min200genes.h5ad" if name == "hPSC_endo_yscher"
-             else f"{FIN}/hPSC_undifferentiated_data/hPSC_undifferentiated.h5ad")
-        o, _ = read_h5ad_obs_var(f)
+    if name == "hPSC_undifferentiated":
+        o, _ = read_h5ad_obs_var(f"{FIN}/hPSC_undifferentiated_data/hPSC_undifferentiated.h5ad")
         return pd.DataFrame({"sample": o["timepoint"].astype(str), "clone": o["clone_c5"].astype(object), "celltype": np.nan}, index=o.index)
     if name == "LARRY":
         o, _ = read_h5ad_obs_var(f"{FIN}/LARRY_data/annotated/filtered_annotated_k15.h5ad")
@@ -219,7 +212,7 @@ def auc_less(c, r):
     return 1.0 - u.statistic / (len(c) * len(r)), u.pvalue    # P(clonal < random)
 
 
-def group_stats(P, K, idx, clones, label):
+def group_stats(P, K, idx, clones):
     """idx: indices (into P) of the group's cells. -> (summary dict, pair-level DataFrame) or None."""
     cl = np.asarray(clones)[idx]
     I, J, total, nclones = clonal_pairs(cl, CAP)
@@ -404,14 +397,14 @@ def analyse(name):
             ins = np.flatnonzero((m["sample"] == s_).to_numpy() & lab.notna().to_numpy())
             if len(ins) < 2:
                 continue
-            res = group_stats(P, K, ins, lab.to_numpy(), "ALL")
+            res = group_stats(P, K, ins, lab.to_numpy())
             if res:
                 rows.append(dict(dataset=name, sample=s_, celltype="ALL", **res[0], note=""))
                 pair_frames.append(res[1].assign(dataset=name, sample=s_, celltype="ALL"))
             if has_ct:
                 for ct in pd.unique(m["celltype"].iloc[ins]):
                     sub = ins[(m["celltype"].iloc[ins] == ct).to_numpy()]
-                    res = group_stats(P, K, sub, lab.to_numpy(), ct)    # homotypic pairs only (both cells of this cell type)
+                    res = group_stats(P, K, sub, lab.to_numpy())    # homotypic pairs only (both cells of this cell type)
                     if res:
                         rows.append(dict(dataset=name, sample=s_, celltype=ct, **res[0], note="homotypic pairs only"))
                         pair_frames.append(res[1].assign(dataset=name, sample=s_, celltype=ct))
@@ -428,16 +421,12 @@ def analyse(name):
 
 
 # ----------------------------------------------------------------------------- plots (clonal vs random pairs)
-import matplotlib.font_manager as fm
+sys.path.insert(1, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 4)))      # the repository root, for paper_analysis.plot_helpers
+from paper_analysis.plot_helpers import figure_style as fs
 import seaborn as sns
 
-FONT_DIR = f"{ROOT}/code/TwINFER/package/twinfer/plotting/assets/fonts"
-for _f in ("Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf", "Arial Bold Italic.ttf"):
-    try:
-        fm.fontManager.addfont(f"{FONT_DIR}/{_f}")
-    except Exception as e:
-        print("font not loaded:", _f, e)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif",
+fs.register_arial(("Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf", "Arial Bold Italic.ttf"))
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": [fs.text_font()], "font.family": "sans-serif",
                      "svg.fonttype": "none", "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 16,
                      "xtick.labelsize": 12, "ytick.labelsize": 12, "legend.fontsize": 12})
 YLAB = "Transcriptomic distance [a.u.]"

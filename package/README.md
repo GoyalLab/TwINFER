@@ -46,7 +46,7 @@ The formulas are in `twinfer.inference.analytical_z_scores`; everything found by
 |---|---|
 | `gillespie_simulations` | Gene expression on a regulatory network (promoter switching, mRNA, protein; Gillespie algorithm), a burn-in, cell division into twin pairs, and the twins' expression over time. Run as `python -m twinfer.simulation.gillespie_simulations --help` or call `process_param_set`. Inputs: a connectivity matrix (`matrix[i, j]` = effect of gene i on gene j) and a parameter sheet, see `simulation_example_input_data/`. |
 | `sample_cells` | `sample_cells_once(table, time_points, split=(1, 1, 2), seed=101010)` keeps one measurement per simulated cell for two time points: twin pairs at the first time, twin pairs at the second time and pairs with one sister at each. |
-| `gillespie_drift` | The same with promoter activation rates (k_on) that ramp linearly after division, e.g. two halves of the clones drifting into a low and a high state. |
+| `gillespie_drift` | The same for two genes (no edge or gene_1 -> gene_2) whose promoter activation rates (k_on) ramp linearly after division, half of the clones to a low and half to a high level. K follows the current mean protein. |
 | `pulse_and_oscillation_variants` | The same with a promoter activation rate that is raised for a short time (`gillespie_pulse`) or oscillates (`gillespie_oscillations`). |
 
 ### `twinfer.utils`

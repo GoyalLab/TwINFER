@@ -1,23 +1,14 @@
-#!/usr/bin/env python3
-"""BEELINE inputs of the real-network benchmark, from the SSA simulations. One file; the BEELINE methods are then run by paper_analysis/benchmarks/beeline/run_beeline.py
-(runs real_same_time and real_cross_12000 of beeline_settings.json).
+"""Write the inputs of the other methods (BEELINE format) from the real-network simulations.
 
-Figure   : benchmarks / real_network.
-Purpose  : turn the twin simulations of one network and replicate into the two BEELINE datasets the benchmark uses, so every method sees the same cells as run_twinfer.py:
-             same_time   : both sisters of all 12,000 clones 20 h after the division (24,000 cells), PseudoTime = 20 for every cell
-             cross_12000 : the 12,000 clones, in the order of one permutation (seed 101010), split 3,000 | 3,000 | 6,000 into t1-only (1 h), t2-only (20 h) and across-time clones
-                           (sister 1 at 1 h, sister 2 at 20 h); PseudoTime = the measurement time (1 or 20)
-           Expression = raw mRNA counts, genes x cells, genes named gene_<i> (the order of the rule file). GroundTruthNetwork.csv = the signed edges of the rules without self edges
-           (the self rule of an unregulated gene is not an edge).
-Input    : <final_figure_data>/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/<net>/<net>_rep<k>_div<division>_twins.csv  (simulate_real_networks_rule_model_ssa.py)
-           and the rule files <input_folder>/rules/<net>_rules.txt (read with the rule reader of the SSA simulator).
-Output   : <output_root>/<design>/<net>/GroundTruthNetwork.csv  and  <output_root>/<design>/<net>/simrep<k>/{ExpressionData.csv, PseudoTime.csv}
-           default output_root = <final_figure_data>/benchmarks/real_network/simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k
-Usage    : source env.sh; python build_beeline_inputs.py <net> [--reps 0-9] [--division 200 (EMT: 600)] [--n_clones 12000] [--output_root DIR]
-           networks: mCAD VSC HSC GSD B_cell_activation Pluripotent EMT
-History  : one file replacing build_or_beeline_inputs.py + build_new_k_beeline_inputs.py + twinfer_to_boolode_format.py (the old chain wrote code/Beeline/inputs/rule_model_ssa_or_*
-           folders with simrep<k>_n<N>_* run folders and clone numbers 1500-12000). The files written here for mCAD replicate 0 were compared with the stored ones: identical.
-Requires : numpy, pandas, twinfer (project root only); awk.
+Each simulation gives two datasets of mRNA counts, with the cells TwINFER is scored on (see run_twinfer.py):
+  same_time         both sisters of all clones at 20 h; PseudoTime = 20 for every cell
+  two_time_points   3,000 twin pairs at 1 h, 3,000 twin pairs at 20 h and 6,000 cross clones (sister 1 at 1 h, sister 2 at 20 h);
+                    PseudoTime = time of measurement
+
+Input     <simulation_folder>/<net>/<net>_rep<k>_div<T>_twins.csv and the rule files <input_folder>/rules/<net>_rules.txt
+Output    <output_root>/<design>/<net>/GroundTruthNetwork.csv    signed edges without self-loops
+          <output_root>/<design>/<net>/simrep<k>/{ExpressionData.csv,PseudoTime.csv}
+Example   source env.sh; python build_beeline_inputs.py mCAD --reps 0-9
 """
 # %% Imports
 import argparse
@@ -40,8 +31,8 @@ OUT = FIGURE / "simulation_data" / "beeline_input" / "real_networks_rule_model_s
 SEED, T1, T2 = 101010, 1, 20
 DIVISION = {"EMT": 600}                      # hours of burn-in before the division; every other network 200 h
 
-# the rule reader of the final simulator (the rules are the ones the simulations used)
-_spec = importlib.util.spec_from_file_location("real_simulator_ssa", HERE.parent / "simulation_code" / "simulate_real_networks_rule_model_ssa.py")
+# rule reader of the simulator
+_spec = importlib.util.spec_from_file_location("real_simulator_ssa", HERE.parent / "simulation_code" / "simulate_real_networks.py")
 _ssa = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_ssa)
 
@@ -54,7 +45,9 @@ def read_times(path, times, n_genes):
     keep = id_cols + [c for g in range(n_genes) for c in (f"gene_{g + 1}_mRNA", f"gene_{g + 1}_protein")]
     fields = ",".join(f"${header.index(c) + 1}" for c in keep)
     condition = " || ".join(f"$2=={t}" for t in times)
-    out = subprocess.run(["awk", "-F,", "-v", "OFS=,", f"NR>1 && ({condition}) {{print {fields}}}", str(path)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["awk", "-F,", "-v", "OFS=,", f"NR>1 && ({condition}) {{print {fields}}}", str(path)], capture_output=True, text=True, check=True
+    ).stdout
     return pd.read_csv(io.StringIO(out), header=None, names=keep)
 
 
@@ -69,11 +62,11 @@ def write_run(rows, names, labels, pseudotime, run_dir):
 
 
 def build(net, rep, division, n_clones, output_root, sim_root=SIM):
-    """Write the BEELINE inputs of one network and replicate (ground truth, expression and pseudotime files) for the same-time and the cross-time design from the simulation."""
+    """Write the two datasets and the ground truth of one network and replicate."""
     genes, _, edges = _ssa.load_rules(_ssa.RULES / f"{net}_rules.txt")
     n = len(genes)
     names = [f"gene_{i + 1}" for i in range(n)]
-    for design in ("same_time", "cross_12000"):
+    for design in ("same_time", "two_time_points"):
         gt = output_root / design / net / "GroundTruthNetwork.csv"
         if not gt.exists():
             gt.parent.mkdir(parents=True, exist_ok=True)
@@ -87,10 +80,23 @@ def build(net, rep, division, n_clones, output_root, sim_root=SIM):
     write_run(same, names, [f"cell{c}_t{T2}" for c in same.cell_id], same.time_step.to_numpy(), output_root / "same_time" / net / f"simrep{rep}")
     q = n_clones // 4
     c1, c2, ca = ids[:q], ids[q:2 * q], ids[2 * q:]
-    rows = pd.concat([s[s.clone_id.isin(c1) & (s.time_step == T1)], s[s.clone_id.isin(c2) & (s.time_step == T2)],
-                      s[s.clone_id.isin(ca) & (s.replicate == 1) & (s.time_step == T1)], s[s.clone_id.isin(ca) & (s.replicate == 2) & (s.time_step == T2)]], ignore_index=True)
+    rows = pd.concat(
+        [
+            s[s.clone_id.isin(c1) & (s.time_step == T1)],
+            s[s.clone_id.isin(c2) & (s.time_step == T2)],
+            s[s.clone_id.isin(ca) & (s.replicate == 1) & (s.time_step == T1)],
+            s[s.clone_id.isin(ca) & (s.replicate == 2) & (s.time_step == T2)],
+        ],
+        ignore_index=True,
+    )
     assert len(rows) == 2 * n_clones, (len(rows), n_clones)
-    write_run(rows, names, [f"cell{c}_t{t}" for c, t in zip(rows.cell_id, rows.time_step)], rows.time_step.to_numpy(), output_root / "cross_12000" / net / f"simrep{rep}")
+    write_run(
+        rows,
+        names,
+        [f"cell{c}_t{t}" for c, t in zip(rows.cell_id, rows.time_step)],
+        rows.time_step.to_numpy(),
+        output_root / "two_time_points" / net / f"simrep{rep}",
+    )
 
 
 # %% Main

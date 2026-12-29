@@ -44,12 +44,11 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-# Some of these names are not used below; scripts import them from here.
 from twinfer.inference.analytical_z_scores import (
-    DEFAULT_VARIANCE, N_EFF_MIN, CloneStructure, _check_clone_ids, _check_variance, _clone_mean_ranks, _gene_block, _pair_matrices,
-    average_rank, clone_twin_stats, clone_twin_stats_matrix, cross_time_correlation, drop_singletons, twin_stats, weighted_ranks)
+    DEFAULT_VARIANCE, N_EFF_MIN, CloneStructure, _check_clone_ids, _check_variance, _clone_mean_ranks, _gene_block,
+    clone_twin_stats_matrix, cross_time_correlation, drop_singletons)
 from twinfer.inference.numerical_z_scores import (
-    SHUFFLE_MAX, bootstrap_null_rho_s, cross_jackknife_any_size, exact_shuffle_p_rho_Delta, shuffle_cross_time_null, shuffle_direction, shuffle_nulls)
+    SHUFFLE_MAX, bootstrap_null_rho_s, cross_jackknife_any_size, shuffle_cross_time_null, shuffle_direction, shuffle_nulls)
 
 # Values of `setting` in infer_with_twinfer
 SETTINGS = ("single_time_point", "two_time_points")
@@ -554,11 +553,6 @@ def _check_measured_once(cells):
 # --------------------------------------------------------------------------------------------------
 # Tables
 # --------------------------------------------------------------------------------------------------
-def expressed_fraction(values):
-    """Fraction of cells that express each gene (value above 0), for one gene or for each column of a cells x genes array."""
-    return (np.asarray(values, float) > 0).mean(axis=0)
-
-
 def _label_sisters(table, time_points):
     """Check that every clone has both sisters at each time point, and rename the sisters 1 and 2.
 

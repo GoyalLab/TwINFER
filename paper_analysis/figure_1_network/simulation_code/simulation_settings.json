@@ -13,7 +13,7 @@
   "twin_hours": 48,
   "measurement_hours": 1,
   "cores": 52,
-  "connectivity_matrix": "/gpfs/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/simulation_example_input_data/connectivity_matrix_figure_1_network.txt",
-  "param_csv": "/gpfs/projects/b1255/hzhang/TwINFER_KA/final_figure_data/identifying_motifs/input_folder/median_parameter.csv",
-  "output_dir": "/gpfs/projects/b1255/hzhang/TwINFER_KA/simulation_data/figure_1_network_12k"
+  "connectivity_matrix": "$TWINFER_CODE_ROOT/simulation_example_input_data/connectivity_matrix_figure_1_network.txt",
+  "param_csv": "$TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/input_folder/median_parameter.csv",
+  "output_dir": "$TWINFER_PROJECT_ROOT/simulation_data/figure_1_network_12k"
 }

@@ -19,10 +19,10 @@ import os,sys,warnings
 import numpy as np,pandas as pd,scanpy as sc,anndata as ad,scipy.sparse as ss,scipy.io as sio
 warnings.filterwarnings("ignore")
 # %% Settings
-PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hpsc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
+PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hesc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
 sys.path.insert(0,"pylibs")
 from singletCode.get_singlets import get_singlets
-CR=os.environ.get("ENDO_CR",os.path.join(PROJECT,"final_figure_data","real_data_analysis_and_melanoma","raw_data","hPSC_endo_cellranger_and_fastq_Hanxiao","cellranger_out"))
+CR=os.environ.get("ENDO_CR","datasets/twinfer_diff_endo/cellranger_out")
 S3=os.environ.get("ENDO_S3","datasets/twinfer_diff_endo/sidereaction_d8/stepThree")   # starcode D8 read table per sample
 KB=os.environ.get("ENDO_KB",os.path.join(ROOT,"datasets","twinfer_diff_endo","kb_nac"))
 OUTD=os.environ.get("ENDO_OUT","datasets/twinfer_diff_endo"); PREFIX=os.environ.get("ENDO_PREFIX","endo")
@@ -30,7 +30,7 @@ SAMPLES=dict(kv.split(":") for kv in os.environ.get("ENDO_SAMPLES","endo_T0:T0,e
 CRDIR=dict(kv.split(":") for kv in os.environ.get("ENDO_CRDIR","endo_T0:endo_T0,endo_T15:endo_T1").split(","))   # cellranger folder names on disk (the T15 sample is filed as endo_T1)
 
 UNION=os.environ.get("ENDO_UNION","")=="1"
-FMDIR=os.environ.get("ENDO_FMDIR","/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/FateMap_FM01_FM06_Watermelon")
+FMDIR=os.environ.get("ENDO_FMDIR",os.path.join(os.environ.get("TWINFER_CODE_ROOT") or os.path.join(PROJECT,"code","TwINFER"),"paper_analysis","real_data_analysis_and_melanoma","preprocessing_code","FateMap_FM01_FM06_Watermelon"))
 
 # %% Functions
 def union_singlets(**kw):

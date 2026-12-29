@@ -23,7 +23,8 @@ import tarfile
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import sister_arrays, twin_stats      # the statistics (shared by all figures)
+from twinfer.inference.analytical_z_scores import twin_stats
+from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
 
 # %% Settings
 N_CLONES = 6000                 # twin pairs per simulation
@@ -80,7 +81,7 @@ def merged_sisters(config, rep):
     return {g: arrays[g][rows] for g in GENES}
 
 
-def scenario_data(sim_dir, kind, source, rep, seed_index):
+def scenario_data(kind, source, rep, seed_index):
     """The 6,000 twin pairs of one scenario and replicate, as {gene: (6000, 2)}."""
     if kind == "single":
         return merged_sisters(source[0], rep)
@@ -95,14 +96,14 @@ def scenario_data(sim_dir, kind, source, rep, seed_index):
 # ---------------------------------------------------------------- one replicate
 def analyse_replicate(args):
     """Score every scenario of one replicate for the given numbers of twin pairs (more than 6,000 stack a second replicate behind the first); returns the rows."""
-    sim_dir, rep, n_twins = args
+    rep, n_twins = args
     rows = []
     for seed_index, (name, kind, source) in enumerate(SCENARIOS):
-        data = scenario_data(sim_dir, kind, source, rep, seed_index)
+        data = scenario_data(kind, source, rep, seed_index)
         order = np.random.RandomState(rep * 100 + seed_index + 12345).permutation(N_CLONES)
         if max(n_twins) > N_CLONES:  # more than 6,000 twin pairs: replicate rep + SECOND_REP_OFFSET (an independent
             second_rep = rep + SECOND_REP_OFFSET      # simulation of the same configuration) is stacked behind; N <= 6000 stay subsets of rep alone
-            second = scenario_data(sim_dir, kind, source, second_rep, seed_index)
+            second = scenario_data(kind, source, second_rep, seed_index)
             data = {g: np.vstack([data[g], second[g]]) for g in GENES}
             order = np.concatenate([order, N_CLONES + np.random.RandomState(second_rep * 100 + seed_index + 12345).permutation(N_CLONES)])
         for n in n_twins:
@@ -135,7 +136,7 @@ def main():
     with mp.Pool(min(a.jobs, len(load_jobs))) as pool:
         SYSTEMS.update(pool.map(load_merged_archive, load_jobs, chunksize=1))
     print(f"read {len(reps)} systems from each of {len(archives)} archives in {os.path.join(a.simulation_dir, MERGED_FOLDER)}")
-    jobs = [(a.simulation_dir, rep, a.n_twins) for rep in reps]
+    jobs = [(rep, a.n_twins) for rep in reps]
     with mp.Pool(a.jobs) as pool:
         results = pool.map(analyse_replicate, jobs, chunksize=1)
     table = pd.DataFrame([row for rows in results for row in rows])

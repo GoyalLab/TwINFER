@@ -8,9 +8,9 @@ Seven published gene regulatory networks (3 to 36 genes), simulated with Boolean
 | VSC | 8 | 15 | BoolODE / BEELINE (curated) | all genes off |
 | HSC | 11 | 26 | BoolODE / BEELINE (curated) | Cebpa, Pu1, Gata2 on |
 | GSD | 19 | 76 | BoolODE / BEELINE (curated) | UGR on |
-| B_cell_activation | 10 | 20 | generated from the signed network (Singh, Medina & Pongubala, PNAS 2005, Fig. 3) | all genes off |
-| EMT | 17 (+ 9 miRNAs) | 55 | generated from the signed EMT edge list | every node at its K |
-| Pluripotent | 36 | 85 | generated from the signed network | all genes off |
+| B_cell_activation | 10 | 20 | generated from the signed network (Singh, Medina and Pongubala, PNAS 2005, Fig. 3) | all genes off |
+| EMT | 17 (+ 9 miRNAs) | 55 | generated from the signed edge list (Ramirez, Kessler, Lu and Levine, npj Syst Biol Appl 2025) | every node at its K |
+| Pluripotent | 36 | 85 | generated from the signed network (Keshet and Benvenisty, Cell Reports 2026) | all genes off |
 
 Edges are counted without self-edges (autoregulation); `GroundTruthNetwork.csv` lists them too.
 
@@ -44,21 +44,16 @@ The simulation is an exact Gillespie SSA: every reaction (promoter on/off, mRNA 
 | Folder | Script | Does |
 |---|---|---|
 | `simulation_code/` | `make_rule_files.py` | builds the rule files (and copies the initial conditions) into `input_folder/rules/` |
-| | `simulate_real_networks_rule_model_ssa.py` | simulates one network and replicate (the model and the exact SSA): 12,000 cells to the division, then the twin pairs for 48 h |
-| | `run_simulate_real_networks_rule_model_ssa.sh` | SLURM array over networks x replicates (task index = 10 * network + replicate; network order mCAD, VSC, HSC, GSD, B_cell_activation, EMT, Pluripotent) |
-| `analysis_code/` | `run_twinfer.py` | TwINFER scores of every gene pair: `same_time` (both sisters at 20 h) and `cross_12000` (cross-time split of the 12,000 clones, see its header) |
-| | `compute_metrics.py` | AUPRC x base rate and top-k F1 of TwINFER and the BEELINE methods (same-time undirected, cross-time directed) |
+| | `simulate_real_networks.py` | simulates one network and replicate (the model and the exact SSA): 12,000 cells to the division, then the twin pairs for 48 h |
+| | `run_simulate_real_networks.sh` | SLURM array over networks x replicates (task index = 10 * network + replicate; network order mCAD, VSC, HSC, GSD, B_cell_activation, EMT, Pluripotent) |
+| `analysis_code/` | `run_twinfer.py` | TwINFER scores of every gene pair: `same_time` (both sisters at 20 h) and `two_time_points` (1 h and 20 h, the 12,000 clones split as described in the script) |
+| | `compute_metrics.py` | AUPRC x base rate and top-k F1 of TwINFER and the other methods (undirected at one time point, directed at two) |
 | | `compute_metrics_signed.py` | the signed versions of the same scores |
-| | `score_gene_sister_correlation.py` | sister correlation h of every single gene over time (mRNA and protein) for the protein half-life test of the B cell network (10 h vs 45 h) |
-| | `build_beeline_inputs.py` | writes the BEELINE inputs of one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`) for the same-time and cross-time designs, into `simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/`; checked to reproduce the stored inputs byte for byte (mCAD, EMT) |
-| | `run_twinfer_cross_split.py` | directed TwINFER scores on the BEELINE cross-time split for any number of clones N (the first N clones of the seed-101010 permutation split N/4 \| N/4 \| N/2); `run_twinfer.py` does the same for N = 12,000 (design `cross_12000`) |
-| | `ssa_or_two_time_and_mean_radar.py` | two-time metrics and the mean-metric radars on the exact-SSA simulations (imports the functions of `compute_metrics_undirected_two_time.py` and `plot_radar_metric_means.py`) |
-| | `run_real_network_finals.sh` | final real-network figures and plot data from the exact-SSA simulations: `A` = metrics, radars, ground truth, inferred networks; `B` = two-time pair statistics, non-edge, states and scenarios |
-| | `run_ssa_or_figures.sh` | the radars per network, the mean-metric radars and the directed inferred network of B cell activation, remade on the exact-SSA simulations |
-| `plot_code/` | `plot_radar_real_networks.py` | radar plots (same-time, directed, cross-time, signed) |
-| | `plot_parallel_real_networks.py` | parallel-coordinates plots of TwINFER and the BEELINE methods: AUPRC x base rate and top-k F1 |
-| | `plot_ground_truth_real.py`, `plot_ground_truth_real_combined.py`, `plot_ground_truth_50pt.py` | the ground-truth networks: one PDF per network, all networks in one PDF with gene names, and one square PDF per network |
-| | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | the network inferred by TwINFER and by the best BEELINE method next to the ground truth |
+| | `build_beeline_inputs.py` | writes the inputs of the other methods for one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`), one and two time points, into `simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/` |
+| | `run_real_network_finals.sh` | all tables and figures: `A` = metrics, radars, ground truth, inferred networks; `B` = TwINFER scenarios and the plot of co-expressed pairs without a true edge |
+| `plot_code/` | `plot_radar_real_networks.py` | radar plots (undirected, directed, signed) |
+| | `plot_ground_truth_real.py`, `plot_ground_truth_real_combined.py`, `plot_ground_truth_small.py` | the ground-truth networks: one PDF per network, all networks in one PDF with gene names, and one square PDF per network |
+| | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | the network inferred by TwINFER and by the best other method next to the ground truth |
 
 ## Run
 Data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/` (`input_folder/`, `simulation_data/`, `analysis_data/`, `plot_data/`). Every script accepts other paths as arguments (see its header).
@@ -72,7 +67,7 @@ python paper_analysis/benchmarks/real_network/simulation_code/make_rule_files.py
 
 # 2. simulations: 70 array tasks, resumable (a finished replicate is skipped)
 mkdir -p $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs
-sbatch --array=0-69 paper_analysis/benchmarks/real_network/simulation_code/run_simulate_real_networks_rule_model_ssa.sh
+sbatch --array=0-69 paper_analysis/benchmarks/real_network/simulation_code/run_simulate_real_networks.sh
 
 # 3. TwINFER scores, metrics and plots
 python paper_analysis/benchmarks/real_network/analysis_code/run_twinfer.py
@@ -81,9 +76,9 @@ python paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_sign
 python paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
 ```
 
-The BEELINE methods are run by `paper_analysis/benchmarks/beeline/run_beeline.py` (settings `beeline_settings.json`, runs `real_same_time` and `real_cross_12000`, tasks 18-23 of `run_beeline.sbatch`) and SPEARMAN by `paper_analysis/benchmarks/analysis_code/run_compute_spearman_baseline_ssa.sh`.
+The other methods are run by `paper_analysis/benchmarks/beeline/run_other_methods.py` (runs `real_same_time` and `real_two_time_points`) and co-expression (Spearman) by `paper_analysis/benchmarks/analysis_code/run_compute_spearman_baseline.sh`.
 
-`compute_metrics.py` also reads the BEELINE results, `analysis_data/beeline_output/{same_time,cross_12000}/<network>/simrep<k>/<METHOD>/rankedEdges.csv`: BEELINE (GENIE3, GRNBOOST2, PEARSON, PIDC, PPCOR, SCODE, SCSGL) run on the same cells as TwINFER, one run per replicate. `same_time` uses both sisters of all 12,000 clones at 20 h; `cross_12000` uses the 3,000 | 3,000 | 6,000 split of `run_twinfer.py` (3,000 clones at 1 h only, 3,000 at 20 h only, 6,000 with sister 1 at 1 h and sister 2 at 20 h), the clones taken in the order of the seed-101010 permutation of the clone ids.
+`compute_metrics.py` also reads their results, `analysis_data/beeline_output/{same_time,two_time_points}/<network>/simrep<k>/<METHOD>/rankedEdges.csv`, run on the same cells as TwINFER, one run per replicate. `same_time` uses both sisters of all 12,000 clones at 20 h; `two_time_points` uses the 3,000 | 3,000 | 6,000 split of `run_twinfer.py` (3,000 clones at 1 h only, 3,000 at 20 h only, 6,000 with sister 1 at 1 h and sister 2 at 20 h), the clones taken in the order of the seed-101010 permutation of the clone ids.
 
 Output per network, in `simulation_data/real_networks_rule_model_ssa_or_12k/<network>/`:
 - `<network>_rep<k>_div<T>_twins.csv`: the twin pairs of the division at T h (200 h; EMT 600 h), every hour 0-48 h after the division: promoter state, mRNA and protein of each gene (`clone_id` identifies a pair)

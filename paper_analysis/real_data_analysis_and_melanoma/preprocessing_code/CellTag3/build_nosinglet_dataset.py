@@ -60,7 +60,7 @@ log(f"resolved cells: {len(rows)}")
 lanes=[r[0] for r in rows]; cids=[r[1] for r in rows]
 names=[f"{l}:{c}" if l else c for l,c in zip(lanes,cids)]
 import scipy.sparse as sp
-blocks=[]; order=defaultdict(list)
+order=defaultdict(list)
 for i,(l,c,_,_) in enumerate(rows): order[l].append((i,c))
 # common gene axis = gene_ids present in EVERY lane, ordered by the day-2 lane
 common=None

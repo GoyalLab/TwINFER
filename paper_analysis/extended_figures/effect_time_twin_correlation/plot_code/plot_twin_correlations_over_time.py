@@ -54,7 +54,7 @@ def main():
     """Median and quartiles over replicates per scenario, statistic and time point (saved as plot data), then one line panel per statistic."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
-    data = pd.read_csv(IN_CSV).rename(columns={"r_delta": "rho_Delta"})   # tables written before the r_delta -> rho_Delta rename
+    data = pd.read_csv(IN_CSV).rename(columns={"r_delta": "rho_Delta"})   # also reads tables with the column name r_delta
     rows = []
     for scenario in SCENARIOS:
         for column, _, _ in STATISTICS:
@@ -66,7 +66,7 @@ def main():
     summary = pd.concat(rows, ignore_index=True)
     summary.to_csv(PLOT_DATA, index=False)                         # exactly what is plotted
 
-    # one plot per network (user): rho, rho_s and rho_Delta of that network on one shared y axis, in the network colour
+    # one plot per network: rho, rho_s and rho_Delta of that network on one shared y axis, in the network colour
     for scenario in SCENARIOS:
         fig = plt.figure(figsize=(PANEL_W * PT, PANEL_H * PT))
         fig.patch.set_alpha(0)
@@ -92,8 +92,7 @@ def main():
         plt.close(fig)
         print(path)
 
-    # the key as a separate plot (as the other extended figures): networks (colour) and statistics (line style), one row
-    #            + [Line2D([], [], color="black", linewidth=0.75, linestyle=style, label=symbol) for _, style, symbol in STATISTICS])
+    # the key as a separate plot (as the other extended figures): the line style of each statistic, one row
     handles = [Line2D([], [], color="black", linewidth=0.75, linestyle=style, label=symbol) for _, style, symbol in STATISTICS]
     fig = plt.figure(figsize=(2 * PANEL_W * PT, LEGEND_H * PT))
     fig.patch.set_alpha(0)

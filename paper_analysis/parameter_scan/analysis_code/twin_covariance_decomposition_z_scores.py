@@ -29,7 +29,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import average_rank, sister_arrays, twin_stats
+from twinfer.inference.analytical_z_scores import average_rank, twin_stats
+from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
 from twinfer.inference.numerical_z_scores import corrected_cross_jackknife
 
 # %% Settings

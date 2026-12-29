@@ -33,7 +33,7 @@ import tarfile
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import average_rank
+from twinfer.inference.analytical_z_scores import average_rank
 from twinfer.simulation.sample_cells import split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent

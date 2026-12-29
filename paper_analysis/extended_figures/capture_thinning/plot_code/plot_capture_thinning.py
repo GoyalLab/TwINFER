@@ -22,10 +22,10 @@ import os
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt                                         # noqa: E402
-import numpy as np                                                      # noqa: E402
-import pandas as pd                                                     # noqa: E402
-from matplotlib import font_manager                                     # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib import font_manager
 
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "package", "twinfer", "plotting", "assets", "fonts")
 for f in glob.glob(os.path.join(FONTS, "*.ttf")):
@@ -44,10 +44,7 @@ LABEL.update({f"{k}_norm": f"{v}, normalised" for k, v in LABEL.items() if k != 
 # library-size normalisation (score_capture_libsize.py): log1p CP10k with M background UMIs per cell, next to raw and ideal (/s)
 for _pre, _lab in (("cell_cv0.3", "cell"), ("both_p0.5_cv0.3", "cell + p 0.5")):
     SERIES[f"{_lab.replace(' + p 0.5', '_p0.5')}_lib".replace("cell", "cell", 1)] = (
-        # ["none", _pre, f"{_pre}_norm", f"{_pre}_libnet"] + [f"{_pre}_lib{m}" for m in (200, 1000, 5000)])
-        # ["none", _pre, f"{_pre}_norm"] + [f"{_pre}_lib{m}" for m in (200, 1000, 5000)])   # network-only (libnet, z -20 to -70) dropped
-        ["none", _pre] + [f"{_pre}_lib{m}" for m in (200, 1000, 5000)])   # /s (ideal) also dropped here (user); it is in the cell_norm plots
-                                                                        # from the plots: it squeezed the axes; still in summary_fig<F>.csv
+        ["none", _pre] + [f"{_pre}_lib{m}" for m in (200, 1000, 5000)])   # ideal (/s) is in the cell_norm plots; network-only (libnet) only in summary_fig<F>.csv: it would squeeze the axes
     LABEL[f"{_pre}_norm"] = f"{_lab}, /s (ideal)"
     LABEL[f"{_pre}_libnet"] = f"{_lab}, CP10k network genes only"
     # M = background UMIs per cell (all other genes; expected count at s = 1, p = 1) used in the library size

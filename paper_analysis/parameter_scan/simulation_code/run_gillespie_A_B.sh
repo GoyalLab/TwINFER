@@ -21,7 +21,7 @@
 #               SAVE_BEFORE_DIVISION=1  also write the large simulation_before_division_* file (default: not written)
 #               SET_LIST_FILE      a text file with one parameter-set id per line; then array task k simulates only the id on line k+1
 #                                  (use it to re-simulate chosen sets, e.g.  SET_LIST_FILE=ids.txt sbatch --array=0-13 run_gillespie_A_B.sh)
-# Usage       : source code/TwINFER/env.sh          # sets TWINFER_PROJECT_ROOT, TWINFER_PYTHON
+# Usage       : source env.sh          # sets TWINFER_PROJECT_ROOT, TWINFER_PYTHON
 #               sbatch run_gillespie_A_B.sh
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 # --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
@@ -32,7 +32,7 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
     exec > "$LOG.out" 2> "$LOG.err"
 fi
 set -euo pipefail
-: "${TWINFER_PROJECT_ROOT:?source code/TwINFER/env.sh before submitting}"
+: "${TWINFER_PROJECT_ROOT:?source env.sh before submitting}"
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 
 DATA="$TWINFER_PROJECT_ROOT/final_figure_data/parameter_scan"

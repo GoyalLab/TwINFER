@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH -A p32655
-#SBATCH -p short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH -N 1
 #SBATCH -c 2
 #SBATCH --mem=16G

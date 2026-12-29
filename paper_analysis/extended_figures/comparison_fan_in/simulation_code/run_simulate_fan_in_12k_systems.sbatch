@@ -6,11 +6,11 @@
 # Compute  : as the identifying_motifs motifs: about 2.2 h per 12,000-clone system on 12 threads (6,000 h burn-in), about 2-2.5 h per task;
 #            100 systems: about 2,700 CPU-hours. Memory: 46 GB peak with 3 systems at once.
 # Disk     : about 62 MB per system file (staging, kept) + the archive: about 8 GB.
-# Usage    : edit fan_in_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_fan_in_12k_systems.sbatch
+# Usage    : source env.sh (repository root), edit fan_in_settings.json, then  sbatch run_simulate_fan_in_12k_systems.sbatch
 #            A resubmitted task skips the systems it already finished.
 #
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --array=0-33
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -29,8 +29,9 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
 fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with the twinfer package
-SETTINGS="$TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/comparison_fan_in/simulation_code/fan_in_settings.json"   # absolute path: the identifying_motifs simulator reads it from here
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/identifying_motifs/simulation_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+SETTINGS="$TWINFER_CODE_ROOT/paper_analysis/extended_figures/comparison_fan_in/simulation_code/fan_in_settings.json"   # absolute path: the identifying_motifs simulator reads it from here
+cd "$TWINFER_CODE_ROOT/paper_analysis/identifying_motifs/simulation_code"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fan_in_12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

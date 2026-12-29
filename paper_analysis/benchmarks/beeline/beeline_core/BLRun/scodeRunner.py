@@ -1,147 +1,46 @@
+"""Runner of SCODE. It calls the authors' own scripts, SCODE.R and averageA.R (see Algorithms/SCODE/README.md).
+
+Changed from BEELINE: no Docker, a random seed for every repeat, and the direction of the edges. In SCODE's matrix A, A[i, j] is the effect of
+gene j on gene i, so the regulator is the column and the target is the row.
+"""
 # %% Imports
-import os
-from pathlib import Path
-
-import pandas as pd
 import numpy as np
+import pandas as pd
 
-from BLRun.runner import Runner
 from BLRun import settings
-
-# %% Settings
-# SCODE runs natively via R (module load R/4.2.3) + Ruby (module load
-# ruby/3.1.0-gcc-4.8.5) rather than through Docker, which isn't available on
-# this HPC cluster. The MASS CRAN package is installed into the shared
-# project-local r_lib/. SCODE's own source isn't vendored by BEELINE — the
-# Dockerfile clones it from GitHub at a pinned commit at build time — so it's
-# cloned the same way into Algorithms/SCODE/SCODE_src/. run_R.rb invokes
-# SCODE.R/averageA.R via relative paths, so it must be run with that
-# directory as cwd (mirroring the Dockerfile's WORKDIR /SCODE/).
-_REPO_ROOT    = Path(__file__).resolve().parent.parent
-_SCODE_SRC    = _REPO_ROOT / "Algorithms" / "SCODE" / "SCODE_src"
-_R_LIBS_USER  = settings.R_LIBS_USER  # path from beeline_settings.json (BLRun/settings.py)
+from BLRun.runner import Runner
 
 
 # %% Functions
 class SCODERunner(Runner):
-    """Concrete runner for the SCODE GRN inference algorithm."""
+    """SCODE: linear differential equations along the measurement time."""
 
     def generateInputs(self):
-        '''
-        Function to generate desired inputs for SCODE.
-        If the folder/files under self.input_dir exist,
-        this function will not do anything.
-        '''
-
-        ExpressionData = pd.read_csv(self.input_dir / self.exprData,
-                                         header = 0, index_col = 0)
-        PTData = pd.read_csv(self.input_dir / self.pseudoTimeData,
-                             header = 0, index_col = 0)
-
-        colNames = PTData.columns
-        for idx in range(len(colNames)):
-            # Create output subdirectory in advance to prevent docker from
-            # creating it with root-exclusive permissions
-            (self.working_dir / str(idx)).mkdir(exist_ok=True)
-
-            # Select cells belonging to each pseudotime trajectory
-            colName = colNames[idx]
-            index = PTData[colName].index[PTData[colName].notnull()]
-            exprName = "ExpressionData"+str(idx)+".csv"
-            ExpressionData.loc[:,index].to_csv(self.working_dir / exprName,
-                                     sep = '\t', header  = False, index = False)
-            cellName = "PseudoTime"+str(idx)+".csv"
-            ptDF = PTData.loc[index,[colName]]
-            # SCODE expects a column labeled PseudoTime.
-            ptDF.rename(columns = {colName:'PseudoTime'}, inplace = True)
-            # output file
-            ptDF.to_csv(self.working_dir / cellName,
-                                     sep = '\t', header  = False)
+        """Write the expression table and the time of every cell, both without a header."""
+        expression = pd.read_csv(self.input_dir / self.exprData, index_col=0)
+        time = pd.read_csv(self.input_dir / self.pseudoTimeData, index_col=0)
+        if time.shape[1] != 1:
+            raise ValueError("SCODE is run on one time axis")
+        expression[time.index].to_csv(self.working_dir / "expression.tsv", sep="\t", header=False, index=False)
+        time.to_csv(self.working_dir / "time.tsv", sep="\t", header=False)
+        self.genes = list(expression.index)
+        self.n_cells = expression.shape[1]
 
     def run(self):
-        '''
-        Function to run SCODE algorithm
-        '''
-
-        z = str(self.params['z'])
-        nIter = str(self.params['nIter'])
-        nRep = str(self.params['nRep'])
-
-        PTData = pd.read_csv(self.input_dir / self.pseudoTimeData,
-                             header = 0, index_col = 0)
-
-        colNames = PTData.columns
-
-        for idx in range(len(colNames)):
-
-            ExpressionData = pd.read_csv(self.working_dir /
-                                         ("ExpressionData"+str(idx)+".csv"),
-                                         header = None, index_col = None, sep ='\t')
-            nCells = str(ExpressionData.shape[1])
-            nGenes = str(ExpressionData.shape[0])
-
-            inner = ' '.join([f"cd {_SCODE_SRC} &&",
-                              f"R_LIBS_USER={_R_LIBS_USER}",
-                              "/usr/bin/time -v -o", f"{self.working_dir}/time{idx}.txt",
-                              "ruby run_R.rb",
-                              f"{self.working_dir}/ExpressionData{idx}.csv",
-                              f"{self.working_dir}/PseudoTime{idx}.csv",
-                              f"{self.working_dir}/{idx}",
-                              nGenes, z, nCells, nIter, nRep] + ([] if settings.SEED is None else [str(int(settings.SEED))]))
-            # bash -lc ensures Lmod's `module` function is available and that
-            # module-provided R takes priority over any R bundled in a conda
-            # env BLRunner.py might itself be running under (BEELINE's
-            # environment.yml pins an old r=3.5.0, which otherwise silently
-            # shadows the module's Rscript that run_R.rb invokes internally).
-            cmdToRun = f'bash -lc "module load R/4.2.3 ruby/3.1.0-gcc-4.8.5 && {inner}"'
-
-            self._run_docker(cmdToRun, append=(idx > 0))
+        """Run SCODE nRep times and average the matrices with the authors' script."""
+        work, repeats = self.working_dir, int(self.params["nRep"])
+        numbers = f"{len(self.genes)} {self.params['z']} {self.n_cells} {self.params['nIter']}"
+        commands = [f"cd {settings.SCODE_DIR}"]
+        for r in range(1, repeats + 1):
+            seed = "" if settings.SEED is None else f"set.seed({int(settings.SEED) + r}); "
+            commands.append(f"Rscript -e \"{seed}source('SCODE.R')\" {work}/expression.tsv {work}/time.tsv {work}/out_{r} {numbers}")
+        commands.append(f"Rscript averageA.R {work} {repeats}")
+        (work / "run.sh").write_text("set -e\n" + "\n".join(commands) + "\n")
+        self._run_docker(f"R_LIBS_USER={settings.R_LIBS_USER} /usr/bin/time -v -o {work}/time.txt bash {work}/run.sh")
 
     def parseOutput(self):
-        '''
-        Function to parse outputs from SCODE.
-        '''
-        workDir = self.working_dir
-
-        PTData = pd.read_csv(self.input_dir / self.pseudoTimeData,
-                             header = 0, index_col = 0)
-        colNames = PTData.columns
-        for indx in range(len(colNames)):
-            # Read output
-            outFile = str(indx)+'/meanA.txt'
-            if not (workDir / outFile).exists():
-                # Quit if output file does not exist
-                print(str(workDir / outFile) + ' does not exist, skipping...')
-                return
-            OutDF = pd.read_csv(workDir / outFile, sep = '\t', header = None)
-
-            # Sort values in a matrix using code from:
-            # https://stackoverflow.com/questions/21922806/sort-values-of-matrix-in-python
-            OutMatrix = np.abs(OutDF.values)
-            idx = np.argsort(OutMatrix, axis = None)[::-1]
-            rows, cols = np.unravel_index(idx, OutDF.shape)
-            DFSorted = OutMatrix[rows, cols]
-
-            # read input file for list of gene names
-            ExpressionData = pd.read_csv(self.input_dir / self.exprData,
-                                             header = 0, index_col = 0)
-            GeneList = list(ExpressionData.index)
-
-            outFile = open(workDir / ('outFile'+str(indx)+'.csv'),'w')
-            outFile.write('Gene1'+'\t'+'Gene2'+'\t'+'EdgeWeight'+'\n')
-
-            for row, col, val in zip(rows, cols, DFSorted):
-                outFile.write('\t'.join([GeneList[row],GeneList[col],str(val)])+'\n')
-            outFile.close()
-
-        OutSubDF = [0]*len(colNames)
-        for indx in range(len(colNames)):
-            outFile = 'outFile'+str(indx)+'.csv'
-            OutSubDF[indx] = pd.read_csv(workDir / outFile, sep = '\t', header = 0)
-
-            OutSubDF[indx].EdgeWeight = np.abs(OutSubDF[indx].EdgeWeight)
-
-        outDF = pd.concat(OutSubDF)
-        FinalDF = outDF[outDF['EdgeWeight'] == outDF.groupby(['Gene1','Gene2'])['EdgeWeight'].transform('max')]
-        FinalDF = FinalDF.sort_values(['EdgeWeight'], ascending=False)
-        self._write_ranked_edges(FinalDF[['Gene1', 'Gene2', 'EdgeWeight']])
+        """Write every ordered pair with the size of its weight."""
+        matrix = pd.read_csv(self.working_dir / "meanA.txt", sep="\t", header=None).values
+        target, regulator = np.unravel_index(np.argsort(-np.abs(matrix), axis=None, kind="stable"), matrix.shape)
+        self._write_ranked_edges(pd.DataFrame({"Gene1": [self.genes[j] for j in regulator], "Gene2": [self.genes[i] for i in target],
+                                               "EdgeWeight": np.abs(matrix[target, regulator])}))

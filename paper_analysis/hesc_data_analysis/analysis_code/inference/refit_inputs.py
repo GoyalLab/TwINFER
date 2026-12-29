@@ -11,7 +11,7 @@ Usage    : python refit_inputs.py [--pairs FOLDER] [--out FOLDER]      Runtime: 
 import argparse
 from pathlib import Path
 import anndata as ad, h5py, numpy as np, pandas as pd
-from common import DATA, OUT, PRE, pre
+from common import OUT, PRE, pre
 
 # %% Settings
 PSEUDOTIME_CLIP = 0.3

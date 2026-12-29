@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --account=p32655
-#SBATCH --partition=normal
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --job-name=fig5_melanoma_pair_z
 #SBATCH --array=0-33
 #SBATCH --cpus-per-task=2

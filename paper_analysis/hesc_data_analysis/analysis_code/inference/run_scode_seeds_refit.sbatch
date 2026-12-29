@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH -A p32655
-#SBATCH -p short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --array=1-4
 #SBATCH -N 1
 #SBATCH -n 1

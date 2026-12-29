@@ -5,15 +5,15 @@
 # (models in its simulation_configs.py) with the settings file binomial_settings.json next to this launcher (extended_figures/binomial_division/simulation_code/).
 #
 # Tasks    : 30 = 6 configurations x 5 blocks of 20 systems; 4 systems at a time with 10 numba threads each (5 rounds per task).
-# Compute  : measured (2026-11-29, 10 threads, 2 systems at a time) per 12,000-clone system: A_B_low_k_on 1.4, A_B 6.6, A_to_B_low_k_on
+# Compute  : measured (10 threads, 2 systems at a time) per 12,000-clone system: A_B_low_k_on 1.4, A_B 6.6, A_to_B_low_k_on
 #            7-10, A_B_high_k_on 15, A_to_B 15, A_to_B_high_k_on 22-25 min; a task of 20 systems in 5 rounds: 7 min - 2 h.
 #            All 600 systems about 1,160 CPU-hours. Memory about 2.6 GB per running system. Finished systems are skipped.
 # Disk     : about 34 GB (staging files kept + archives).
-# Usage    : edit binomial_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_binomial_12k_systems.sbatch
+# Usage    : source env.sh (repository root), edit binomial_settings.json, then  sbatch run_simulate_binomial_12k_systems.sbatch
 #            A resubmitted task skips the systems it already finished.
 #
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --array=0-29
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -32,8 +32,9 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
 fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with the twinfer package
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/heterogeneity_vs_regulation/simulation_code      # the heterogeneity_vs_regulation simulation code
-SETTINGS="$TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/binomial_division/simulation_code/binomial_settings.json"
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+cd "$TWINFER_CODE_ROOT/paper_analysis/heterogeneity_vs_regulation/simulation_code"      # the heterogeneity_vs_regulation simulation code
+SETTINGS="$TWINFER_CODE_ROOT/paper_analysis/extended_figures/binomial_division/simulation_code/binomial_settings.json"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_binom12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

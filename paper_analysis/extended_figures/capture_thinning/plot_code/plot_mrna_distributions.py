@@ -20,16 +20,16 @@ import os
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt                                         # noqa: E402
-import numpy as np                                                      # noqa: E402
-import pandas as pd                                                     # noqa: E402
-from matplotlib import font_manager                                     # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib import font_manager
 
-import sys                                                             # noqa: E402
+import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "analysis_code"))  # score_capture_thinning lives in ../analysis_code
-import score_capture_thinning as sct                                    # noqa: E402
+import score_capture_thinning as sct
 
-FONTS = os.path.join(sct.PROJECT, "code/TwINFER/package/twinfer/plotting/assets/fonts")
+FONTS = os.path.join(sct.REPO, "package/twinfer/plotting/assets/fonts")
 for f in glob.glob(os.path.join(FONTS, "*.ttf")):
     font_manager.fontManager.addfont(f)
 plt.rcParams.update({"font.family": "Arial", "pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 7, "axes.linewidth": 0.5,
@@ -115,10 +115,8 @@ def plot(figure, d, out_dir):
             ax = axes[r, c]
             conds = SERIES[s]
             shades = plt.cm.Greys(np.linspace(0.3, 0.95, len(conds)))
-            width = 0.84 / len(conds)                                   # grouped histogram: one bar per condition at each count
             for ci, cond in enumerate(conds):
                 q = d[(d.configuration == conf) & (d.gene == g) & (d.condition == cond)]
-                #                                                      # third version: CDF (user asked for the PDF instead)
                 ax.plot(q["count"], q.fraction, marker="o", markersize=1.8, linewidth=0.7, color=shades[ci], label=LABEL[cond])
             xmax = int(q["count"].max())
             ax.set_ylim(0, None)

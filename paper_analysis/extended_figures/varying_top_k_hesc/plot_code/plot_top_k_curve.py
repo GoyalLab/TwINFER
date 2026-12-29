@@ -2,8 +2,7 @@
 """Top-K curves: fraction of TF -> target among the K highest-scoring edges (K = 1 ... 1000) of GRNBoost2, GENIE3 and SCODE; dashed vertical line at K = 22, the number of
 TwINFER calls (21 TF -> target + 1 target -> TF, BH 0.1), and dashed horizontal line at their share TF -> target (21 / 22).
 
-Figure   : final_plots/extended_figures/varying_top_k_hesc/top_k_curve.pdf and .png (Illustrator-editable: Arial, fonttype 42, no clips, transparent). Layout and colours of
-           the earlier four_methods_topk_curve; no stand-ins.
+Figure   : final_plots/extended_figures/varying_top_k_hesc/top_k_curve.pdf and .png (Illustrator-editable: Arial, fonttype 42, no clips, transparent). No stand-ins.
 Input    : final_figure_data/extended_figures/varying_top_k_hesc/plot_data/top_k_curve_vs_standins_plot_data.csv, written by analysis_code/top_k_curve_vs_standins.py
            (rows kind = "TF pairs" are plotted; the stand-in rows of the table are not); no analysis here.
 Usage    : python plot_top_k_curve.py [plot_data.csv] [output.pdf]      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
@@ -23,15 +22,12 @@ plt.rcParams.update({"font.family": "Arial", "mathtext.fontset": "cm", "pdf.font
                      "ytick.major.width": 0.5, "xtick.major.size": 2.5, "ytick.major.size": 2.5})
 TWINFER_CALLS = 22
 D = pd.read_csv(CSV); COL = {"GRNBoost2": "#1b9e77", "GENIE3": "#7570b3", "SCODE": "#666666"}
-# PT, PH = 156.0, 104.0; fig = plt.figure(figsize=(PT / 72, PH / 72))
 PT, PH = 146.0, 104.0; fig = plt.figure(figsize=(PT / 72, PH / 72))
-# ax = fig.add_axes([38 / PT, 24 / PH, 90 / PT, 70 / PH]); ax2 = fig.add_axes([140 / PT, 24 / PH, 12 / PT, 70 / PH], sharey=ax)   # [2026-12-07 "all" panel removed (user)]
 ax = fig.add_axes([38 / PT, 24 / PH, 90 / PT, 70 / PH])
 for m, c in COL.items():
     d = D[(D.method == m) & (D.kind == "TF pairs")]; ax.plot(d.K, d.tf_first_fraction, color=c, lw=0.5, label=m)
-    # a = D[(D.method == m) & (D.kind == "TF pairs (all edges)")]; ax2.plot([0.5], a.tf_first_fraction, "o", color=c, ms=2.5, mew=0)   # [2026-12-07 removed]
 ax.axvline(TWINFER_CALLS, color="k", lw=0.5, ls="--")
-# [2026-12-07] horizontal dashed line = share of TwINFER calls TF -> target (TwINFER row of the butterfly plot data of hesc_data_analysis)
+# horizontal dashed line = share of TwINFER calls TF -> target (TwINFER row of the butterfly plot data of hesc_data_analysis)
 tw = pd.read_csv(ROOT / "final_figure_data/hesc_data_analysis/plot_data/direction_vs_standins_plot_data.csv", index_col="method").loc["TwINFER"]
 assert int(tw.TF_forward + tw.TF_reverse) == TWINFER_CALLS
 ax.axhline(tw.TF_share, color="k", lw=0.5, ls="--")

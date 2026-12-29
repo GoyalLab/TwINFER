@@ -32,7 +32,6 @@ Requires : numpy, pandas, the twinfer package (twinfer-code environment).
 Runtime  : reading the archives (6 + 6, 100 systems each) dominates: ~10-20 min; scoring a few minutes on 32 cores.
 Usage    : python score_dropout.py [settings.json]
 """
-import json
 import multiprocessing as mp
 import os
 import pathlib
@@ -42,13 +41,16 @@ import numpy as np
 import pandas as pd
 
 PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
-PA = os.path.join(PROJECT, "code", "TwINFER", "paper_analysis")
+REPO = os.environ.get("TWINFER_CODE_ROOT") or os.path.join(PROJECT, "code", "TwINFER")        # the repository (set by env.sh)
+PA = os.path.join(REPO, "paper_analysis")
 sys.path.insert(0, os.path.join(PA, "heterogeneity_vs_regulation", "analysis_code"))
 sys.path.insert(0, os.path.join(PA, "causal_direction_inference", "analysis_code"))
-import twin_covariance_decomposition_z_scores as fig2                  # noqa: E402  heterogeneity_vs_regulation (final code)
-import score_causal_scenarios as fig3                                   # noqa: E402  causal_direction_inference (final code)
-from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario   # noqa: E402
-from twinfer.simulation.sample_cells import split_clones   # noqa: E402
+sys.path.append(PA)
+from simulate_and_compress import read_settings
+import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation
+import score_causal_scenarios as fig3     # causal_direction_inference
+from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario
+from twinfer.simulation.sample_cells import split_clones
 
 FIG2_DIR = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
 SIM_DIR = os.path.join(FIG2_DIR, "simulation_data")
@@ -60,7 +62,6 @@ FIG3_Z = ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx"]
 FIG3_THRESHOLDS = {"z_rho_tb": 1.96, "z_rho_s_tb": 1.96, "z_rho_Delta_tb": 1.96, "z_dag_xy": 1.96, "z_dag_yx": 1.96}
 Z_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta"]
 THRESHOLDS = {"z_rho": 1.96, "z_rho_s": 1.96, "z_rho_Delta": 1.96}  # the package's classification thresholds
-ORIGINAL_SCENARIO_DATA = fig2.scenario_data
 Q = 0                                                                  # set in each worker before scoring
 ZEROS = {}                                                             # (scenario index, rep) -> (% zeros x, % zeros y), per worker
 
@@ -76,21 +77,20 @@ def dropout(values, q, rng):
     return v
 
 
-# dropout only over the MEASURED cells (user): heterogeneity_vs_regulation = the 2N cells of the N twin pairs scored, separately for each N;
-# v1 dropped out over the replicate's 12,000 cells (kept as score_dropout_v1_allcells.py.bak)
+# dropout only over the MEASURED cells: heterogeneity_vs_regulation = the 2N cells of the N twin pairs scored, separately for each N
 def figure2_rows(rep, q, n_twins):
     """Same loop as heterogeneity_vs_regulation's analyse_replicate (same scenario data, fixed twin-pair order, twin_stats with the figure's variance), with
     dropout applied to the 2N measured cells of each N (each gene separately). N <= 6000 only."""
     rows = []
     for index, (name, kind, source) in enumerate(fig2.SCENARIOS):
-        data = fig2.scenario_data(SIM_DIR, kind, source, rep, index)
+        data = fig2.scenario_data(kind, source, rep, index)
         order = np.random.RandomState(rep * 100 + index + 12345).permutation(fig2.N_CLONES)
         for n in n_twins:
             assert n <= fig2.N_CLONES, "N > 6000 stacks a second replicate (another dataset); not done here"
             chosen = order[:n]
             rng = np.random.default_rng([q, index, rep, n])
             x, y = (dropout(data[g][chosen].ravel(), q, rng).reshape(n, 2) for g in fig2.GENES)
-            stats = fig2.twin_stats(x, y, variance=fig2.VARIANCE, warn=False)
+            stats = fig2.twin_stats(x, y, variance=fig2.VARIANCE)
             rows.append(dict(scenario=name, rep=rep, N=n, **stats, q=q, zero_x=100 * float((x == 0).mean()), zero_y=100 * float((y == 0).mean())))
     return rows
 
@@ -183,7 +183,7 @@ def score(job):
 
 def check_q0(table):
     """Stop unless the q = 0 rows of the heterogeneity_vs_regulation table reproduce the shipped table (max |difference| < 1e-9)."""
-    shipped = pd.read_csv(SHIPPED).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # tables written before these renames
+    shipped = pd.read_csv(SHIPPED).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # also reads tables with the column names S and r_delta
     mine = table[table.q == 0].merge(shipped, on=["scenario", "rep", "N"], suffixes=("", "_shipped"))
     if len(mine) != (table.q == 0).sum():
         raise SystemExit(f"q = 0: {len(mine)} of {(table.q == 0).sum()} rows found in the shipped table")
@@ -210,7 +210,7 @@ def summarise(table):
 if __name__ == "__main__":
     here = pathlib.Path(__file__).resolve().parent
     settings_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else here / "dropout_settings.json"
-    settings = json.loads(settings_path.read_text())
+    settings = read_settings(settings_path, ["out_dir"])
     reps = list(range(settings["reps"][0], settings["reps"][1] + 1))
     out_dir = settings["out_dir"]
     os.makedirs(out_dir, exist_ok=True)

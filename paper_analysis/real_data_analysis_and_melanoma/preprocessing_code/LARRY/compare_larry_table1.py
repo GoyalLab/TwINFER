@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compare the LARRY final cells under the Table 1 whitelist with the current whitelist (both: corrected rescue, no Weinreb rule), per day."""
 # %% Imports
-import json
 import os
 import sys
 

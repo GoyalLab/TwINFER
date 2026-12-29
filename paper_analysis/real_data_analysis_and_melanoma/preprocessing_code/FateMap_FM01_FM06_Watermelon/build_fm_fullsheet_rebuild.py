@@ -21,11 +21,10 @@ import scipy.io as sio
 import scipy.sparse as sp
 
 import singletCode
-from fatemap_qc_utils import RAW_DIR, apply_qc_filters, build_sample_sheet, load_10x_replicate
+from fatemap_qc_utils import apply_qc_filters, build_sample_sheet, load_10x_replicate
 from singletcode_cross_sample_rescue import apply_cross_sample_rescue
 
 # %% Settings
-SH = "Processed_FM01_FM03_FM04_FM05_FM06_FM08_FM09_FM10"
 CFG = {  # sheet: SampleNum -> label for the WHOLE sheet; labels without RNA are still given to singletCode
     "FM01": dict(mod="build_fm01_qc_matrix", mito=26.0, gmin=200, gmax=7200, umi=None, sheet={1: "A", 2: "B", 3: "S3_noRNA", 4: "S4_noRNA"}),
     "FM03": dict(mod="build_fm_variants_qc_matrix", mito=30.0, gmin=200, gmax=7200, umi=None, sheet={1: "A", 2: "S2_noRNA"}),

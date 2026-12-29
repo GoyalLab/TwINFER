@@ -63,13 +63,13 @@ for g, (x, y, side) in POS.items():
     ax.text(x + dx, y + dy, g, ha=ha, va=va, fontsize=8, fontweight="bold" if g in tfs else "normal", zorder=8)
 lax = fig.add_axes([0, 0, 1, (H - axh) / H]); lax.axis("off"); top = (H - axh) * 72; lax.set_xlim(0, W * 72); lax.set_ylim(0, top)
 h = [Line2D([], [], marker="o", ls="", ms=7, mfc=c, mec="#1a1a1a", mew=.6, label=t) for c, t in (("#1a1a1a", "TF"), ("#f1a340", "target of 2 TFs"), ("white", "target of 1 TF"))]
-h += [Line2D([], [], color="0.35", lw=1, ls="-", label="$z_{\\rho_s}$ not significant"), Line2D([], [], color="0.35", lw=1, ls="--", label="$z_{\\rho_s}$ significant (BH $q\\leq$ 0.05)")]
+h += [Line2D([], [], color="0.35", lw=1, ls="-", label="$z_{\\hat{\\rho}_s}$ not significant"), Line2D([], [], color="0.35", lw=1, ls="--", label="$z_{\\hat{\\rho}_s}$ significant (BH $q\\leq$ 0.05)")]
 lax.legend(handles=h, loc="upper center", bbox_to_anchor=(.5, .98), ncol=5, frameon=False, fontsize=8, handletextpad=.4, columnspacing=1.0)
 cmap = make_reds_blues_colormap(-vmax, vmax); x0, y0, w, hh = W * 36 - 35, top - 40, 70, 7
 for u in range(60): lax.add_patch(plt.Rectangle((x0 + w * u / 60, y0), w / 60 + .2, hh, fc=cmap((u + .5) / 60), ec="none"))
 lax.add_patch(plt.Rectangle((x0, y0), w, hh, fc="none", ec="black", lw=.5))
 for xv, t in ((x0, f"-{vmax:.1f}"), (x0 + w / 2, "0"), (x0 + w, f"{vmax:.1f}")): lax.text(xv, y0 - 2, t, ha="center", va="top", fontsize=8)
-lax.text(x0 - 5, y0 + hh / 2, "$\\rho^\\dagger$", ha="right", va="center", fontsize=8)
+lax.text(x0 - 5, y0 + hh / 2, "$\\hat{\\rho}^\\dagger$", ha="right", va="center", fontsize=8)
 for o in fig.findobj():
     if hasattr(o, "set_clip_on"): o.set_clip_on(False)
 for a_ in (ax, lax): a_.set_facecolor("none")

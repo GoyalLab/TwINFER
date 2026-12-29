@@ -19,7 +19,6 @@ REGISTRY[name] fields
 import sys
 import json
 import os
-import re
 
 import h5py
 import numpy as np
@@ -68,11 +67,9 @@ def read_h5ad_obs_var(path):
     return obs, var
 
 
-def load_qc_filtered(qc_dir, mtx_name, transpose=False):
+def load_qc_filtered(qc_dir, mtx_name):
     """finalized_data/<ds>/qc_filtered: counts mtx + cells.txt + genes.txt + obs_metadata.csv."""
     X = sio.mmread(f"{qc_dir}/{mtx_name}").tocsr()
-    if transpose:
-        X = X.T.tocsr()
     cells = [l.rstrip("\n") for l in open(f"{qc_dir}/cells.txt")]
     genes = [l.rstrip("\n") for l in open(f"{qc_dir}/genes.txt")]
     assert X.shape == (len(cells), len(genes)), (X.shape, len(cells), len(genes))
@@ -97,16 +94,6 @@ def load_10x_dir(d, strip=r"-1$"):
     bc = pd.read_csv(f"{d}/barcodes.tsv.gz", sep="\t", header=None)[0].str.replace(strip, "", regex=True)
     assert X.shape == (len(bc), len(feat))
     return X, feat[1].to_numpy(), bc.to_numpy()
-
-
-def load_10x_h5_genes_by_cells(path):
-    """Read a 10x HDF5 file: cells x genes counts, gene names and barcodes without the -1 suffix."""
-    with h5py.File(path, "r") as f:
-        g = f["matrix"]
-        mat = sp.csc_matrix((g["data"][:], g["indices"][:], g["indptr"][:]), shape=tuple(g["shape"][:]))
-        bc = g["barcodes"][:].astype(str)
-        genes = g["features"]["name"][:].astype(str)
-    return mat.T.tocsr(), genes, np.array([b.replace("-1", "") for b in bc])
 
 
 # ----------------------------------------------------------------------------- registry
@@ -153,11 +140,6 @@ REGISTRY["Watermelon"] = dict(
     raw={s: (lambda s=s: load_10x_dir(f"{RAW}/Watermelon_cellranger_and_barcodes/{s}", strip=r"-\d+$")) for s in _WM},
     stated={s: (_WM_MITO[s], 2500, _WM_MAX[s]) for s in _WM}, mito_prefix="MT-")
 
-_H5 = RAW + "/hPSC_endo_cellranger_and_fastq_Hanxiao/cellranger_out/%s/outs/filtered_feature_bc_matrix.h5"
-REGISTRY["hPSC_20260927"] = dict(
-    qc_dir=f"{FIN}/hPSC_20260927_data/qc_filtered", mtx="hPSC_20260927_qc_counts.mtx", transpose=True, h5ad=None,
-    raw={s: (lambda s=s: load_10x_h5_genes_by_cells(_H5 % s)) for s in ("endo_T0", "endo_T1")},
-    stated={s: (10.0, 1000, 10**9) for s in ("endo_T0", "endo_T1")}, mito_prefix="MT-")
 
 
 def final_counts(name):
@@ -166,7 +148,7 @@ def final_counts(name):
     if "final" in c:
         X, cells, genes, obs, symbols = c["final"]()
     else:
-        X, cells, genes, obs = load_qc_filtered(c["qc_dir"], c["mtx"], transpose=c.get("transpose", False))
+        X, cells, genes, obs = load_qc_filtered(c["qc_dir"], c["mtx"])
         symbols = genes
     if "sample" not in obs.columns:
         for k in ("replicate", "library", "pool"):
@@ -254,7 +236,6 @@ def _michaels_raw(pool):
 
 def _michaels_final():
     """Final Michaels time-course object after cell and gene QC: counts, cell ids, gene ids, obs and gene symbols."""
-    import anndata as ad
     f = f"{RAW}/Michaels_GEO/timecourse_after_cell_gene_qc.h5ad"
     obs, var = read_h5ad_obs_var(f)
     X = read_h5ad_csr(f, "X")
@@ -275,7 +256,7 @@ REGISTRY["Michaels_et_al"] = dict(
 def _spacebar_final():
     """5 tissue sections (cell_by_gene CSV: object_id + targeted gene panel + barcode-call columns), restricted to the genes
     common to all 5 sections. Values are used as shipped (integer test is done by the caller)."""
-    frames, panels = [], []
+    panels = []
     d = f"{FIN}/SpaceBar_data"
     for i in range(1, 6):
         f = f"{d}/Section{i}_cell_by_gene_clustered.csv"
@@ -359,8 +340,8 @@ for _s in PETRACE_STAGES:
     REGISTRY[f"PeTrace_{_s}"] = dict(final=(lambda s=_s: _petrace_merged_final(s)), raw=None, h5ad=None, mito_prefix="mt-")
 
 
-# ----------------------------------------------------------------------------- Michaels et al. T1 / T2 (clone labels from yscher's cell_to_clone.csv)
-YM = f"{FIN}/Michaels_T1T2_counts_yscher"        # link to yscher's michaels_T1_qc.h5ad / michaels_T2_qc.h5ad
+# ----------------------------------------------------------------------------- Michaels et al. T1 / T2 (clone labels: cell_to_clone.csv)
+YM = f"{FIN}/Michaels_T1T2_counts"        # michaels_T1_qc.h5ad / michaels_T2_qc.h5ad
 
 
 def _michaels_t12_raw(s):
@@ -371,7 +352,7 @@ def _michaels_t12_raw(s):
 
 
 def _michaels_t12_final():
-    """yscher's QC'd cells (mito <= 20 %, >= 200 genes), integer counts; ids 'T1|<barcode>-1'."""
+    """QC'd cells (mito <= 20 %, >= 200 genes), integer counts; ids 'T1|<barcode>-1'."""
     mats, cells, obs_all, genes = [], [], [], None
     for s in ("T1", "T2"):
         f = f"{YM}/michaels_{s}_qc.h5ad"

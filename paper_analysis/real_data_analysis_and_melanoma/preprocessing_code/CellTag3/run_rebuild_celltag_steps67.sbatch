@@ -1,13 +1,13 @@
 #!/bin/bash
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --job-name=celltag_67
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
 #SBATCH --time=02:00:00
 # Figure 4 preprocessing, CellTag3 steps 6-7 only (sparse-clone repair + repaired schema) in the work tree <REBUILD>/CellTag3/mirror that run_rebuild_celltag.sbatch (steps 1-5) has built.
-# yscher's scripts and interpreter; igraph (< 0.10, the authors' integer-named vertex column), shap, upsetplot and adjustText installed with  pip install --user  into that python; cassiopeia
-# stays stubbed exactly as yscher's script does.   Usage: sbatch run_rebuild_celltag_steps67.sbatch
+# Same scripts and interpreter; igraph (< 0.10, the authors' integer-named vertex column), shap, upsetplot and adjustText installed with  pip install --user  into that python; cassiopeia
+# stays stubbed, as in the script.   Usage: sbatch run_rebuild_celltag_steps67.sbatch
 set -uo pipefail
 ROOT=${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}
 FIG=$ROOT/final_figure_data/real_data_analysis_and_melanoma
@@ -24,7 +24,7 @@ rsync -a --exclude __pycache__ --exclude '*.sbatch' "$CODE/CellTag3/" $M/helpers
 cp "$CODE/fig5_paths.py" $M/fig5_paths.py
 cd $M; export MPLBACKEND=Agg PYTHONUNBUFFERED=1
 step(){ echo "=== $1 $(date)"; shift; "$@" > $W/step_$(date +%s).log 2>&1; echo "exit $?"; }
-D=$M/datasets/celltag; YD=$RAW/yscher_celltag_datasets; YE=$RAW/yscher_celltag_clone_exports; E=exports/legacy_reproductions/pairing/celltag_clones     # her files = reference; $M/$E = the rebuilt ones
+D=$M/datasets/celltag; YD=$RAW/celltag_reference_datasets; YE=$RAW/celltag_reference_clone_exports; E=exports/legacy_reproductions/pairing/celltag_clones     # YD, YE = reference files; $M/$E = the rebuilt ones
 step 6_repaired_clones  $PY helpers/celltag_clones_repaired.py
 cmp $M/$E/clone_table_repaired.csv "$YE/clone_table_repaired.csv" && echo "clone_table_repaired.csv byte-identical" || echo "clone_table_repaired.csv DIFFERS"
 step 7_repaired_schema  $PY helpers/build_celltag_repaired_schema.py

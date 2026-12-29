@@ -2,9 +2,9 @@
 # Chan et al. / BEELINE dropout (q = 0, 50, 70) on the heterogeneity_vs_regulation and causal_direction_inference simulations (score_dropout.py, settings dropout_settings.json):
 # 100 systems per scenario, scored with the final figure code; q = 0 must reproduce the shipped tables (checked, the job stops otherwise).
 # Compute  : reading 12 archives of 100 systems dominates (~10-20 min); scoring a few minutes on 32 cores.
-# Output   : final_figure_data/extended_figures/dropout/analysis_data/ (the run of record, job 4268798: analysis_data/dropout_20261129/)
-#SBATCH --account=p32655
-#SBATCH --partition=short
+# Output   : final_figure_data/extended_figures/dropout/analysis_data/
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -23,8 +23,9 @@ set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONUNBUFFERED=1
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
-export PYTHONPATH=$TWINFER_PROJECT_ROOT/code/TwINFER/package:$TWINFER_PROJECT_ROOT/code/TwINFER:${PYTHONPATH:-}
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/dropout/analysis_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+export PYTHONPATH=$TWINFER_CODE_ROOT/package:$TWINFER_CODE_ROOT:${PYTHONPATH:-}
+cd "$TWINFER_CODE_ROOT/paper_analysis/extended_figures/dropout/analysis_code"
 echo "start $(date)"
 "$PY" -u score_dropout.py dropout_settings.json
 echo "done $(date)"

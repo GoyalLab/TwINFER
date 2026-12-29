@@ -1,7 +1,7 @@
 """Drift simulation (k_on ramp) for the extended figure: state trajectories and the z-scores of the twin statistics, the cross-time
 correlation and the hESC direction score L.
 
-Figure   : extended_figures / drift_simulation (new 2026-12-01; plots by plot_code/plot_drift_simulation.py).
+Figure   : extended_figures / drift_simulation (plots by plot_code/plot_drift_simulation.py).
 Data     : the heterogeneity_vs_regulation drift systems, simulation_data/merged_12k/drift_<network>.tar.gz (12,000 clones per system = two 6,000-clone
            drift_lowhigh_Kramp replicates; burn-in at k_on 0.66, then division and a linear k_on ramp to 0.12 (state "low") or 1.66
            (state "high") over 10 h; A_to_B with the live mean-field K). Networks: drift_A_B (X, Y unconnected), drift_A_to_B (X -> Y).
@@ -13,13 +13,13 @@ Per network (one SLURM array task each, settings in drift_settings.json):
      package (infer_with_twinfer, variance "exact", twins only):
        z_rho, z_rho_Delta  at t_b (the twin pairs at 20 h) and at t_a (the twin pairs at 1 h)
        z_dag_xy, z_dag_yx  cross-time correlation X(t_a) -> Y(t_b) and Y(t_a) -> X(t_b) over the cross pairs (exact SD 1 / sqrt(m - 1))
-     hESC direction score L (direction_pipeline_endo2.py, now in _archive/hpsc_sandwich_direction_scripts_20261209/, lines 252-258, "the z_L used in hESC"):
+     hESC direction score L (persistence-adjusted cross-correlation):
        k(x -> y) = rho_s(t_a) / h_y(t_a) if Y is heritable at t_a (one-sided p of h_y with s = 1 / sqrt(N_a), BH over the two genes,
                    q <= heritable_fdr), else 0
        L(x -> y) = rho_dag(x -> y) - k(x -> y) rho_dag(y -> y)       (rho_dag(y -> y) = Y(t_a) vs Y(t_b) over the cross pairs)
        z_L_formula = sign(rho(t_b)) L / sqrt(Var_m(e) Var_m(target) / (m - 1)), conditional on fixed k
        z_L_shuffle = sign(rho(t_b)) (L - mean) / SD over n_shuffles re-pairings of the cross group (the t_b cells permuted against the
-                     t_a cells, k fixed: the scramble of direction_pipeline_endo2.py)
+                     t_a cells, k fixed)
      The same re-pairings give a shuffle z of rho_dag (check of the exact SD; sd_ratio columns).
      -> z_scores_<network>.csv, one row per system.
 Checks   : the cross-group cells are rebuilt with the package's split (same rng calls); rho_dag recomputed from them must equal the package's.
@@ -28,7 +28,6 @@ Usage    : python drift_simulation_analysis.py <network index 0 | 1>   (SLURM: r
 Requires : the twinfer package, numpy, pandas, scipy.
 """
 import io
-import json
 import os
 import re
 import sys
@@ -41,15 +40,18 @@ from scipy.stats import norm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
-sys.path.insert(0, os.path.join(PROJECT, "code", "TwINFER", "package"))
-from twinfer.inference.covariance_decomposition_z_scores import average_rank, infer_with_twinfer
+REPO = os.environ.get("TWINFER_CODE_ROOT") or os.path.join(PROJECT, "code", "TwINFER")        # the repository (set by env.sh)
+sys.path.insert(0, os.path.join(REPO, "package"))
+sys.path.append(os.path.join(HERE, "..", "..", ".."))                  # paper_analysis/simulate_and_compress.py
+from simulate_and_compress import read_settings
+from twinfer.inference.analytical_z_scores import average_rank
+from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 from twinfer.inference.covariance_decomposition_z_scores import benjamini_hochberg
 
-S = json.load(open(os.path.join(HERE, "drift_settings.json")))
+S = read_settings(os.path.join(HERE, "drift_settings.json"), ["simulation_dir"])
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "drift_simulation", "analysis_data")
 COLUMNS = ["time_step", "clone_id", "replicate", "state"] + S["genes"]
-X, Y = S["genes"]
 
 
 def standardised_ranks(v):

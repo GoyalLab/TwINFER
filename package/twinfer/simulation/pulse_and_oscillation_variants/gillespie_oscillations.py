@@ -79,7 +79,7 @@ def process_param_set(rows, label, base_config):
         raise ValueError(f'the parameter file has no amplitude (column "A") for {", ".join(missing)}')
     n_cells = base_config["n_cells"]
     mother_seeds, division_seed, twin_seeds = random_seeds(base_config, rows)
-    start, changes, rates, species, promoters = network.compile(add_oscillation(network.reactions, network.genes), extra_species=[PHASE])
+    start, changes, rates, species = network.compile(add_oscillation(network.reactions, network.genes), extra_species=[PHASE])
 
     # Mother cells. With different division times the simulation goes on for five spreads, so that late divisions are not cut off.
     last_hour = base_config["simulation_time_before_division"] - 1
@@ -88,7 +88,7 @@ def process_param_set(rows, label, base_config):
     mothers_start = np.repeat(start[:, None], n_cells, axis=1)
     mothers_start[species[PHASE]] = phase_to_count(draw_phases(n_cells, settings["phi_scenario"], settings["phi_center"],
                                                                settings["sigma_phi_population"], settings["phi_seed"]))
-    mothers = run_simulation(rates, changes, start, before, n_cells, promoter_indices=promoters, pop0_mat=mothers_start, cell_seeds=mother_seeds)
+    mothers = run_simulation(rates, changes, start, before, n_cells, pop0_mat=mothers_start, cell_seeds=mother_seeds)
     network.warn_if_not_steady(mothers, before, label)
 
     # Division. The clock of the twins starts at 0, so the phase that the mother has reached is handed on to them.

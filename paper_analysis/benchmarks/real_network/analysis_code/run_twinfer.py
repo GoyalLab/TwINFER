@@ -1,23 +1,15 @@
-"""Run TwINFER on the real-network rule-model simulations: one score per gene pair for every network and replicate.
---variance exact (new default; package change of 2026-11-22): package SDs for z_rho and z_rho_s, the exact within-clone SD for
-           z_rho_Delta (normal p if n_eff >= 20, else exact shuffle p), the exact re-pairing SD for rho_dag, z_rho_dag_minus_rho_s with the jackknife SE of the full difference,
-           twin-clone cells only (cross sisters / singletons excluded unless --include-singletons where available).
+"""Score every gene pair of the real-network simulations with TwINFER.
 
-Every simulation (12,000 clones = twin pairs, mRNA only) is scored in the two designs of the BEELINE comparison (division at 200 h; EMT at 600 h, where the 200 h population is still switching):
-  same_time    both sisters of all 12,000 clones at 20 h after the division. Scores: z_rho_Delta and z_rho from twinfer.inference.covariance_decomposition_z_scores.twin_stats.
-  cross_12000  the directed cross-time design. The 12,000 clones (the seed-101010 permutation of the clone ids, in order of appearance, as in benchmarks/network_benchmarks/to_beeline/build_new_k_beeline_inputs.py)
-               are split N/4 | N/4 | N/2 = 3,000 | 3,000 | 6,000:
-               3,000 twin pairs at 1 h (not used here), 3,000 twin pairs at 20 h (rho_s of twin_stats; S and z_rho_s as well) and 6,000 cross clones (sister 1 at 1 h, sister 2 at 20 h):
-               rho_cross_12 = Spearman(X at 1 h, Y at 20 h), rho_cross_21 = Spearman(Y at 1 h, X at 20 h). Every cell used is in the BEELINE input of the same split.
-A gene pair with a constant gene has NaN scores (it counts as "no evidence" in compute_metrics.py).
+  same_time         one time point (20 h), both sisters of all 12,000 clones: z_rho_Delta
+  two_time_points   1 h and 20 h: z-score of |rho_dag| - |rho_s| in both directions, on the same cells as the other methods.
+                    The clones are split into 3,000 twin pairs at 1 h, 3,000 twin pairs at 20 h (rho_s) and 6,000 cross clones
+                    with one sister at 1 h and the other at 20 h (rho_dag).
 
-Inputs  : <project>/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/<network>/<network>_rep<k>_div<T>_twins.csv  and  gene_order.txt
-Outputs : <analysis_data>/twinfer_scores/same_time/<network>/<network>_rep<k>.csv     gene_1, gene_2 (gene_<i>), z_rho_Delta, z_rho
-          <analysis_data>/twinfer_scores/cross_12000/<network>/<network>_rep<k>.csv   gene_1, gene_2, rho_cross_12, rho_cross_21, rho_s, rho, z_rho_s
-Usage   : source env.sh; python run_twinfer.py [--networks mCAD VSC ...] [--reps 0 1 ...] [--jobs 4] [--dry_run]
-          resumable: a run whose two output files exist is skipped
-Requires: numpy, pandas, scipy, twinfer
-Runtime : seconds for small networks; the 36-gene Pluripotent files (0.5 GB each) take about a minute per replicate
+Only mRNA counts are used. A pair with a gene without variance gets NaN. A run whose two output files exist is skipped.
+
+Input     <simulation_folder>/<network>/<network>_rep<k>_div<T>_twins.csv and gene_order.txt
+Output    <output>/{same_time,two_time_points}/<network>/<network>_rep<k>.csv    one row per gene pair
+Example   source env.sh; python run_twinfer.py --networks mCAD VSC --jobs 4
 """
 # %% Imports
 import argparse
@@ -31,11 +23,11 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import twin_stats
+from twinfer.inference.analytical_z_scores import twin_stats
 from twinfer.inference.numerical_z_scores import benchmark_direction_scores
 from twinfer.utils.paths import get_data_root
 # %% Settings
-VARIANCE = "exact"  # variance of the z-scores (twinfer option; --variance: exact / normal_approximation); set in main(), inherited by the workers
+VARIANCE = "exact"    # standard deviations of the z-scores, see --variance; set in main() and inherited by the workers
 
 
 # %% Run
@@ -53,7 +45,9 @@ def read_mrna(path, n_genes, times):
     keep = ["time_step", "clone_id", "replicate"] + [f"gene_{g + 1}_mRNA" for g in range(n_genes)]
     fields = ",".join(f"${header.index(c) + 1}" for c in keep)
     condition = " || ".join(f"${header.index('time_step') + 1}=={t}" for t in times)
-    out = subprocess.run(["awk", "-F,", "-v", "OFS=,", f"NR>1 && ({condition}) {{print {fields}}}", str(path)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["awk", "-F,", "-v", "OFS=,", f"NR>1 && ({condition}) {{print {fields}}}", str(path)], capture_output=True, text=True, check=True
+    ).stdout
     return pd.read_csv(io.StringIO(out), header=None, names=keep)
 
 
@@ -64,11 +58,11 @@ def pair_table(n_genes):
 
 
 def score_run(job):
-    """Score one network replicate with TwINFER (twin and cross groups from the first N clones in a seeded order); writes the score tables of the job."""
+    """Score one simulation in both designs and write the two tables."""
     net, rep, path, n_genes, files = job
     pairs, table = pair_table(n_genes)
     d = read_mrna(path, n_genes, (T1, T2))
-    order = np.random.default_rng(SEED).permutation(d.clone_id.unique())[:N_CLONES]          # clone ids in order of appearance, as in the BEELINE input builder
+    order = np.random.default_rng(SEED).permutation(d.clone_id.unique())[:N_CLONES]          # the same clones as in build_beeline_inputs.py
     quarter = N_CLONES // 4
     twin_b, cross_ids = order[quarter:2 * quarter], order[2 * quarter:]
     d = d.sort_values(["time_step", "clone_id", "replicate"])
@@ -76,38 +70,55 @@ def score_run(job):
     cols = [f"gene_{g + 1}_mRNA" for g in range(n_genes)]
     X = np.stack([at[(T2, r)][cols].to_numpy(float) for r in (1, 2)], axis=1)        # clones x sister x genes at 20 h
     same = table.copy()
-    stats = [twin_stats(X[:, :, a], X[:, :, b], variance=VARIANCE, warn=False) if X[:, :, a].std() and X[:, :, b].std() else dict(z_rho=np.nan, z_rho_Delta=np.nan) for a, b in pairs]
-    same["z_rho_Delta"], same["z_rho"] = [s["z_rho_Delta"] for s in stats], [s["z_rho"] for s in stats]
-    with np.errstate(all="ignore"):                                                  # directed score on the BEELINE-matched split
+    stats = [
+        (
+            twin_stats(X[:, :, a], X[:, :, b], variance=VARIANCE)
+            if X[:, :, a].std() and X[:, :, b].std()
+            else dict(z_rho=np.nan, z_rho_s=np.nan, z_rho_Delta=np.nan)
+        )
+        for a, b in pairs
+    ]
+    for z in ("z_rho_Delta", "z_rho", "z_rho_s"):
+        same[z] = [s[z] for s in stats]
+    with np.errstate(all="ignore"):                                                  # rho_dag, on the cells the other methods get
         R1 = np.column_stack([rankdata(at[(T1, 1)].loc[cross_ids][c]) for c in cols])
         R2 = np.column_stack([rankdata(at[(T2, 2)].loc[cross_ids][c]) for c in cols])
         R1, R2 = (R1 - R1.mean(0)) / R1.std(0), (R2 - R2.mean(0)) / R2.std(0)
         C12 = R1.T @ R2 / len(cross_ids)
     Y = np.stack([at[(T2, r)].loc[twin_b][cols].to_numpy(float) for r in (1, 2)], axis=1)      # twin pairs at 20 h (rho_s)
-    st = [twin_stats(Y[:, :, a], Y[:, :, b], variance=VARIANCE, warn=False) if Y[:, :, a].std() and Y[:, :, b].std() else dict(rho_s=np.nan, rho=np.nan, z_rho_s=np.nan) for a, b in pairs]
+    st = [
+        (
+            twin_stats(Y[:, :, a], Y[:, :, b], variance=VARIANCE)
+            if Y[:, :, a].std() and Y[:, :, b].std()
+            else dict(rho_s=np.nan, rho=np.nan, z_rho_s=np.nan)
+        )
+        for a, b in pairs
+    ]
     split = table.copy()
-    split["rho_cross_12"], split["rho_cross_21"] = [C12[a, b] for a, b in pairs], [C12[b, a] for a, b in pairs]
+    split["rho_dag_xy"], split["rho_dag_yx"] = [C12[a, b] for a, b in pairs], [C12[b, a] for a, b in pairs]
     split["rho_s"], split["rho"], split["z_rho_s"] = [q["rho_s"] for q in st], [q["rho"] for q in st], [q["z_rho_s"] for q in st]
-                        # | (expressed_fraction(at[(T2, 2)].loc[cross_ids][cols].to_numpy(float)) < MIN_EXPRESSED_FRACTION))
-    if VARIANCE == "exact":  # direction test, z = (|rho_cross| - |rho_s|) / jackknife standard error, shared with the package
+    if VARIANCE == "exact":  # z = (|rho_dag| - |rho_s|) / jackknife standard error
         with np.errstate(all="ignore"):
             for k, v in benchmark_direction_scores(R1, R2, Y, st, pairs, cross_ids, twin_b).items():
-                split[k] = v
-    for design, frame in (("same_time", same), ("cross_12000", split)):
+                split[k.replace("cross", "dag").replace("_12", "_xy").replace("_21", "_yx")] = v                # xy = X at 1 h with Y at 20 h
+    for design, frame in (("same_time", same), ("two_time_points", split)):
         files[design].parent.mkdir(parents=True, exist_ok=True)
         frame.to_csv(files[design], index=False)
     return net, rep
 
 
 def main():
-    """Command line entry point of the script: run TwINFER on the real-network rule-model simulations: one score per gene pair for every network and replicate."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--networks", nargs="+", default=NETWORKS, choices=NETWORKS)
     parser.add_argument("--reps", nargs="+", type=int, default=list(range(10)))
-    parser.add_argument("--simulation_folder", default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
+    parser.add_argument(
+        "--simulation_folder",
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+    )
     parser.add_argument("--output", default=str(FIGURE / "analysis_data" / "twinfer_scores"))
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
+    parser.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
     global VARIANCE
@@ -116,7 +127,7 @@ def main():
     for net in args.networks:
         n_genes = len(pd.read_csv(Path(args.simulation_folder) / net / "gene_order.txt", sep="\t"))
         for rep in args.reps:
-            files = {d: Path(args.output) / d / net / f"{net}_rep{rep}.csv" for d in ("same_time", "cross_12000")}
+            files = {d: Path(args.output) / d / net / f"{net}_rep{rep}.csv" for d in ("same_time", "two_time_points")}
             if not all(f.exists() for f in files.values()):
                 jobs.append((net, rep, Path(args.simulation_folder) / net / f"{net}_rep{rep}_div{DIVISION.get(net, 200)}_twins.csv", n_genes, files))
     print(f"{len(jobs)} runs to score")

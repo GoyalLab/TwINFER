@@ -19,21 +19,18 @@ Requires : matplotlib, numpy, pandas.
 import sys
 import argparse
 import os
-import pathlib
 
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 from matplotlib.ticker import MaxNLocator
 
 matplotlib.use("Agg")
 # %% Settings
-FONT_DIR = pathlib.Path(__file__).resolve().parents[3] / "package" / "twinfer" / "plotting" / "assets" / "fonts"   # Arial shipped with the package
-for font_file in fm.findSystemFonts(fontpaths=[str(FONT_DIR)]):
-    fm.fontManager.addfont(font_file)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": [fs.text_font()],
                      "mathtext.fontset": "cm", "axes.labelsize": 8, "axes.titlesize": 8, "xtick.labelsize": 6, "ytick.labelsize": 8,
                      "axes.linewidth": 0.5, "hatch.linewidth": 0.5, "hatch.color": "#666666", "xtick.major.width": 0.5, "xtick.major.size": 2,
                      "xtick.major.pad": 1.5})
@@ -44,7 +41,7 @@ PAL = {"unshared": "#ffffbf", "shared": "#fdae61", "coexpression": "#2b83ba"}
 EDGE = "#666666"
 W = 7.5                                                   # inches (540 pt row)
 MS = 8.6                                                  # size of the math titles: subscripts are 0.7 x, so they stay >= 6 pt
-TITLE = {"unshared": r"unshared $|z_{\rho_{\Delta}}|$", "shared": r"shared $|z_{\rho_{s}}|$", "coexpression": r"co-expression $|z_{\rho}|$"}
+TITLE = {"unshared": r"unshared $|z_{\hat{\rho}_{\Delta}}|$", "shared": r"shared $|z_{\hat{\rho}_{s}}|$", "coexpression": r"co-expression $|z_{\hat{\rho}}|$"}
 
 
 # %% Functions

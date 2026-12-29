@@ -5,7 +5,7 @@ Stochastic simulation (Gillespie algorithm) of gene expression on a regulatory n
 | Module | Simulates |
 |---|---|
 | `gillespie_simulations.py` | The standard simulation. Run from the command line (`python -m twinfer.simulation.gillespie_simulations --help`) or call `process_param_set`. |
-| `gillespie_drift.py` | The same, with promoter activation rates (k_on) that ramp linearly after division, e.g. two halves of the clones drifting into a low and a high state. |
+| `gillespie_drift.py` | The same for two genes (no edge or gene_1 -> gene_2) whose promoter activation rates (k_on) ramp linearly after division, half of the clones to a low and half to a high level. K follows the current mean protein. |
 | `sample_cells.py` | Not a simulation: `sample_cells_once` keeps one measurement per cell for an analysis with two time points, as in an experiment. |
 | `pulse_and_oscillation_variants/` | Two variants of the standard simulation, see below. |
 

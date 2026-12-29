@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extended figure drift_simulation (moved from heterogeneity_vs_regulation/simulation_code, 2026-12-01), drift scenarios: A_B and A_to_B, 100 systems of 12,000 clones each, every system with its own
+# Extended figure drift_simulation, drift scenarios: A_B and A_to_B, 100 systems of 12,000 clones each, every system with its own
 # burn-in, stored as <output_dir>/drift_<network>.tar.gz (simulate_drift_12k_systems.py; settings in drift_settings.json). Separate from the
 # single-state / two-state simulations (run_simulate_systems.sbatch); the two can run at the same time.
 #
@@ -9,11 +9,11 @@
 #            system on 10 threads, about 1-1.5 h per task. All 200 systems: 200 x about 12 min x 10 threads = about 400 CPU-hours.
 #            Memory about 2 GB per running system.
 # Disk     : about 50 MB per system file (staging, kept) + the archives: about 12 GB in total.
-# Usage    : edit drift_settings.json (and PY below if your python is elsewhere), then  sbatch run_simulate_drift_12k_systems.sbatch
-#            Nothing has to be exported or sourced. A resubmitted task skips the systems it already finished.
+# Usage    : source env.sh (repository root), edit drift_settings.json, then  sbatch run_simulate_drift_12k_systems.sbatch
+#            A resubmitted task skips the systems it already finished.
 #
-#SBATCH --account=b1042
-#SBATCH --partition=genomics
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --array=0-19
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -32,7 +32,8 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
 fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"        # python of an environment with the twinfer package
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/drift_simulation/simulation_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+cd "$TWINFER_CODE_ROOT/paper_analysis/extended_figures/drift_simulation/simulation_code"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
 export NUMBA_CACHE_DIR="${TMPDIR:-/tmp}/numba_fig2_drift12k_${SLURM_ARRAY_TASK_ID}"
 echo "task $SLURM_ARRAY_TASK_ID; host $(hostname); started $(date)"

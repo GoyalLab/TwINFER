@@ -1,6 +1,6 @@
 # CellTag3 (mouse, CellTag-multi; day 2.5 and day 5.0): Cell Ranger matrices + CellTag reads -> count matrix with clone labels
 
-**Raw data** (`raw_data/CellTag3_GEO_yscher_copy`): GEO GSM6681127 (day 2.5) and GSM6681128-GSM6681135 (day 5.0) Cell Ranger `filtered_feature_bc_matrix.h5`,
+**Raw data** (`raw_data/CellTag3_GEO_copy`): GEO GSM6681127 (day 2.5) and GSM6681128-GSM6681135 (day 5.0) Cell Ranger `filtered_feature_bc_matrix.h5`,
 `all_samples.csv` (CellTag UMI table) and the authors' master clone table `hsc.rna&atac.r1&2_master_v2.csv`.
 
 **Steps** (the scripts work in a folder that holds this folder as `helpers/` next to `datasets/` and `exports/`; the launchers set this up)

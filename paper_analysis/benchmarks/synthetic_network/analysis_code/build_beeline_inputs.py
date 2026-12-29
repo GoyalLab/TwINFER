@@ -1,20 +1,16 @@
-"""BEELINE inputs of the synthetic-network benchmark, from the simulations. One file; the BEELINE methods are then run by paper_analysis/benchmarks/beeline/run_beeline.py
-(settings beeline_settings_synthetic_12k_clones.json: runs t20_all and t1_t20 x the three sets).
+"""Write the inputs of the other methods (BEELINE format) from the synthetic-network simulations.
 
-Figure   : benchmarks / synthetic_network.
-Purpose  : every simulation file (one network, one replicate, N clones = twin pairs) gives one BEELINE dataset of 2N cells (expression = gene_<i>_mRNA, genes named gene_<i>), in two schemes
-           (the same cells that run_twinfer.py scores, so every method sees the same input):
-             t20_all  both sisters of all clones at 20 h after the division; PseudoTime = 20 for every cell (a single snapshot, no ordering)
-             t1_t20   the clone split of the twinfer package (two_time_points, seed 101010, 1 : 1 : 2): twin pairs measured at 1 h, twin pairs at 20 h and cross clones with one
-                      sister at 1 h and the other at 20 h; PseudoTime = the measurement time (1 or 20)
-Input    : <project>/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_6k_clones/<set>/df_*.csv (cycle_networks: <simulation_data>/cyclic_g<n>/df_*.csv)
-           and the connectivity matrices <input_folder>/<set>/<network>.txt
-Output   : <input_root>/<scheme>/<set>/<network>/{GroundTruthNetwork.csv, simrep<k>/{ExpressionData.csv, PseudoTime.csv}}   (input_root default = <simulation_data>/beeline_input)
-           existing simrep folders are kept, so the script can be rerun.
-Usage    : source env.sh; python build_beeline_inputs.py [--schemes t20_all t1_t20] [--sets six_gene_random_networks cycle_chain_autoreg_networks cycle_networks]
-                  [--simulation_folder DIR] [--cycle_simulation_folder DIR] [--input_folder DIR] [--input_root DIR]
-History  : the input part of the former run_beeline.py (which also wrote BEELINE yamls and ran BLRunner; archived): the runs are now made by paper_analysis/benchmarks/beeline/run_beeline.py.
-Requires : numpy, pandas, twinfer (project root only).
+Each simulation (one network, one replicate) gives one dataset of mRNA counts per scheme:
+  t20_all   both sisters of every clone at 20 h; PseudoTime = 20 for every cell
+  t1_t20    the clone split of TwINFER with two time points: twin pairs at 1 h, twin pairs at 20 h, and cross clones with one
+            sister at 1 h and the other at 20 h (1 : 1 : 2); PseudoTime = time of measurement
+Existing datasets are skipped.
+
+Input     <simulation_folder>/<set>/df_*.csv, <cycle_simulation_folder>/cyclic_g<n>/df_*.csv
+          <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
+Output    <input_root>/<scheme>/<set>/<network>/GroundTruthNetwork.csv
+          <input_root>/<scheme>/<set>/<network>/simrep<k>/{ExpressionData.csv,PseudoTime.csv}
+Example   python run_analysis.py beeline_inputs    (calls this script with the folders of the settings file)
 """
 # %% Imports
 import argparse
@@ -46,9 +42,7 @@ def ground_truth(matrix_file, out_file):
 
 
 def cells_of_scheme(table, scheme, t1, t2, seed=101010, split=(1, 1, 2)):
-    """The 12,000 cells of a scheme. table: cell_id, time_step, replicate, clone_id, genes.
-    t1_t20: the split of sample_cells_once: RandomState(seed), split_clones of the sorted clone ids, then the sister measured at t1
-    of every cross clone is drawn with rng.randint(1, 3); the other sister is measured at t2."""
+    """The cells of a scheme. t1_t20 uses the clone split of run_twinfer.py (same seed), so all methods see the same cells."""
     if scheme == "t20_all":
         return table[table.time_step == t2].sort_values(["clone_id", "replicate"]).reset_index(drop=True)
     rng = np.random.RandomState(seed)
@@ -61,7 +55,7 @@ def cells_of_scheme(table, scheme, t1, t2, seed=101010, split=(1, 1, 2)):
 
 
 def simulations_of_set(args, name):
-    """[(network, replicate, path, matrix_file)] of one set. cycle_networks: the pure cycles cycle_g3 ... cycle_g6 from <cycle_simulation_folder>/cyclic_g<n>/ (simulate_cyclic_networks.py)."""
+    """[(network, replicate, path, matrix_file)] of one set of networks."""
     out = []
     if name == "cycle_networks":
         for n in (3, 4, 5, 6):
@@ -105,7 +99,7 @@ def write_inputs(args):
 
 
 def main():
-    """Command line entry point of the script: bEELINE inputs of the synthetic-network benchmark, from the simulations."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
     parser.add_argument("--cycle_simulation_folder", default=str(FIGURE / "simulation_data"), help="folder with cyclic_g3 ... cyclic_g6 (set cycle_networks)")

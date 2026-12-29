@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from matplotlib import font_manager as fm
+from paper_analysis.plot_helpers import figure_style as fs
 
 # %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
@@ -30,10 +30,8 @@ NOT_FINAL = ROOT / "analysis_data/hpsc_final_plots_moved_20261204"; NOT_FINAL.mk
 pairs = pd.read_csv(PD / "endo2_pca_distance_pairs.csv.gz")
 summ = pd.read_csv(PD / "endo2_pca_distance_summary.csv")
 
-FONT_DIR = str(ROOT / "code/TwINFER/package/twinfer/plotting/assets/fonts") + "/"
-for f in ["Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf"]:
-    fm.fontManager.addfont(FONT_DIR + f)
-plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": ["Arial"],
+fs.register_arial()
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": [fs.text_font()],
                      "mathtext.fontset": "cm", "font.size": 8, "legend.fontsize": 6, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
                      # "axes.titlesize": 8,                     # as the original: the comment below swallows axes.linewidth / xtick.major.width (KNOWN, see 2026-11-27 note) "axes.linewidth": 0.5, "xtick.major.width": 0.5,
                      "axes.titlesize": 8,

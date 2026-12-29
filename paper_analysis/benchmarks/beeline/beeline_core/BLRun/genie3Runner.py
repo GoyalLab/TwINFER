@@ -1,5 +1,5 @@
+"""Run GENIE3 (arboreto) through BEELINE's runner interface."""
 # %% Imports
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -8,17 +8,9 @@ from BLRun.runner import Runner
 from BLRun import settings
 
 # %% Settings
-# GENIE3 runs natively via the arboreto Python package rather than through
-# Docker, which isn't available on this HPC cluster. arboreto/pandas/distributed
-# are installed in the "grnboost310" conda env, mirroring what the
-# grnbeeline/arboreto:base image installs via `conda install -c bioconda arboreto pandas`.
 _REPO_ROOT       = Path(__file__).resolve().parent.parent
 _ARBORETO_SCRIPT = _REPO_ROOT / "Algorithms" / "ARBORETO" / "runArboreto.py"
-# Invoked by absolute path rather than `conda run -n grnboost310`: this host
-# has more than one conda installation, and name-based env resolution can
-# silently pick up the wrong one (or fail to find pandas at all) depending on
-# which install's `conda` binary is first on PATH for a given shell/node.
-_ENV_PYTHON      = settings.ARBORETO_PYTHON  # path from beeline_settings.json (BLRun/settings.py)
+_ENV_PYTHON      = settings.ARBORETO_PYTHON
 
 
 # %% Functions
@@ -26,11 +18,7 @@ class GENIE3Runner(Runner):
     """Concrete runner for the GENIE3 GRN inference algorithm."""
 
     def generateInputs(self):
-        '''
-        Function to generate desired inputs for GENIE3.
-        If the folder/files under self.input_dir exist,
-        this function will not do anything.
-        '''
+        """Write the expression matrix in the format GENIE3 reads."""
 
         # Create ExpressionData.csv file in the created input directory
         GENIE3_EXPRESSION_FILE = self.working_dir / "ExpressionData.csv"
@@ -44,9 +32,7 @@ class GENIE3Runner(Runner):
                                  sep = '\t', header  = True, index = True)
 
     def run(self):
-        '''
-        Function to run GENIE3 algorithm
-        '''
+        """Run GENIE3."""
 
         cmdToRun = ' '.join(["/usr/bin/time -v -o", f"{self.working_dir}/time.txt",
                             str(_ENV_PYTHON), str(_ARBORETO_SCRIPT), "--algo=GENIE3",
@@ -56,9 +42,7 @@ class GENIE3Runner(Runner):
         self._run_docker(cmdToRun)
 
     def parseOutput(self):
-        '''
-        Function to parse outputs from GENIE3.
-        '''
+        """Write the edges of GENIE3 to rankedEdges.csv."""
         workDir = self.working_dir
         outFile = workDir / 'outFile.txt'
 

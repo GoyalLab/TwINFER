@@ -12,10 +12,10 @@ step. Reads only; writes <OUT>/clone_labels_union_<INPUT>.csv when env OUT is se
 # %% Imports
 import os,sys,io,contextlib,textwrap,numpy as np,pandas as pd
 # %% Settings
-PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hpsc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
+PROJECT=(os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")); ROOT=os.path.join(PROJECT,"final_figure_data","hesc_data_analysis","raw_data","Transcriptomic_Distance"); os.chdir(ROOT)
 try: import singletCode
 except ImportError: sys.path.append("pylibs"); import singletCode
-KA="/projects/b1255/hzhang/TwINFER_KA/code/TwINFER/paper_analysis/real_data_analysis_and_melanoma"; FMDIR=f"{KA}/preprocessing_code/FateMap_FM01_FM06_Watermelon"
+KA=os.path.join(os.environ.get("TWINFER_CODE_ROOT") or os.path.join(PROJECT,"code","TwINFER"),"paper_analysis","real_data_analysis_and_melanoma"); FMDIR=f"{KA}/preprocessing_code/FateMap_FM01_FM06_Watermelon"
 sys.path.insert(0,FMDIR); from singletcode_cross_sample_rescue import apply_cross_sample_rescue
 sys.path.insert(0,f"{KA}/analysis_code/covariance_decomposition"); from real_data_units import clone_strings,read_h5_group
 INPUT=os.environ.get("INPUT","reads"); assert INPUT in ("reads","umis"); S3=os.environ.get("ENDO_S3","datasets/twinfer_2way_endo/sidereaction/stepThree")
@@ -25,7 +25,7 @@ BCCOL=os.environ.get("ENDO_BCCOL","BC50StarcodeD8"); OTHER=os.environ.get("ENDO_
 KW=dict(min_umi_cutoff=5,umi_cutoff_ratio=0.0,umi_dominant_threshold=30,umi_diff_threshold=0)
 if os.environ.get("ENDO_KW"):      # other thresholds: "min_umi_cutoff,umi_cutoff_ratio,umi_dominant_threshold,umi_diff_threshold"
     _k=os.environ["ENDO_KW"].split(","); KW=dict(min_umi_cutoff=int(_k[0]),umi_cutoff_ratio=float(_k[1]),umi_dominant_threshold=int(_k[2]),umi_diff_threshold=int(_k[3]))
-# ---- the corrected union sequence, verbatim from her build script
+# ---- the corrected union sequence, verbatim from build_fm_fullsheet_rebuild.py
 src=open(f"{FMDIR}/build_fm_fullsheet_rebuild.py").read().split("\n"); a=[i for i,l in enumerate(src) if "good, _ = singletCode.get_singlets(sheet, dataset_name=ds, **kw)" in l]; b=[i for i,l in enumerate(src) if 'clone = sing.groupby(["sample", "cellID"])["barcode"].apply(' in l]
 assert len(a)==1 and len(b)==1 and 0<b[0]-a[0]<12, (a,b); UNION=textwrap.dedent("\n".join(src[a[0]:b[0]+1])); assert "apply_cross_sample_rescue(good)" in UNION and '"\\t"' in UNION
 # ---- the build rule for the barcode of a cell (most unique UMIs, ties alphabetical), verbatim from helpers/build_endo_dataset.py
@@ -51,7 +51,7 @@ def to_series(d):                                           # {(sample, cellID):
     out=pd.Series("",index=key); k=pd.Index([f"{SAMPLES[s]}|{c}" for s,c in d.keys()]); v=np.array(list(d.values()),dtype=object); m=k.isin(key); out.loc[k[m]]=v[m]; return out
 # %% Run
 sing_cells={s:set(sing.loc[sing["sample"]==s,"cellID"]) for s in SAMPLES}; resc={s:{c for ss,c in rescued if ss==s} for s in SAMPLES}; assert all(resc[s]<=sing_cells[s] for s in SAMPLES)
-joined=dict(clone.items())                                  # her label: joined sorted barcodes, after the across-sample step
+joined=dict(clone.items())                                  # label: joined sorted barcodes, after the across-sample step
 top={}; top_pre={}
 for s in SAMPLES:
     t=top_label(raws[s],sing_cells[s]); top.update({(s,c):b for c,b in t.items()}); top_pre.update({(s,c):b for c,b in t.items() if c not in resc[s]})

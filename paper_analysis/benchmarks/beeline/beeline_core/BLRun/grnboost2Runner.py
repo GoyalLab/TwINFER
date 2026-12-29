@@ -1,5 +1,5 @@
+"""Run GRNBoost2 (arboreto) through BEELINE's runner interface."""
 # %% Imports
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -8,16 +8,9 @@ from BLRun.runner import Runner
 from BLRun import settings
 
 # %% Settings
-# GRNBoost2 runs natively via the arboreto Python package rather than through
-# Docker, which isn't available on this HPC cluster. See genie3Runner.py for
-# details — both algorithms share the same runArboreto.py entry point and
-# conda env.
 _REPO_ROOT       = Path(__file__).resolve().parent.parent
 _ARBORETO_SCRIPT = _REPO_ROOT / "Algorithms" / "ARBORETO" / "runArboreto.py"
-# Invoked by absolute path rather than `conda run -n grnboost310` -- see
-# genie3Runner.py for why (multiple conda installations on this host make
-# name-based env resolution unreliable depending on shell/node).
-_ENV_PYTHON      = settings.ARBORETO_PYTHON  # path from beeline_settings.json (BLRun/settings.py)
+_ENV_PYTHON      = settings.ARBORETO_PYTHON
 
 
 # %% Functions
@@ -25,11 +18,7 @@ class GRNBoost2Runner(Runner):
     """Concrete runner for the GRNBoost2 GRN inference algorithm."""
 
     def generateInputs(self):
-        '''
-        Function to generate desired inputs for GRNBoost2.
-        If the folder/files under self.input_dir exist,
-        this function will not do anything.
-        '''
+        """Write the expression matrix in the format GRNBoost2 reads."""
 
         # Create ExpressionData.csv file in the created input directory
         GRNBOOST2_EXPRESSION_FILE = self.working_dir / "ExpressionData.csv"
@@ -42,9 +31,7 @@ class GRNBoost2Runner(Runner):
                                  sep = '\t', header  = True, index = True)
 
     def run(self):
-        '''
-        Function to run GRNBOOST2 algorithm
-        '''
+        """Run GRNBOOST2."""
 
         cmdToRun = ' '.join(["/usr/bin/time -v -o", f"{self.working_dir}/time.txt",
                             str(_ENV_PYTHON), str(_ARBORETO_SCRIPT), "--algo=GRNBoost2",
@@ -54,9 +41,7 @@ class GRNBoost2Runner(Runner):
         self._run_docker(cmdToRun)
 
     def parseOutput(self):
-        '''
-        Function to parse outputs from GRNBOOST2.
-        '''
+        """Write the edges of GRNBOOST2 to rankedEdges.csv."""
         workDir = self.working_dir
         outFile = workDir / 'outFile.txt'
 

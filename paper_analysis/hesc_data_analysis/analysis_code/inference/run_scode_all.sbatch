@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH -A p32655
-#SBATCH -p normal
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH -N 1
 #SBATCH -n 1
 #SBATCH --cpus-per-task=6

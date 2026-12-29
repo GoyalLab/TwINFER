@@ -45,7 +45,6 @@ LSK_LIBRARIES = [
 ]
 
 N_READS = 10
-N_UMIS = 3
 N_HAMMING = 3
 
 

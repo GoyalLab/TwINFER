@@ -1,6 +1,6 @@
 """Two-state systems scored like the drift systems: z_rho, z_rho_Delta, z_dag and the persistence-adjusted cross-correlation z (z_L columns) (extended figure: drift_simulation).
 
-Figure   : extended_figures / drift_simulation (the heterogeneity_vs_regulation two-state scenarios next to the drift systems, 2026-12-09).
+Figure   : extended_figures / drift_simulation (the heterogeneity_vs_regulation two-state scenarios next to the drift systems).
 Data     : heterogeneity_vs_regulation two-state systems: per system 6,000 random clones of <network>_low_k_on and 6,000 of <network>_high_k_on
            (merged_12k archives, two_state_settings.json); sisters of a clone are kept, the high-k_on clone ids are shifted so they stay unique.
 Method   : exactly drift_simulation_analysis.score() (imported: same package z-scores at t_a = 1 h / t_b = 20 h, same 1:1:2 clone split, same
@@ -9,7 +9,6 @@ Output   : final_figure_data/extended_figures/drift_simulation/analysis_data/z_s
 Usage    : python two_state_zL_analysis.py <network index 0 | 1> [number of systems]   (SLURM: run_two_state_zL_analysis.sbatch, array 0-1)
 """
 import io
-import json
 import os
 import re
 import sys
@@ -22,7 +21,7 @@ import pandas as pd
 import drift_simulation_analysis as D
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-T = json.load(open(os.path.join(HERE, "two_state_settings.json")))
+T = D.read_settings(os.path.join(HERE, "two_state_settings.json"), ["simulation_dir"])
 HIGH_ID_SHIFT = 10_000_000
 
 

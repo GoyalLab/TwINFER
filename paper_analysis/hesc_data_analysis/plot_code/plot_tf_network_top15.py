@@ -71,13 +71,13 @@ for k, mode in enumerate(["coexpression", "twinfer"]):
         ax.text(xx + 0.05 * c, yy + 0.05 * s, t, ha="left" if c > 0.25 else "right" if c < -0.25 else "center", va="center", fontsize=8, zorder=7)
     lax = fig.add_axes([x0 / W, 0, PW / W, LH / H]); lax.axis("off"); lax.set_xlim(0, PW); lax.set_ylim(0, LH); lax.set_facecolor("none")
     if mode == "coexpression":
-        colourbar(lax, 120, LH - 12, 90, 7, vmax, "Spearman $\\rho$ (15 h)")
+        colourbar(lax, 120, LH - 12, 90, 7, vmax, "Spearman $\\rho$ (15 h)")   # over all cells, also those of single-cell clones: no hat
         lax.plot([30, 48], [44, 44], color="0.3", lw=0.8); lax.text(54, 44, "co-expressed pair ($|z_\\rho| \\geq$ 3.05)", va="center", fontsize=6)
         lax.text(54, 31, "blue: positive;  red: negative", va="center", fontsize=6)
     else:
-        colourbar(lax, 120, LH - 12, 90, 7, vmax, "$z_{\\rho_\\Delta}$ (15 h)")
-        for row, (ls, txt) in enumerate([("-", "solid: $|z_{\\rho_\\Delta}|$ > 1.96, $z_{\\rho_s}$ not significant"),
-                                         ("--", "dashed: $|z_{\\rho_\\Delta}|$ > 1.96 and $z_{\\rho_s}$ significant (BH $q \\leq$ 0.05)")]):
+        colourbar(lax, 120, LH - 12, 90, 7, vmax, "$z_{\\hat{\\rho}_\\Delta}$ (15 h)")
+        for row, (ls, txt) in enumerate([("-", "solid: $|z_{\\hat{\\rho}_\\Delta}|$ > 1.96, $z_{\\hat{\\rho}_s}$ not significant"),
+                                         ("--", "dashed: $|z_{\\hat{\\rho}_\\Delta}|$ > 1.96 and $z_{\\hat{\\rho}_s}$ significant (BH $q \\leq$ 0.05)")]):
             yy = 57 - 13 * row; lax.plot([30, 48], [yy, yy], ls=ls, color="0.3", lw=0.8); lax.text(54, yy, txt, va="center", fontsize=6)
 for o in fig.findobj():
     if hasattr(o, "set_clip_on"): o.set_clip_on(False)

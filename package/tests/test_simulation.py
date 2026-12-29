@@ -54,9 +54,19 @@ class TestMainSimulator(unittest.TestCase):
 
 class TestDriftSimulator(unittest.TestCase):
     def test_table_of_twin_pairs(self):
-        table = simulate(gillespie_drift, drift_t_start=40)
+        table = simulate(gillespie_drift)
         self.assertTrue((table.groupby(["clone_id", "time_step"]).size() == 2).all())
         self.assertEqual(sorted(table.time_step.unique()), [0, 2, 4, 6])
+
+    def test_the_two_halves_drift_apart(self):
+        for network in ("A_B", "A_to_B", "A_rep_B"):
+            table = simulate(gillespie_drift, network, n_cells=200, twin_simulation_time_after_division=24)
+            late = table[table.time_step == 24].groupby("state").gene_1_mRNA.mean()
+            self.assertGreater(late["high"], 3 * late["low"], network)
+
+    def test_other_networks_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "gene_1 -> gene_2"):
+            simulate(gillespie_drift, "A_and_B")
 
     def test_default_regulation_strength_follows_the_sign(self):
         _, _, parameters, _ = drift_model(np.array([[0, 1], [-1, 0]]))

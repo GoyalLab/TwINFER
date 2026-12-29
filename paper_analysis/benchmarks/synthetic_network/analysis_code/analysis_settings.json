@@ -1,0 +1,27 @@
+{
+  "_comment": [
+    "Settings of run_analysis.py. Paths may contain environment variables such as $TWINFER_PROJECT_ROOT (set by env.sh).",
+    "simulation_root     : simulations, <set>/ and cyclic_g<n>/",
+    "beeline_input       : inputs of the other methods, <scheme>/<set>/<network>/simrep<k>/",
+    "analysis_data       : twinfer_scores/ and beeline_output/",
+    "plot_data           : tables read by the plot scripts",
+    "final_plots         : figures",
+    "input_folder        : signed matrices of the networks, <set>/<network>.txt",
+    "sets                : network sets to analyse",
+    "expected_replicates : replicates every network must have (step check)",
+    "jobs                : parallel processes",
+    "python              : python of the twinfer environment",
+    "twinfer_data_root   : data folder of the twinfer package"
+  ],
+  "simulation_root": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones",
+  "beeline_input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones",
+  "analysis_data": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones",
+  "plot_data": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/plot_data_12k_clones",
+  "final_plots": "$TWINFER_PROJECT_ROOT/final_plots/benchmarks/synthetic_network",
+  "input_folder": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/input_folder",
+  "sets": ["six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks"],
+  "expected_replicates": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "jobs": 16,
+  "python": "$TWINFER_PYTHON",
+  "twinfer_data_root": "$TWINFER_PROJECT_ROOT/analysis_data"
+}

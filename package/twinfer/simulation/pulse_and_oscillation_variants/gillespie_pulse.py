@@ -60,12 +60,12 @@ def process_param_set(rows, label, base_config):
     species = halves[0][1][3]
     mothers = np.empty((n_cells, len(before), len(species)), dtype=np.int64)
     twins = np.empty((2 * n_cells, len(after), len(species)), dtype=np.int64)
-    for clones, (start, changes, rates, _, promoters) in halves:
-        mothers[clones] = run_simulation(rates, changes, start, before, len(clones), promoter_indices=promoters,
+    for clones, (start, changes, rates, _) in halves:
+        mothers[clones] = run_simulation(rates, changes, start, before, len(clones),
                                          cell_seeds=None if mother_seeds is None else mother_seeds[clones])
     network.warn_if_not_steady(mothers, before, label)
     daughters = np.concatenate(divide(mothers[:, -1, :].T, species, base_config, division_seed), axis=1)
-    for clones, (_, changes, rates, _, _) in halves:
+    for clones, (_, changes, rates, _) in halves:
         cells = np.concatenate([clones, clones + n_cells])            # both sisters
         stuck = np.zeros(len(cells), dtype=np.int64)
         # The clock goes on after the division, so that the pulse is at the same time for all cells.

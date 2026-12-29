@@ -11,7 +11,7 @@ from numba import set_num_threads
 
 from twinfer.simulation.gillespie_simulations import (
     add_interaction_terms, assign_parameters_to_genes, divide_mother_cell_content, generate_initial_state_from_genes,
-    generate_reaction_network_from_matrix, get_promoter_indices, is_steady_state, read_input_matrix, resolve_all_k_add,
+    generate_reaction_network_from_matrix, is_steady_state, read_input_matrix, resolve_all_k_add,
     setup_gillespie_params_from_reactions, validate_simulation_inputs)
 
 
@@ -49,12 +49,12 @@ class Network:
             use_given_K=config.get("use_given_K", False), K_to_use=config.get("K_to_use"), combinatorial_interaction_type=self.mode)
 
     def compile(self, reactions, extra_species=()):
-        """Compile the reactions: (initial counts, change per reaction, rate function, index of every species, promoter indices)."""
+        """Compile the reactions: (initial counts, change per reaction, rate function, index of every species)."""
         states = generate_initial_state_from_genes(self.genes)
         states = pd.concat([states, pd.DataFrame([{"species": name, "count": 0} for name in extra_species])], ignore_index=True)
         start, changes, rates, species = setup_gillespie_params_from_reactions(states, reactions, self.parameters)
         validate_simulation_inputs(self.connectivity, self.parameters, start, rates, changes, reactions, species)
-        return start, changes, rates, species, get_promoter_indices(species, self.genes)
+        return start, changes, rates, species
 
     def warn_if_not_steady(self, samples, time_points, label):
         """Print a warning if the protein levels before the division are not steady. Returns True if they are."""

@@ -1,6 +1,6 @@
 """Calibration of z_rho_s on a true null: independent heritable states for X and Y, plus an optional non-inherited per-cell factor.
 
-Figure   : extended_figures / null_distribution_plots (calibration of z_rho_s; no plot yet).
+Figure   : extended_figures / null_distribution_plots (calibration of z_rho_s; table only).
 Purpose  : z_rho_s = sign(rho-hat) rho_s / sigma_rho_s with sigma_rho_s^2 = (1 + rho-hat^2 + h_x h_y) / (2N) assumes a null in which there is no
            cross-sister X-Y link (rho_s = 0) while the within-cell correlation rho-hat and each gene's sister correlation h_x, h_y are kept.
            No permutation of one data set keeps rho-hat and h together, so this script builds many independent data sets in which rho_s = 0
@@ -30,7 +30,6 @@ Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip instal
 Runtime  : one sequential pass over each ~1 GB archive up to the last system needed (the two archives in parallel) + < 1 s per replicate.
 Usage    : python independent_states_null.py [settings.json]      (SLURM: run_independent_states_null.sbatch)
 """
-import json
 import multiprocessing as mp
 import os
 import pathlib
@@ -39,11 +38,13 @@ import sys
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import twin_stats
+from twinfer.inference.analytical_z_scores import twin_stats
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "heterogeneity_vs_regulation" / "analysis_code"))
-import twin_covariance_decomposition_z_scores as fig2                                     # noqa: E402  (heterogeneity_vs_regulation archive reader)
+sys.path.append(str(HERE.parents[2]))                                  # paper_analysis/simulate_and_compress.py
+from simulate_and_compress import read_settings
+import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation archive reader
 
 CONFIGS = ("A_B_low_k_on", "A_B_high_k_on")
 GENE_X, GENE_Y = fig2.GENES                                                               # gene_1_mRNA, gene_2_mRNA
@@ -108,7 +109,7 @@ def summarise(table):
 
 if __name__ == "__main__":
     settings_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "independent_states_settings.json"
-    settings = json.loads(settings_path.read_text())
+    settings = read_settings(settings_path, ["archives_dir", "out_dir"])
     first, last = settings["replicates"]
     reps = list(range(first, last + 1))
     jobs = [(os.path.join(settings["archives_dir"], f"{c}.tar.gz"), set(reps)) for c in CONFIGS]

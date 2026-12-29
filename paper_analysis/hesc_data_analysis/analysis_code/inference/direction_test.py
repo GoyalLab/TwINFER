@@ -7,7 +7,6 @@ Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over th
            p(L): larger of the re-pairing p (k fixed) and the normal p with var(L) = var(e) var(z') / (M - 1) + rho_dag(y -> y)^2 var(k),
            var(k) from a delete-one-clone jackknife over the 0 h clones with twins.
            p_dir: larger of p(rho_dag) and p(L); 1 if rho_dag and L have opposite signs.
-           Rule of yscher, "Direction of TF-target pairs from cross-sample twins" (2026-11-19).
 Chunks   : the pairs are split by regulator into direction_chunks parts; the shuffles do not depend on the pairs, so the split does not change any value.
 Inputs   : tf_pairs.py and standins.py outputs, h5ad, preprocessing/.
 Outputs  : analysis_data/inference/direction/chunk<NN>.csv.gz;  --combine -> direction/direction_all_pairs.csv.gz
@@ -19,7 +18,8 @@ import argparse, time
 from pathlib import Path
 import numpy as np, pandas as pd
 from scipy.stats import norm
-from common import CFG, OUT, TWINS, Data, weighted_ranks
+from common import CFG, OUT, TWINS, Data
+from twinfer.inference.analytical_z_scores import weighted_ranks
 
 # %% Settings
 DIR = OUT / "direction"

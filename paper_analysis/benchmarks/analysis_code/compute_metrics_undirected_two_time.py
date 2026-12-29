@@ -1,17 +1,15 @@
-"""UNDIRECTED pairs scored on the TWO-TIME-POINT runs (1 h and 20 h; the 12,000-clone split of run_twinfer.py): unsigned and signed AUPRC / AUPRC x base rate and top-k F1, synthetic and real networks.
+"""Undirected metrics on the two time points (1 h and 20 h), signed and unsigned, for the synthetic and the real networks.
 
-The other undirected tables (compute_metrics.py scheme t20_all / design same_time) use ONE time point (20 h, TwINFER |z_rho_Delta|); this script gives every method the two-time-point cells instead, so that the
-undirected axes of plot_radar_metric_means.py --variant two_time use the same two time points as the directed axes.
-  TwINFER  per unordered pair {X, Y} the stronger of the two cross-correlations, |rho_cross| = max(|rho_cross(X -> Y)|, |rho_cross(Y -> X)|)   (no |rho_s| subtraction: that term is a directed correction)
-           signed: each direction's |rho_cross| counts at its OWN sign (a pair can be + one way and - the other), the best score per (pair, sign) position
-  BEELINE  the runs on the same cells (synthetic <analysis_data>/beeline_output/t1_t20, real .../cross_12000); the two directions of a pair collapse to the stronger one (compute_metrics.strongest_per_pair);
-           signed: each ordered row at the sign of its weight, best score per (pair, sign); GENIE3 / GRNBoost2 / PIDC / SCODE take the sign of the Spearman correlation of the pair (signed_scoring.py)
-True pairs: the undirected pairs of the ground truth (self-loops ignored); signed: (pair, sign) positions, a pair with opposite signs in its two directions has both positions true, and every method can score both
-(per-position scoring: top-k uses k = number of true positions, AUPRC runs over all (pair, sign) positions).
-Inputs  : synthetic  <analysis_data>/twinfer_scores/directed/<set>/<network>_rep<k>.csv, <analysis_data>/beeline_output/t1_t20/<set>/<network>/simrep<k>/<METHOD>/rankedEdges.csv, <input_folder>/<set>/<network>.txt
-          real       <analysis_data>/twinfer_scores/cross_12000/<net>/*_rep<k>.csv, <analysis_data>/beeline_output/cross_12000/<net>/simrep<k>/<METHOD>/rankedEdges.csv, <simulation_folder>/<net>/{GroundTruthNetwork.csv,gene_order.txt}
-Outputs : <plot_data>/replicates_undirected_two_time.csv and replicates_signed_undirected_two_time.csv   (design = undirected_two_time; one row per run and method; columns as replicates.csv)
-Usage   : source env.sh; python compute_metrics_undirected_two_time.py [--set synthetic|real|both]
+The other undirected tables use one time point (20 h). Here every method gets the cells of both time points, for the radar plots of
+plot_radar_metric_means.py --variant two_time.
+  TwINFER         |rho_dag| of a pair = the larger of its two directions; signed: each direction counts at its own sign
+  other methods   the stronger of the two directions of a pair; signed: sign of the weight, or of the Spearman correlation for
+                  GENIE3, GRNBoost2, PIDC and SCODE
+
+Input     <analysis_data>/twinfer_scores/{directed,two_time_points}/ and <analysis_data>/beeline_output/{t1_t20,two_time_points}/
+          (synthetic, real), and the true networks
+Output    <plot_data>/replicates_undirected_two_time.csv, replicates_signed_undirected_two_time.csv
+Example   source env.sh; python compute_metrics_undirected_two_time.py --set real
 """
 # %% Imports
 import argparse
@@ -24,26 +22,27 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import auc, precision_recall_curve
 
-from paper_analysis.benchmarks.analysis_code.signed_scoring import SIGNLESS, beeline_items, score_signed, spearman_signs
+from paper_analysis.benchmarks.analysis_code.signed_scoring import SIGNLESS, spearman_signs
+from paper_analysis.benchmarks.analysis_code.tied_scores import tie_equal_scores
 from twinfer.utils.paths import get_data_root
 
 # %% Settings
 ROOT = get_data_root().parent
 BENCH = Path(__file__).resolve().parent.parent
-BEELINE = ["GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
+BEELINE = ["GENIE3", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 SYN_SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
 REAL_NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
 DESIGN = "undirected_two_time"
 
 _spec = importlib.util.spec_from_file_location("syn_compute_metrics", BENCH / "synthetic_network" / "analysis_code" / "compute_metrics.py")
 _cm = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_cm)                                            # score(ranked, genes, true_pairs): unsigned undirected AUPRC / top-k, collapses the two directions
+_spec.loader.exec_module(_cm)                                            # for its score()
 
 
 # %% Functions
 def twinfer_tables(z):
-    """unsigned ranked table and signed items from a directed score file (rho_cross_12 / rho_cross_21)."""
-    a, b = z.rho_cross_12.to_numpy(float), z.rho_cross_21.to_numpy(float)
+    """Unsigned ranked table and signed items of a TwINFER score file: the stronger of the two directions of every pair."""
+    a, b = z.rho_dag_xy.to_numpy(float), z.rho_dag_yx.to_numpy(float)
     strong = np.where(np.abs(a) >= np.abs(b), a, b)
     score = np.abs(strong)
     ranked = pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "EdgeWeight": score})
@@ -52,9 +51,9 @@ def twinfer_tables(z):
 
 
 def positions_twinfer(z):
-    """{(pair, sign): score}: every direction's |rho_cross| goes to the position of ITS OWN sign (a pair can be + in one direction and - in the other); the best score per (pair, sign)."""
+    """{(pair, sign): |rho_dag|}: each direction counts at its own sign; the best score per (pair, sign)."""
     out = {}
-    for g1, g2, a, b in zip(z.gene_1, z.gene_2, z.rho_cross_12, z.rho_cross_21):
+    for g1, g2, a, b in zip(z.gene_1, z.gene_2, z.rho_dag_xy, z.rho_dag_yx):
         for r in (a, b):
             if np.isfinite(r):
                 key = (frozenset((g1, g2)), 1 if r >= 0 else -1)
@@ -63,7 +62,7 @@ def positions_twinfer(z):
 
 
 def positions_beeline(ranked, signs):
-    """{(pair, sign): |weight|} from a rankedEdges table: each ordered row at the sign of its weight (signs: {pair: +-1} of the Spearman baseline for the methods whose weights are all positive)."""
+    """{(pair, sign): |weight|} of a ranked edge table; signs = {pair: +1 or -1} for the methods without signed weights."""
     ranked = ranked[ranked.Gene1 != ranked.Gene2]
     out = {}
     for g1, g2, w in zip(ranked.Gene1, ranked.Gene2, ranked.EdgeWeight.fillna(0.0).to_numpy(float)):
@@ -74,8 +73,11 @@ def positions_beeline(ranked, signs):
 
 
 def score_positions(scored, genes, true_positions, nonneg):
-    """Signed undirected scoring with one score per (pair, sign) POSITION (so a pair that is + one way and - the other can earn both positions): AUPRC over all (pair, sign) positions,
-    top-k with k = number of true positions (ties with the k-th score kept; nonneg: zero scores never selected, unscored = 0, as in signed_scoring.score_signed)."""
+    """Signed undirected AUPRC and top-k metrics with one score per (pair, sign).
+
+    A pair with opposite signs in its two directions has two true positions and can earn both. k = number of true positions.
+    nonneg as in signed_scoring.score_signed."""
+    scored = dict(zip(scored, tie_equal_scores(list(scored.values()))))
     positions = [(frozenset(p), s) for p in combinations(genes, 2) for s in (1, -1)]
     values = [v for v in scored.values() if np.isfinite(v)]
     floor = 0.0 if nonneg else (min(values) - 1.0 if values else -1.0)
@@ -94,11 +96,20 @@ def score_positions(scored, genes, true_positions, nonneg):
     tp = len(selected & true_positions)
     p = tp / len(selected) if selected else 0.0
     r = tp / k
-    return dict(auprc=auprc, base_rate=base, auprc_x=auprc / base, topk_precision=p, topk_recall=r, topk_f1=(2 * p * r / (p + r) if p + r > 0 else 0.0), k=k, n_selected=len(selected))
+    return dict(
+        auprc=auprc,
+        base_rate=base,
+        auprc_x=auprc / base,
+        topk_precision=p,
+        topk_recall=r,
+        topk_f1=(2 * p * r / (p + r) if p + r > 0 else 0.0),
+        k=k,
+        n_selected=len(selected),
+    )
 
 
 def score_run(twinfer_z, beeline_dir, genes, true_pairs, true_positions, meta, rows_u, rows_s):
-    """Score one network run: TwINFER and every BEELINE method with the undirected metrics and the signed positions; rows are appended to ``rows_u`` and ``rows_s``."""
+    """Score TwINFER and every other method on one simulation; appends to rows_u (unsigned) and rows_s (signed)."""
     ranked, items = twinfer_tables(twinfer_z)
     rows_u.append(dict(meta, method="TwINFER", **_cm.score(ranked, genes, true_pairs)))
     rows_s.append(dict(meta, method="TwINFER", **score_positions(positions_twinfer(twinfer_z), genes, true_positions, False)))
@@ -123,14 +134,28 @@ def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
             matrix = pd.read_csv(fig / "input_folder" / name / f"{network}.txt", header=None).to_numpy()
             genes = [f"gene_{i + 1}" for i in range(len(matrix))]
             true_pairs = {frozenset((genes[i], genes[j])) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
-            true_positions = {(frozenset((genes[i], genes[j])), 1 if matrix[i, j] > 0 else -1) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
+            true_positions = {
+                (frozenset((genes[i], genes[j])), 1 if matrix[i, j] > 0 else -1)
+                for i in range(len(matrix))
+                for j in range(len(matrix))
+                if i != j and matrix[i, j] != 0
+            }
             meta = dict(design=DESIGN, set=name, network_type=re.sub(r"_rep\d+$", "", network), network=network, sim_rep=int(rep))
-            score_run(pd.read_csv(f), analysis_data / "beeline_output" / "t1_t20" / name / network / f"simrep{rep}", genes, true_pairs, true_positions, meta, rows_u, rows_s)
+            score_run(
+                pd.read_csv(f),
+                analysis_data / "beeline_output" / "t1_t20" / name / network / f"simrep{rep}",
+                genes,
+                true_pairs,
+                true_positions,
+                meta,
+                rows_u,
+                rows_s,
+            )
     return Path(plot_data) if plot_data else fig / "plot_data"
 
 
 def real(rows_u, rows_s):
-    """Score all real-network runs (cross-time TwINFER scores) and append their rows."""
+    """Score all real-network simulations and append their rows."""
     fig = ROOT / "final_figure_data" / "benchmarks" / "real_network"
     sim = ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"
     for net in REAL_NETWORKS:
@@ -140,15 +165,24 @@ def real(rows_u, rows_s):
         gt = gt[gt.Gene1 != gt.Gene2]
         true_pairs = {frozenset((a, b)) for a, b in zip(gt.Gene1, gt.Gene2)}
         true_positions = {(frozenset((a, b)), 1 if t == "+" else -1) for a, b, t in zip(gt.Gene1, gt.Gene2, gt.Type)}
-        for f in sorted((fig / "analysis_data" / "twinfer_scores" / "cross_12000" / net).glob("*.csv")):
+        for f in sorted((fig / "analysis_data" / "twinfer_scores" / "two_time_points" / net).glob("*.csv")):
             rep = int(re.search(r"_rep(\d+)$", f.stem).group(1))
             meta = dict(design=DESIGN, network=net, rep=rep)
-            score_run(pd.read_csv(f), fig / "analysis_data" / "beeline_output" / "cross_12000" / net / f"simrep{rep}", genes, true_pairs, true_positions, meta, rows_u, rows_s)
+            score_run(
+                pd.read_csv(f),
+                fig / "analysis_data" / "beeline_output" / "two_time_points" / net / f"simrep{rep}",
+                genes,
+                true_pairs,
+                true_positions,
+                meta,
+                rows_u,
+                rows_s,
+            )
     return fig / "plot_data"
 
 
 def main():
-    """Command line entry point of the script: uNDIRECTED pairs scored on the TWO-TIME-POINT runs (1 h and 20 h; the 12,000-clone split of run_twinfer.py): unsigned and signed AUPRC / AUPRC x base rate and top-k F1, synthetic and real networks."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", default="both", choices=["synthetic", "real", "both"])
     parser.add_argument("--synthetic_analysis_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/analysis_data")

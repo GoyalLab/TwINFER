@@ -2,8 +2,8 @@
 # Two-state systems of the drift extended figure: z_rho, z_rho_Delta, z_dag and the persistence-adjusted cross-correlation z (z_L columns, 10,000 re-pairing shuffles) of 100 systems per network (two_state_zL_analysis.py, settings two_state_settings.json + drift_settings.json).
 # Array task 0 = A_B (two states), 1 = A_to_B (two states). Compute: two sequential passes over ~1.1 GB archives + ~5 s per system, one core, < 2 GB.
 # Output   : final_figure_data/extended_figures/drift_simulation/analysis_data/z_scores_two_states_<network>.csv
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
@@ -23,7 +23,8 @@ set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONUNBUFFERED=1
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/drift_simulation/analysis_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+cd "$TWINFER_CODE_ROOT/paper_analysis/extended_figures/drift_simulation/analysis_code"
 echo "start $(date) task ${SLURM_ARRAY_TASK_ID}"
 "$PY" -u two_state_zL_analysis.py "${SLURM_ARRAY_TASK_ID}"
 echo "done $(date)"

@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH -A b1042
-#SBATCH -p genomics-himem
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH -N 1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=640G

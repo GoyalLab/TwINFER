@@ -3,7 +3,7 @@
 
 Figure   : extended_figures / comparison_fan_in (plot_code/plot_comparison_fan_in.py), next to the identifying_motifs motifs (fan-out,
            feed-forward loop, regulated mutual) and the causal_direction_inference two-gene networks X -> Y and X <-> Y.
-Data     : final_figure_data/extended_figures/comparison_fan_in/simulation_data/fan_in_12k/fan_in.tar.gz: 100 simulated 12,000-clone systems (job 4251142,
+Data     : final_figure_data/extended_figures/comparison_fan_in/simulation_data/fan_in_12k/fan_in.tar.gz: 100 simulated 12,000-clone systems (made by
            identifying_motifs/simulation_code/simulate_systems.py with extended_figures/comparison_fan_in/simulation_code/fan_in_settings.json; same model as the regulated mutual motif).
            Genes as in identifying_motifs: gene_1 = Z, gene_2 = X, gene_3 = Y.
 Scoring  : the final identifying_motifs analysis, imported unchanged (identifying_motifs/analysis_code/score_motifs.py:
@@ -28,9 +28,8 @@ import pandas as pd
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
 sys.path.insert(0, str(HERE.parents[2] / "identifying_motifs" / "analysis_code"))
-import score_motifs as fig4                 # noqa: E402  identifying_motifs (final code)
+import score_motifs as fig4     # identifying_motifs
 
-# FAN_IN_DIR = os.path.join(PROJECT, "final_figure_data", "identifying_motifs", "simulation_data", "fan_in_12k")   # [2026-12-07 moved to comparison_fan_in]
 FAN_IN_DIR = os.path.join(PROJECT, "final_figure_data", "extended_figures", "comparison_fan_in", "simulation_data", "fan_in_12k")
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "comparison_fan_in", "analysis_data",
                    "twin_cross_correlation_z_scores_fan_in_12k.csv")

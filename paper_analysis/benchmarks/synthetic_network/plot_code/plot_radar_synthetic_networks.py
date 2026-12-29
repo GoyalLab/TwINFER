@@ -1,22 +1,15 @@
-"""Radar plots of TwINFER and the BEELINE methods on the synthetic networks: AUPRC x base rate and top-k F1.
+"""Radar plots of TwINFER and the other methods on the synthetic networks: AUPRC x base rate and top-k F1.
 
-One radar per scheme and metric (schemes t20_all, cross_time and directed) (t20_all = TwINFER |z_U| of one time point vs BEELINE on the same 12,000 cells at 20 h; t1_t20 = TwINFER |twin
-cross-correlation cc| of two time points, 1 h and 20 h, vs BEELINE on the same 12,000 cells). Each axis is a network type (mean over its 3 random networks x 10 simulation replicates, 6000 clones, 20 h after the division; the pure cycles: 1 network x 10 replicates):
-the 5 types of six_gene_random_networks first, then the 16 types of cycle_chain_autoreg_networks, then the 4 pure cycles (cycle_g3 ... cycle_g6) where BEELINE results exist. Undirected edges, every method on the same input.
-  SIGNED radars (--signed): the project's signed AUPRC / top-k F1 (paper_analysis/benchmarks/analysis_code/signed_scoring.py), files radar_signed_<scheme>_<metric>; t20_all: undirected pairs, TwINFER ranks by |z_rho_Delta| and its sign is the sign of z_rho_Delta;
-directed: ordered pairs, TwINFER ranks by |rho_cross| - |rho_s| and its sign is the sign of rho_cross; BEELINE: sign of the weight; all methods are drawn (GENIE3, GRNBoost2, PIDC, SCODE take the sign of the Spearman correlation of the pair).
-DIRECTED radars (--directed_only): scheme cross_time = |rho_cross| alone, scheme directed = |rho_cross| - |rho_s|; every ordered pair (X -> Y) is scored against the directed matrix; TwINFER = |rho_cross| - |rho_s| (absolute values subtracted;
-the directed radars show this new metric only, no |rho_cross| line); BEELINE on the same clone split, a symmetric method ties the two directions.
-AUPRC x base rate: 1.0 (black dashed circle) = a random ranking.   top-k F1: k = number of true edges, 1.0 = perfect.
-Axis names: six_gene_random_networks  "6 genes, <e> edges / All positive | All negative | 50% positive";
-  cycle_chain_autoreg_networks  "<n> genes, <e> edges / Cycle <c> / Autoregulation or No autoregulation". No title (the file name says scheme and metric).
+Each axis is a network type (mean over its networks and simulations). The axes are numbered; synthetic_radar_axes_key.pdf lists the
+network types. AUPRC x base rate: the dashed circle at 1.0 is a random ranking.
+  default          one time point, unordered pairs; TwINFER score |z_rho_Delta|
+  --directed_only  1 h and 20 h, ordered pairs; TwINFER score = z-score of |rho_dag| - |rho_s|
+  --signed         both of the above with the sign of the edge, for the methods whose scores have a sign
 
-PDFs: <output>/radar/<scoring>/ with scoring = unsigned_undirected, cross_time, directed or signed (inferred_networks: directed or cross_time). Default output: <project>/final_plots/benchmarks/<synthetic_network|real_network>.
-Inputs  : <plot_data>/summary_by_type.csv, summary_directed_by_type.csv   (compute_metrics.py)
-Outputs : <plot_data>/synthetic_radar_<scheme>_<metric>.csv (the plotted values), <output>/synthetic_radar_<scheme>_<metric>.pdf (default <project>/final_plots/benchmarks/synthetic_network),
-          metric = auprc_x or topk_f1
-Usage   : source env.sh; python plot_radar_synthetic_networks.py [--plot_data DIR] [--output DIR]
-Requires: numpy, pandas, matplotlib
+Input     <plot_data>/summary_by_type.csv, summary_directed_by_type.csv or summary_signed_by_type.csv
+Output    <plot_data>/synthetic_radar[_signed]_<scheme>_<metric>.csv    plotted values
+          <output>/radar/{unsigned_undirected,directed,signed}/synthetic_radar[_signed]_<scheme>_<metric>.pdf and _legend.pdf
+Example   source env.sh; python plot_radar_synthetic_networks.py --plot_data <plot_data_12k_clones> --directed_only
 """
 # %% Imports
 import argparse
@@ -32,7 +25,6 @@ from matplotlib import font_manager
 
 import twinfer
 from twinfer.utils.paths import get_data_root
-from paper_analysis.benchmarks.plot_code.benchmark_plots import cross_only
 
 # %% Settings
 ROOT = get_data_root().parent
@@ -45,15 +37,13 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "mathtext.fontset": "cm", "axes.labelsize": 18, "axes.titlesize": 20, "xtick.labelsize": 12, "ytick.labelsize": 12,
                      "legend.fontsize": 12})
 
-METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# PEARSON -> SPEARMAN in the colour table below (same colour)
-COLOR = {"TwINFER": "#2a78d6", "TwINFER |rho_cross|": "#8fbbec", "GENIE3": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
+METHODS = ["TwINFER", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
+COLOR = {"TwINFER": "#2a78d6", "GENIE3_JITTER": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
          "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
+LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 METHODS_DIRECTED = METHODS
-SCHEMES = {"t20_all": r"TwINFER $|z_{\rho_{\Delta}}|$",
-           "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$",
-           "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\rho_{s}|$"}   # scheme: legend name of TwINFER
+SCHEMES = {"t20_all": r"TwINFER $|z_{\hat{\rho}_{\Delta}}|$",
+           "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\hat{\rho}_{s}|$"}   # scheme: legend name of TwINFER
 SWEEP = {"grn_n6_e5_pos100_density": "6 genes, 5 edges\nAll positive", "grn_n6_e9_pos100_center": "6 genes, 9 edges\nAll positive",
          "grn_n6_e13_pos100_density": "6 genes, 13 edges\nAll positive", "grn_n6_e9_pos0_sign_ratio": "6 genes, 9 edges\nAll negative",
          "grn_n6_e9_pos50_sign_ratio": "6 genes, 9 edges\n50% positive"}
@@ -89,24 +79,28 @@ FONT = 6                                               # numbers on the axes, va
 
 def folder_of(output, scheme):
     """Output folder of the radar plots of a scheme (created if missing)."""
-    folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"t20_all": "unsigned_undirected", "cross_time": "cross_time", "directed": "directed"}[scheme])
+    folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"t20_all": "unsigned_undirected", "directed": "directed"}[scheme])
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 
 def key_table(order, label, output, plot_data):
-    """The list that goes with the numbered axes: plot_data/synthetic_radar_axes_key.csv and a plain one-page table <output>/radar/synthetic_radar_axes_key.pdf (no colours, no figure)."""
+    """Write the network type of every numbered axis: <plot_data>/synthetic_radar_axes_key.csv and a one-page PDF."""
     rows = pd.DataFrame({"axis": range(1, len(order) + 1), "network_type": order, "name": [label[t].replace("\n", ", ") for t in order]})
     rows.to_csv(Path(plot_data) / "synthetic_radar_axes_key.csv", index=False)
     fig = plt.figure(figsize=(5.2, 0.28 * (len(rows) + 2)))
     fig.text(0.02, 1 - 0.3 / fig.get_figheight(), "Axis", fontsize=9, fontweight="bold", va="top")
-    fig.text(0.12, 1 - 0.3 / fig.get_figheight(), "Network type (mean over the networks of the type and the 10 replicates)", fontsize=9, fontweight="bold", va="top")
+    fig.text(
+        0.12, 1 - 0.3 / fig.get_figheight(), "Network type (mean over the networks of the type and the 10 replicates)", fontsize=9, fontweight="bold", va="top"
+    )
     for k, (n, name) in enumerate(zip(rows.axis, rows.name)):
         y = 1 - (0.3 + 0.28 * (k + 1)) / fig.get_figheight()
         fig.text(0.02, y, str(n), fontsize=9, va="top")
         fig.text(0.12, y, name, fontsize=9, va="top")
     (Path(output) / "radar").mkdir(parents=True, exist_ok=True)
-    fig.savefig(Path(output) / "radar" / "synthetic_radar_axes_key.pdf", format="pdf", bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True)
+    fig.savefig(
+        Path(output) / "radar" / "synthetic_radar_axes_key.pdf", format="pdf", bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True
+    )
     plt.close(fig)
 
 
@@ -116,7 +110,14 @@ def legend_figure(scheme, methods, output):
     handles = [Line2D([], [], color=COLOR[m], lw=1.6 if m == "TwINFER" else 0.8, label=SCHEMES[scheme] if m == "TwINFER" else LABEL.get(m, m)) for m in methods]
     fig = plt.figure(figsize=(2.4, 0.18 * len(methods) + 0.2))
     fig.legend(handles=handles, loc="center", frameon=False, fontsize=FONT, handlelength=2.0)
-    fig.savefig(folder_of(output, scheme) / f"synthetic_{PREFIX}_{scheme}_legend.pdf", format="pdf", bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True)
+    fig.savefig(
+        folder_of(output, scheme) / f"synthetic_{PREFIX}_{scheme}_legend.pdf",
+        format="pdf",
+        bbox_inches="tight",
+        facecolor="none",
+        edgecolor="none",
+        transparent=True,
+    )
     plt.close(fig)
 
 
@@ -160,7 +161,7 @@ def radar(summary, scheme, metric, output, plot_data):
         ax.set_rticks(np.arange(0.2, ymax, 0.2))
     ax.set_rlabel_position(360 - 180 / len(angle))                     # value labels in the gap between the last and the first axis
     ax.set_facecolor("none")
-    for artist in fig.findobj():                                       # no clips / masks (Illustrator-editable PDF)
+    for artist in fig.findobj():                                       # no clipping masks, so the PDF is easy to edit
         if hasattr(artist, "set_clip_on"):
             artist.set_clip_on(False)
     fig.savefig(folder_of(output, scheme) / f"synthetic_{PREFIX}_{scheme}_{metric}.pdf", format="pdf", facecolor="none", edgecolor="none", transparent=True)
@@ -169,11 +170,16 @@ def radar(summary, scheme, metric, output, plot_data):
 
 
 def main():
-    """Command line entry point of the script: radar plots of TwINFER and the BEELINE methods on the synthetic networks: AUPRC x base rate and top-k F1."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "synthetic_network"))
-    parser.add_argument("--signed", action="store_true", help="signed scoring (summary_signed_by_type.csv): schemes t20_all (undirected, sign of z_rho_Delta) and directed (sign of rho_cross); files radar_signed_*")
+    parser.add_argument(
+        "--signed",
+        action="store_true",
+        help="signed scoring (summary_signed_by_type.csv): t20_all (undirected, sign of z_rho_Delta) and directed (sign of rho_dag); "
+        "files radar_signed_*",
+    )
     parser.add_argument("--directed_only", action="store_true", help="only the directed radars (summary_directed_by_type.csv)")
     args = parser.parse_args()
     plot_data, output = Path(args.plot_data), Path(args.output)
@@ -181,16 +187,14 @@ def main():
     if args.signed:
         global PREFIX, METHODS, METHODS_DIRECTED
         PREFIX = "radar_signed"
-        METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)
+        METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # the methods whose scores have a sign
         METHODS_DIRECTED = METHODS
-        SCHEMES["t20_all"] = r"TwINFER $z_{\rho_{\Delta}}$ (signed)"
-        SCHEMES["cross_time"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ (signed)"
-        SCHEMES["directed"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ - $|\rho_{s}|$ (signed)"
+        SCHEMES["t20_all"] = r"TwINFER $z_{\hat{\rho}_{\Delta}}$ (signed)"
+        SCHEMES["directed"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ - $|\hat{\rho}_{s}|$ (signed)"
         summary = pd.read_csv(plot_data / "summary_signed_by_type.csv").rename(columns={"design": "scheme"})
         summary = summary[summary.set.isin(["six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks"])]
-    elif args.directed_only:                                             # directed scoring: summary_directed_by_type.csv (design directed)
-        directed = pd.read_csv(plot_data / "summary_directed_by_type.csv").rename(columns={"design": "scheme"})
-        summary = pd.concat([directed, cross_only(directed).assign(scheme="cross_time")])
+    elif args.directed_only:
+        summary = pd.read_csv(plot_data / "summary_directed_by_type.csv").rename(columns={"design": "scheme"})
     else:
         summary = pd.read_csv(plot_data / "summary_by_type.csv")
     for scheme in [s for s in SCHEMES if s in set(summary.scheme)]:

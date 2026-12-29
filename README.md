@@ -1,7 +1,7 @@
 # TwINFER
 
 TwINFER leverages information from recently divided sister cells, or “twins”, to infer gene regulatory networks: twin information discriminates regulatory from non-regulatory correlations and resolves interaction direction and type (activation/repression). Twin cells, immediately after division, belong to essentially the same state and the initial difference in the gene expression levels between them is minimal. Further, a cell approximates its
-twin cell’s state and gene expression levels immediately after division. These two properties of twin cells enables TwINFER to *account for cell-state heterogeneity* and *infer causal relations*.
+twin cell’s state and gene expression levels immediately after division. These two properties of twin cells enable TwINFER to *account for cell-state heterogeneity* and *infer causal relations*.
 
 This repository contains the `twinfer` Python package, tutorials, and the code behind the figures of the paper. The [website](https://goyallab.github.io/TwINFER/) contains the idea and the math behind the proof and tutorials for different functionalities of the TwINFER package, including using new single-cell RNA sequencing data with lineage tracing.
 
@@ -19,7 +19,7 @@ For a more detailed description and derivation of these scores, please read [`co
 
 Each gene pair is then assigned an inference scenario:
 
-| scenario | $z_\rho$ | $z_s$ | $z_\Delta$ | reading |
+| scenario | $z_\rho$ | $z_{\rho_s}$ | $z_{\rho_\Delta}$ | reading |
 |---|---|---|---|---|
 | 1 no regulation | not significant | | | no correlation |
 | 2 regulation | significant | not significant | | correlation not shared by twins |

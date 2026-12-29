@@ -20,12 +20,11 @@ threshold are the ones the paper states.
     7. within a cell, barcodes under 50% of that cell's top barcode count -> discarded
 """
 # %% Imports
-import os,sys,re,gzip,glob,json,collections
-import numpy as np
+import os,sys,re,gzip,glob,collections
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))      # fig5_paths.py lives in preprocessing_code/
 from fig5_paths import MICHAELS_GEO,MICHAELS_TLB_FASTQ,REBUILD      # noqa: E402
 # %% Settings
-IN=MICHAELS_TLB_FASTQ; OUT=os.path.join(REBUILD,"Michaels_T1T2","clones")      # TLB amplicon FASTQs (raw_data link); the clone table is written to <REBUILD>, not into yscher's folder
+IN=MICHAELS_TLB_FASTQ; OUT=os.path.join(REBUILD,"Michaels_T1T2","clones")      # TLB amplicon FASTQs (raw_data link); the clone table is written to <REBUILD>
 os.makedirs(OUT,exist_ok=True)
 PAT=re.compile(r"AT([ACGT]{4})CT([ACGT]{4})AC([ACGT]{4})TC([ACGT]{4})GT")
 CB_LEN,UMI_LEN=16,12

@@ -1,18 +1,14 @@
-"""Radar plots of TwINFER and the BEELINE methods on the seven real-network simulations: AUPRC x base rate and top-k F1.
+"""Radar plots of TwINFER and the other methods on the seven real networks: AUPRC x base rate and top-k F1.
 
-One radar per design and metric; each axis is a network (mean over the 10 simulation replicates, 12,000 clones, every method on the same simulated data; B cell divided at 200 h, EMT at 600 h, all others at 200 h):
-  same_time   one time point (20 h), UNDIRECTED pairs: TwINFER |z_rho_Delta| of the twin pairs vs BEELINE on the same cells
-  directed    two time points (1 h and 20 h), DIRECTED pairs on the 12,000-clone split 3,000 | 3,000 | 6,000 (see analysis_code/run_twinfer.py): TwINFER |rho_cross| - |rho_s| (absolute values subtracted) vs BEELINE on the same cells
-  cross_time  the same directed pairs, TwINFER = |rho_cross| alone (--directed_only); a symmetric BEELINE method ties the two directions of a pair
-SIGNED radars (--signed): the project's signed AUPRC / top-k F1 (paper_analysis/benchmarks/analysis_code/signed_scoring.py), files radar_signed_<design>_<metric>; the sign of a TwINFER score is the sign of z_rho_Delta (same_time) or of rho_cross
-(directed, cross_time); BEELINE: sign of the weight; all methods are drawn (GENIE3, GRNBoost2, PIDC, SCODE take the sign of the Spearman correlation of the pair).
-AUPRC x base rate: 1.0 (black dashed circle) = a random ranking.   top-k F1: k = number of true edges, 1.0 = perfect. Axis names: the network names. No title (the file name says design and metric).
+Each axis is a network (mean over 10 simulations). AUPRC x base rate: the dashed circle at 1.0 is a random ranking.
+  default          one time point, unordered pairs; TwINFER score |z_rho_Delta|
+  --directed_only  1 h and 20 h, ordered pairs; TwINFER score = z-score of |rho_dag| - |rho_s|
+  --signed         both of the above with the sign of the edge, for the methods whose scores have a sign
 
-PDFs: <output>/radar/<scoring>/ with scoring = unsigned_undirected, cross_time, directed or signed. Default output: <project>/final_plots/benchmarks/real_network.
-Inputs  : <plot_data>/summary_by_network.csv, summary_directed_by_network.csv, summary_signed_by_network.csv   (analysis_code/compute_metrics.py, compute_metrics_signed.py)
-Outputs : <plot_data>/real_radar_<design>_<metric>.csv (the plotted values), <output>/radar/<scoring>/real_radar_<design>_<metric>.pdf, metric = auprc_x or topk_f1
-Usage   : source env.sh; python plot_radar_real_networks.py [--plot_data DIR] [--output DIR] [--directed_only | --signed]
-Requires: numpy, pandas, matplotlib
+Input     <plot_data>/summary_by_network.csv, summary_directed_by_network.csv or summary_signed_by_network.csv
+Output    <plot_data>/real_radar[_signed]_<design>_<metric>.csv    plotted values
+          <output>/radar/{unsigned_undirected,directed,signed}/real_radar[_signed]_<design>_<metric>.pdf and _legend.pdf
+Example   source env.sh; python plot_radar_real_networks.py --directed_only
 """
 # %% Imports
 import argparse
@@ -26,8 +22,8 @@ import pandas as pd
 from matplotlib import font_manager
 
 import twinfer
+from paper_analysis.benchmarks.plot_code import plot_radar_metric_means as mean_radar
 from twinfer.utils.paths import get_data_root
-from paper_analysis.benchmarks.plot_code.benchmark_plots import cross_only
 
 # %% Settings
 ROOT = get_data_root().parent
@@ -42,38 +38,24 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
 
 NETWORKS = ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"]
 NAME = {"B_cell_activation": "B cell activation"}
-METHODS = ["TwINFER", "GENIE3", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-# PEARSON -> SPEARMAN in the colour table below (same colour)
-COLOR = {}
+METHODS = ["TwINFER", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
+COLOR = {}                                             # set by load_mean_metrics_style
 GRADE = []                                             # competitors, weakest first (set by load_mean_metrics_style)
-RANDOM_COLOR, RANDOM_LS = "#8C8C8C", (0, (4, 2))       # random predictor: grey dashed, as in the mean-metrics radar
-LABEL = {"SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2", "TwINFER |rho_cross|": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$"}  # 'SPEARMAN' shown as 'co-expression' in every benchmark plot
-
-
-MEAN_METRICS_PLOT_DATA = {}  # set name -> plot_data folder overriding <final_figure_data>/benchmarks/<set>/plot_data in load_mean_metrics_style (12k-clone synthetic set)
+RANDOM_COLOR, RANDOM_LS = "#8C8C8C", (0, (4, 2))       # random ranking
+LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 
 
 # %% Functions
 def load_mean_metrics_style():
-    """Colours of ../../plot_code/plot_radar_metric_means.py: TwINFER orange, competitors on its blue -> green gradient in the same order
-    (mean over all 8 axes of both sets, one_and_two_time variant, weakest first), so the per-network radars and their legends match the mean-metrics radar."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("plot_radar_metric_means", Path(__file__).resolve().parents[2] / "plot_code" / "plot_radar_metric_means.py")
-    mm = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mm)
-    pooled = 0
-    for name, (_, net_col, sources) in mm.SETS.items():
-        t, _ = mm.means(MEAN_METRICS_PLOT_DATA.get(name, ROOT / "final_figure_data" / "benchmarks" / name / "plot_data"), net_col, sources)
-        pooled = pooled + pd.concat([t["auprc"], t["topk_f1"]], axis=1).mean(axis=1)
-    mm.set_colors(list(pooled.drop(["TwINFER", "Random"]).sort_values().index))
-    COLOR.update(mm.COLOR)
-    GRADE[:] = mm.GRADE
-    print("gradient order (weakest -> strongest):", GRADE)
+    """Use the colours and the order of the methods of the mean radar (plot_radar_metric_means.py)."""
+    COLOR.update(mean_radar.COLOR)
+    GRADE[:] = mean_radar.GRADE
+
+
 # %% Run
 METHODS_DIRECTED = METHODS
-DESIGNS = {"same_time": r"TwINFER $|z_{\rho_{\Delta}}|$",
-           "cross_time": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}|$",
-           "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\rho_{s}|$"}     # design: legend name of TwINFER
+DESIGNS = {"same_time": r"TwINFER $|z_{\hat{\rho}_{\Delta}}|$",
+           "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\hat{\rho}_{s}|$"}     # design: legend name of TwINFER
 PREFIX = "radar"                                       # "radar_signed" with --signed
 METRICS = {"auprc_x": 1.0, "topk_f1": None}          # metric: value of the dashed chance circle (none for top-k F1)
 
@@ -89,7 +71,7 @@ FONT = 6                                               # numbers on the axes, va
 
 def folder_of(output, design):
     """Output folder of the radar plots of a design (created if missing)."""
-    folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"same_time": "unsigned_undirected", "cross_time": "cross_time", "directed": "directed"}[design])
+    folder = Path(output) / "radar" / ("signed" if PREFIX == "radar_signed" else {"same_time": "unsigned_undirected", "directed": "directed"}[design])
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
@@ -102,13 +84,20 @@ def legend_figure(design, methods, output):
     handles.append(Line2D([], [], color=RANDOM_COLOR, lw=0.9, ls=RANDOM_LS, label="Random predictor"))
     fig = plt.figure(figsize=(1.6, 0.18 * len(order) + 0.2))
     fig.legend(handles=handles, loc="center", frameon=False, fontsize=FONT, handlelength=2.0)
-    fig.savefig(folder_of(output, design) / f"real_{PREFIX}_{design}_legend.pdf", format="pdf", bbox_inches="tight", facecolor="none", edgecolor="none", transparent=True)
+    fig.savefig(
+        folder_of(output, design) / f"real_{PREFIX}_{design}_legend.pdf",
+        format="pdf",
+        bbox_inches="tight",
+        facecolor="none",
+        edgecolor="none",
+        transparent=True,
+    )
     plt.close(fig)
 
 
 def radar(summary, design, metric, names, plot_data, output):
     """Radar plot of one metric for a design: one polygon per method across the networks, with the chance level; saves the values and the figure."""
-    twinfer_label, chance = DESIGNS[design], METRICS[metric]
+    chance = METRICS[metric]
     methods = METHODS_DIRECTED if design == "directed" else METHODS
     wide = summary[summary.design == design].pivot(index="network", columns="method", values=metric)[methods].loc[NETWORKS]
     wide.index = [names[n] for n in NETWORKS]
@@ -126,7 +115,7 @@ def radar(summary, design, metric, names, plot_data, output):
     if chance:
         ax.plot(np.linspace(0, 2 * np.pi, 200), np.full(200, chance), color=RANDOM_COLOR, ls=RANDOM_LS, lw=0.9, zorder=4)      # random ranking
     ax.set_xticks(angle)
-    ax.set_xticklabels([n.replace("B cell activation", "B cell\nactivation") for n in wide.index], fontsize=FONT)   # the names of the networks (7 axes: they fit at 230 pt)
+    ax.set_xticklabels([n.replace("B cell activation", "B cell\nactivation") for n in wide.index], fontsize=FONT)
     ax.tick_params(axis="x", pad=4)
     ax.tick_params(axis="y", labelsize=FONT)
     ax.grid(linewidth=0.4)
@@ -140,7 +129,7 @@ def radar(summary, design, metric, names, plot_data, output):
         ax.set_rticks(np.arange(0.2, ymax, 0.2))
     ax.set_rlabel_position(360 - 180 / len(angle))                     # value labels in the gap between the last and the first axis
     ax.set_facecolor("none")
-    for artist in fig.findobj():                                       # no clips / masks (Illustrator-editable PDF)
+    for artist in fig.findobj():                                       # no clipping masks, so the PDF is easy to edit
         if hasattr(artist, "set_clip_on"):
             artist.set_clip_on(False)
     fig.savefig(folder_of(output, design) / f"real_{PREFIX}_{design}_{metric}.pdf", format="pdf", facecolor="none", edgecolor="none", transparent=True)
@@ -149,29 +138,27 @@ def radar(summary, design, metric, names, plot_data, output):
 
 
 def main():
-    """Command line entry point of the script: radar plots of TwINFER and the BEELINE methods on the seven real-network simulations: AUPRC x base rate and top-k F1."""
+    """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))
-    parser.add_argument("--signed", action="store_true", help="signed scoring (summary_signed_by_network.csv): designs same_time (undirected, sign of z_rho_Delta) and directed (sign of rho_cross); files radar_signed_*")
-    parser.add_argument("--directed_only", action="store_true", help="only the directed radars (summary_directed_by_network.csv)")
+    parser.add_argument("--signed", action="store_true", help="signed scoring")
+    parser.add_argument("--directed_only", action="store_true", help="directed scoring")
     args = parser.parse_args()
     Path(args.plot_data).mkdir(parents=True, exist_ok=True)
     Path(args.output).mkdir(parents=True, exist_ok=True)
     if args.signed:
         global PREFIX, METHODS, METHODS_DIRECTED
         PREFIX = "radar_signed"
-        METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # only the methods whose output has a sign (PIDC, GENIE3, GRNBoost2 and SCODE give positive weights only)
+        METHODS = ["TwINFER", "SPEARMAN", "PPCOR", "SCSGL"]                  # the methods whose scores have a sign
         METHODS_DIRECTED = METHODS
-        DESIGNS["same_time"] = r"TwINFER $z_{\rho_{\Delta}}$ (signed)"
-        DESIGNS["cross_time"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ (signed)"
-        DESIGNS["directed"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ - $|\rho_{s}|$ (signed)"
+        DESIGNS["same_time"] = r"TwINFER $z_{\hat{\rho}_{\Delta}}$ (signed)"
+        DESIGNS["directed"] = r"TwINFER $\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}$ - $|\hat{\rho}_{s}|$ (signed)"
         summary = pd.read_csv(Path(args.plot_data) / "summary_signed_by_network.csv")
-        designs = ["same_time", "cross_time", "directed"]
-    elif args.directed_only:                                             # directed scoring: summary_directed_by_network.csv (design cross_12000)
-        directed = pd.read_csv(Path(args.plot_data) / "summary_directed_by_network.csv")
-        summary = pd.concat([directed.assign(design="directed"), cross_only(directed).assign(design="cross_time")])
-        designs = ["directed", "cross_time"]
+        designs = ["same_time", "directed"]
+    elif args.directed_only:
+        summary = pd.read_csv(Path(args.plot_data) / "summary_directed_by_network.csv").assign(design="directed")
+        designs = ["directed"]
     else:
         summary = pd.read_csv(Path(args.plot_data) / "summary_by_network.csv")
         designs = ["same_time"]

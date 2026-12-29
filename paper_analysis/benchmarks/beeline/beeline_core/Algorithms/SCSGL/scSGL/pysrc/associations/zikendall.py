@@ -35,7 +35,6 @@ pcapp = importr("pcaPP")
 
 @numba.njit
 def _calc_kendall(x, y):
-    """Kendall tau-b of ``x`` and ``y`` by explicit pair counting."""
     P = 0
     Q = 0
     T = 0
@@ -51,7 +50,6 @@ def _calc_kendall(x, y):
     return (P-Q)/denominator if denominator > 0 else 0
 
 def _calc_nonzero_kendall(x, y):
-    """Kendall tau of ``x`` and ``y``; 0 for a single sample or a constant vector."""
     n_samples = len(x)
     if n_samples == 1:
         return 0
@@ -63,7 +61,6 @@ def _calc_nonzero_kendall(x, y):
 
 @numba.njit
 def _calc_nonzero_kendall_mat(counts):
-    """Matrix of Kendall taus between the rows of ``counts``, each computed on the samples where both are non-zero."""
     n_vars = counts.shape[0] 
     results = np.eye(n_vars)
     for i in range(n_vars):
@@ -77,7 +74,6 @@ def _calc_nonzero_kendall_mat(counts):
 
 @numba.njit
 def _calc_p(counts):
-    """Matrix of non-zero fractions P(y != 0 | x != 0) between the rows of ``counts``."""
     n_vars = counts.shape[0] 
     results = np.zeros((n_vars, n_vars))
     for i in range(n_vars):
@@ -104,7 +100,6 @@ def _calc_p(counts):
     return results
 
 def _nonzero_kendall(X):
-    """Matrix of Kendall taus between the rows of ``X``, each on the samples where both rows are non-zero."""
     n_samples = X.shape[0]
     result = np.eye(n_samples)
     for i in range(n_samples):
@@ -122,7 +117,6 @@ def _nonzero_kendall(X):
     return result
 
 def calc(counts):
-    """Zero-inflated Kendall association matrix between the rows (genes) of ``counts``."""
     # tau11 = dismay.cor_fk_nz(counts.T)
     tau11 = _nonzero_kendall(counts)
 
@@ -145,11 +139,9 @@ def calc(counts):
 def permutations(counts, k, tau_neg, tau_pos):
     # TODO: Docstring
 
-    """Percentile thresholds of the zero-inflated Kendall association in column-shuffled surrogate data (see utils._permutations)."""
     return utils._permutations(counts, calc, k, tau_neg, tau_pos)
 
 def associations(counts, k):
     # TODO: Docstring
     
-    """Zero-inflated Kendall association values of ``k`` column-shuffled surrogate data sets (see utils._associations)."""
     return utils._associations(counts, calc, k)

@@ -1,16 +1,15 @@
-"""Extended figure drift_simulation (moved here from heterogeneity_vs_regulation/simulation_code, 2026-12-01), drift scenarios: simulate 100 systems of 12,000 clones for A_B and A_to_B and store them as
-<output_dir>/drift_<network>.tar.gz, the layout the analyses read (../analysis_code/drift_simulation_analysis.py and
-heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores_drift.py).
+"""Extended figure drift_simulation, drift scenarios: simulate 100 systems of 12,000 clones for A_B and A_to_B and store them as
+<output_dir>/drift_<network>.tar.gz, the layout that ../analysis_code/drift_simulation_analysis.py reads.
 Separate from the single-state / two-state simulations (simulate_systems.py): every system has its own burn-in.
 
-Model    : the model of simulate_drift_lowhigh_Kramp.py (the 6,000-clone drift set), with 12,000 clones and its own burn-in:
+Model    : 12,000 clones per system, each system with its own burn-in:
            1. burn-in: 12,000 parent cells, k_on = 0.66 for both genes, 1,000 h (same reactions, parameters and fixed K as the drift run).
            2. division: every parent gives two sisters with its final state; clone c follows the low branch if c % 6000 < 3000, else the
               high branch, so each block of 6,000 clones (the analysis takes N <= 6,000 twin pairs from clones 0-5999) is half low, half high.
            3. after division: k_on of both genes goes linearly from 0.66 to 0.12 (low) or 1.66 (high) over tau = 10 h; A_to_B: the Hill
               constant K of gene_1 -> gene_2 follows the live mean of the branch every 0.05 h. Twins are followed for 48 h, sampled hourly.
 Output   : member columns = those of the drift set (cell_id, time_step, gene columns, clone_id, replicate, state).
-Settings : drift_settings.json in this folder. Nothing is read from the environment except the SLURM array index.
+Settings : drift_settings.json in this folder. Its paths use TWINFER_PROJECT_ROOT (set by env.sh).
 Run      : sbatch run_simulate_drift_12k_systems.sbatch; by hand: python simulate_drift_12k_systems.py <task>.
 Steps    : see paper_analysis/simulate_and_compress.py.
 Requires : the twinfer package, numba, pandas.
@@ -39,11 +38,11 @@ def simulate_system(c, k, raw):
     from datetime import datetime
     from twinfer.simulation.gillespie_drift import (
         read_input_matrix, generate_reaction_network_from_matrix, generate_initial_state_from_genes, assign_parameters_to_genes,
-        add_interaction_terms, setup_gillespie_params_from_reactions, make_lowmid_mid_update, gillespie_simulation_all_cells,
+        add_interaction_terms, setup_gillespie_params_from_reactions, gillespie_simulation_all_cells,
         gillespie_meanfield_K_all_cells, convert_samples_to_df)
     net, matrix = NETWORKS[c]
     n_cells = int(SETTINGS["n_cells"])
-    # ---- reactions and parameters (as in simulate_drift_lowhigh_Kramp.py)
+    # ---- reactions and parameters
     n_genes, conn = read_input_matrix(os.path.join(SETTINGS["input_dir"], matrix))
     reactions_df, gene_list = generate_reaction_network_from_matrix(conn)
     init_states = generate_initial_state_from_genes(gene_list)
@@ -79,14 +78,9 @@ def simulate_system(c, k, raw):
         pop = np.concatenate([fin.T, fin.T], axis=1)                   # sister 1 of every clone, then sister 2
         factor = K_ON[name] / K_ON["burnin"]
         flags = np.zeros(2 * len(ids), dtype=np.int64)
-        if live_K:
-            out = gillespie_meanfield_K_all_cells(update_prop, update_matrix, pop, rep_time, flags, np.asarray(k_on_idx, dtype=np.int64),
-                                                  int(reg_idx), int(g1p), int(g2i), float(k_add_e), 1.0, float(hill_n), float(factor),
-                                                  float(BURNIN_HOURS), float(TAU), float(BURNIN_HOURS), float(DT_K))
-        else:
-            upd = make_lowmid_mid_update(update_prop, k_on_idx, reg_idx, g1p, g2i, k_add_e, 1.0, hill_n, kon_factor_final=factor,
-                                         t_start=BURNIN_HOURS, tau=TAU, t_offset=BURNIN_HOURS)
-            out = gillespie_simulation_all_cells(upd, update_matrix, pop, rep_time, flags)
+        out = gillespie_meanfield_K_all_cells(update_prop, update_matrix, pop, rep_time, flags, np.asarray(k_on_idx, dtype=np.int64),
+                                              int(reg_idx), int(g1p), int(g2i), float(k_add_e), 1.0, float(hill_n), float(factor),
+                                              float(BURNIN_HOURS), float(TAU), float(BURNIN_HOURS), float(DT_K))
         outs.append(out)
         clone_ids.append(np.tile(ids, 2))
         sisters.append(np.repeat([1, 2], len(ids)))

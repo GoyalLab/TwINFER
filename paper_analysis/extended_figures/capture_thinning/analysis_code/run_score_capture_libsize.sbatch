@@ -1,10 +1,10 @@
 #!/bin/bash
 # Library-size normalisation (log1p CP10k with M background UMIs) of the cell-level capture factor, Figure 2 (score_capture_libsize.py):
 # 9 conditions (none + cell_cv0.3 and both_p0.5_cv0.3 x M in network-only, 200, 1000, 5000) on the stored 12,000-clone systems.
-# Compute  : the 2026-11-22 scoring of the three figures took about 1.5 min on 32 cores; 9 conditions: the 12-condition run (4252417) took 14 min.
+# Compute  : about 15 min on 32 cores (the 12 conditions of score_capture_thinning.py took 14 min).
 # Output   : $TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/
-#SBATCH --account=p32655
-#SBATCH --partition=short
+#SBATCH --account=your_account
+#SBATCH --partition=your_partition
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
@@ -22,7 +22,8 @@ fi
 set -euo pipefail
 PY="${TWINFER_PYTHON:?export TWINFER_PYTHON (or source env.sh) first}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONUNBUFFERED=1
-cd $TWINFER_PROJECT_ROOT/code/TwINFER/paper_analysis/extended_figures/capture_thinning/analysis_code
+export TWINFER_CODE_ROOT="${TWINFER_CODE_ROOT:-$TWINFER_PROJECT_ROOT/code/TwINFER}"        # the repository (set by env.sh)
+cd "$TWINFER_CODE_ROOT/paper_analysis/extended_figures/capture_thinning/analysis_code"
 echo "start $(date)"
 "$PY" -u score_capture_libsize.py --jobs 32
 echo "done $(date)"

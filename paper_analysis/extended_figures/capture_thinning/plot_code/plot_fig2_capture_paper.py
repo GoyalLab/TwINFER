@@ -22,18 +22,18 @@ import pathlib
 
 import matplotlib
 matplotlib.use("Agg")                                                   # draw to files only
-import matplotlib.pyplot as plt                                         # noqa: E402
-import pandas as pd                                                     # noqa: E402
-from matplotlib import hatch as mhatch                                  # noqa: E402
-from matplotlib.lines import Line2D                                     # noqa: E402
-from matplotlib.patches import Patch                                    # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib import hatch as mhatch
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.transforms import ScaledTranslation, blended_transform_factory
 
 from paper_analysis.plot_helpers import figure_style as fs
 from paper_analysis.plot_helpers.figure_style import content_box, pdf_width
 fs.illustrator_style({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6, "axes.linewidth": 0.5, "xtick.major.width": 0.5, "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2, "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "axes.labelpad": 2, "lines.linewidth": 0.5, "patch.linewidth": 0.5, "hatch.linewidth": 0.5})
 
-mhatch.SmallFilledCircles.size = 0.06  # (user) smaller dots in the "...." hatch (matplotlib default 0.1)
+mhatch.SmallFilledCircles.size = 0.06  # smaller dots in the "...." hatch (matplotlib default 0.1)
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(pathlib.Path(__file__).resolve().parents[6]))
 LINE_PT, WIDTH_PT, AXES_H_PT = 0.5, 178, 90                             # 3 PDFs + 2 gaps of 3 pt = a 540 pt row
 THRESHOLD, N_TWINS = 1.96, 3000
@@ -45,7 +45,7 @@ GROUPS = ["1 state", "1 state", "2 states", "2 states"]
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]
 # conditions: (file suffix, legend text, box style)
 CONDITIONS = [("none", "no thinning", "open"),
-              ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "dashed"),  # dashed outline (user: dots unreadable in short boxes)
+              ("both_p0.5_cv0.3", "cell factor + p 0.5, raw", "dashed"),  # dashed outline (dots are unreadable in short boxes)
               ("both_p0.5_cv0.3_lib1000", "+ CP10k (1,000 UMIs)", "hatched")]
 DASH = (0, (2, 1))  # dash pattern of the raw-count boxes (2 pt on, 1 pt off)
 OFFSETS, BOX_W = [-0.27, 0.0, 0.27], 0.22                               # box positions around each scenario centre
@@ -76,13 +76,13 @@ data.melt(id_vars=["scenario", "condition", "rep"], var_name="statistic", value_
 
 
 def style_box(box, i, colour, kind):
-    """Box i: open = unfilled in the scenario colour; filled = solid colour, white median; hatched = white with colour hatching."""
+    """Box i: open = unfilled in the scenario colour; dashed = the same with a dashed outline; dotted / hatched = white with colour dots / hatching."""
     patch = box["boxes"][i]
     patch.set_edgecolor(colour)
     patch.set_linewidth(LINE_PT)
     if kind == "open":
         patch.set_facecolor("none")
-    elif kind == "dashed":  # (user) dashed outline instead of the dotted hatch
+    elif kind == "dashed":  # unfilled with a dashed outline
         patch.set_facecolor("none")
     elif kind == "dotted":
         patch.set_facecolor("white")                                    # opaque fill so the hatch shows in the PDF
@@ -90,7 +90,6 @@ def style_box(box, i, colour, kind):
     else:
         patch.set_facecolor("white")                                    # opaque fill so the hatch shows in the PDF
         patch.set_hatch("//////")
-    # box["medians"][i].set_color("white" if kind == "filled" else colour)
     box["medians"][i].set_color(colour)
     box["medians"][i].set_linewidth(LINE_PT)
     for line in box["whiskers"][2 * i:2 * i + 2] + box["caps"][2 * i:2 * i + 2]:
@@ -134,8 +133,6 @@ for column, ylabel, pdf_name in STATS:
     ax.spines[["top", "right"]].set_visible(False)
     if column == LEGEND_IN:                                             # condition key in grey, above the axes
         handles = [Patch(facecolor="none", edgecolor="0.3", linewidth=LINE_PT),
-                   # Patch(facecolor="0.3", edgecolor="0.3", linewidth=LINE_PT),
-                   # Patch(facecolor="white", edgecolor="0.3", hatch="........", linewidth=LINE_PT),
                    Patch(facecolor="none", edgecolor="0.3", linestyle=DASH, linewidth=LINE_PT),
                    Patch(facecolor="white", edgecolor="0.3", hatch="//////", linewidth=LINE_PT)]
         ax.legend(handles, [c[1] for c in CONDITIONS], loc="lower left", bbox_to_anchor=(0, 1.02), ncol=1, frameon=False,
