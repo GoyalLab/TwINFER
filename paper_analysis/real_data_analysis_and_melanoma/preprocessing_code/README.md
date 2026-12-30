@@ -6,42 +6,41 @@ and what they produce.
 
 | Dataset | System | Raw data | Folder |
 |---|---|---|---|
-| FM01, FM06 | WM989 melanoma cells, FateMap barcodes (FM01: treated with vemurafenib; FM06: untreated) | GEO GSE233766 + FateMap lineage-barcode tables | `FateMap_FM01_FM06_Watermelon/` |
-| Watermelon naive / lag / late | T47D breast cancer cells, Watermelon barcodes | Cell Ranger output + barcode table [accession to add] | `FateMap_FM01_FM06_Watermelon/` |
-| hESC endoderm T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `../../hesc_data_analysis/preprocessing_code/` (the two earlier builds are archived: `_archive/hpsc_older_dataset_20261207`) |
-| LARRY day 2 / 4 / 6 | mouse LSK cells in vitro (Weinreb et al. 2020) | GEO GSE140802 (library zips + barcode FASTQ) | `LARRY/` |
-| CellTag3 day 2.5 / 5.0 | mouse cells, CellTag-multi | GEO GSM6681127-GSM6681135 + the authors' clone tables | `CellTag3/` |
-| Michaels T1 / T2 | human T-cell progenitors (Michaels et al. 2024) | GEO GSE248549 + TLB amplicon FASTQs (SRA SRR26941209-12, -15, -16, -19, -20) | `Michaels_T1T2/` |
-| DTT mouse embryo | E13.5 embryo, DNA Typewriter tree (Yu et al.) | GEO GSE341627 + github.com/shendurelab/dtt-mouse | `DTT_mouse/` |
-| PeTrace | mouse embryos E7.5-E10.0 (E9.5 used) | Zenodo record 23088914 | `PeTrace/` |
-| SpaceBar | melanoma xenograft sections, spatial barcodes | the authors' cell x gene tables [reference to add] | `SpaceBar/` |
+| Melanoma, treated and untreated | WM989 cells, FateMap barcodes, with or without vemurafenib (FM01 / FM06 in GEO) | GEO GSE233766 + FateMap lineage-barcode tables | `melanoma_treated_untreated/` |
+| Breast cancer, naive / lag / late | T47D cells, Watermelon barcodes | Cell Ranger output + barcode table (singletCode study, Zhang, Melzer et al. 2024, Cell Genomics, doi 10.1016/j.xgen.2024.100592; data: figshare, doi 10.6084/m9.figshare.25478680) | `breast_cancer/` |
+| hESC endoderm T0 / T15 | human pluripotent stem cells, endoderm differentiation | sequencing run of this study [accession to add] | `../../hesc_data_analysis/preprocessing_code/` |
+| LARRY day 2 / 4 / 6 | mouse LSK cells in vitro (Weinreb et al. 2020) | GEO GSE140802 (library zips + barcode FASTQ) | `mouse_LSK_larry/` |
+| CellTag day 2.5 / 5.0 | mouse LSK cells, CellTag-multi | GEO GSM6681127-GSM6681135 + the authors' clone tables | `mouse_LSK_celltag/` |
+| T cells T1 / T2 | human T-cell progenitors (Michaels et al. 2024) | GEO GSE248549 + TLB amplicon FASTQs (SRA SRR26941209-12, -15, -16, -19, -20) | `t_cell/` |
+| Mouse embryo, DNA Typewriter | E13.5 embryo, DNA Typewriter tree (Yu et al.) | GEO GSE341627 + github.com/shendurelab/dtt-mouse | `mouse_embryo_dna_typewriter/` |
+| Mouse embryo, PEtracer | mouse embryos E7.5-E10.0 (E9.5 used) | Zenodo record 23088914 | `mouse_embryo_petrace/` |
+| Melanoma xenograft | melanoma xenograft sections, spatial barcodes | cell x gene tables provided by the authors (Kinsler et al., Nature Methods, doi 10.1038/s41592-025-02968-w) | `melanoma_xenograft_spatial/` |
 
 ## Setup
 1. Python: the twinfer environment (`package/environment.yml`, then `pip install -e package/`; it includes scanpy, anndata and singletCode).
    Extra tools for some datasets only: Cell Ranger and bcl-convert (hESC, only to start from the sequencer output), starcode (hESC barcodes),
-   python 3.10 with igraph < 0.10 (CellTag3 clone repair).
+   python 3.10 with igraph < 0.10 (CellTag; `mouse_LSK_celltag/environment_celltag_py310.yml`).
 2. Put the raw data in one folder with the sub-folder names below (links are fine) and tell the scripts where it is: either
-   `export FIG5_RAW_DATA=/path/to/raw_data`, or `export TWINFER_PROJECT_ROOT=/path/to/project` with the data in
-   `<project>/final_figure_data/real_data_analysis_and_melanoma/raw_data`. All paths are defined in `fig5_paths.py`.
+   `export REAL_DATA_RAW=/path/to/raw_data`, or `export TWINFER_PROJECT_ROOT=/path/to/project` with the data in
+   `<project>/final_figure_data/real_data_analysis_and_melanoma/raw_data`. All paths are defined in `real_data_paths.py`.
 
    | Sub-folder of raw_data | Content |
    |---|---|
-   | `FateMap_GEO_and_barcode_tables` | GSE233766 matrices, `Processed_FM01_.../<FM>/step*StarcodeShavedReads.txt`, Goyal et al. cluster labels |
-   | `Watermelon_cellranger_and_barcodes` | `T47D-<stage>-<rep>/` Cell Ranger output, `Watermelon_barcode_cellID_UMIcounts.csv` |
+   | `FateMap_GEO_and_barcode_tables` | GSE233766 matrices, `Processed_FM01_.../<FM>/step*StarcodeShavedReads.txt` |
+   | `Watermelon_cellranger_and_barcodes` | `T47D-<stage>-<replicate>/` Cell Ranger output, `Watermelon_barcode_cellID_UMIcounts.csv` |
    | `LARRY_authors_zips_and_barcode_fastq` + `LARRY_published_LSK_d2_d4_d6.h5ad` | the 15 library zips, the barcode FASTQ, the published annotated object |
    | `CellTag3_GEO_copy` | the 9 Cell Ranger h5 files, `all_samples.csv`, the authors' master clone table |
    | `Michaels_GEO`, `Michaels_TLB_fastq` | GEO matrices; TLB amplicon FASTQs |
    | `DTT_GEO_GSE341627`, `DTT_authors_repo_tree` | GEO matrices; the dtt-mouse repository (tree, support data) |
    | `PeTrace_zenodo_23088914`, `SpaceBar_authors_tables` | the authors' files |
-3. Outputs go to `FIG5_REBUILD_DIR` (default `<figure>/analysis_data/preprocessing_rebuild/`), one sub-folder per dataset.
+3. Outputs go to `REAL_DATA_REBUILD` (default `<figure>/analysis_data/preprocessing_rebuild/`), one sub-folder per dataset.
 
 ## Running
 Each folder has a launcher (`run_*.sbatch` for SLURM; it can also be run with `bash`). Submit with an explicit log file, e.g.
-`sbatch -o logs/%x_%j.out FateMap_FM01_FM06_Watermelon/run_rebuild_fullsheet.sbatch`. Order within a dataset is given in its README;
-datasets are independent of each other (LARRY's stage-2 script lives in `FateMap_FM01_FM06_Watermelon/rebuild_corrected_downstream.py`).
-`h5ad_identity.py` compares two `.h5ad` files element by element (used by the launchers to check a rebuild against a reference file).
+`sbatch -o logs/%x_%j.out melanoma_treated_untreated/run_call_clones_and_filter_cells.sbatch`. Order within a dataset is given in its README;
+datasets are independent of each other. `shared_functions.py` holds the steps used by several datasets (loading counts, clone calling, cell filters).
 
 ## Known limitations
-- Michaels clone labels: the clone-graph step depends on Python's hash seed, so a rerun gives about the same clones (1,359-1,372 vs 1,371) but not identical ids.
-- PeTrace and SpaceBar start from the authors' processed objects (no raw reads are processed here).
+- T-cell clones: a rerun gives about the same clones as the table used in the figure, with other clone names (see `t_cell/README.md`).
+- PEtracer and SpaceBar start from the authors' processed objects (no raw reads are processed here).
 - Cell Ranger needs the 10x GRCh38-2024-A reference (`CELLRANGER_REF`).

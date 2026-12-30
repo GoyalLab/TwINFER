@@ -17,15 +17,15 @@ shared-regulator correlation from a real link (feed-forward, mutual).
 
 | Folder | Script | Does |
 |---|---|---|
-| `simulation_code/` | `simulation_settings.json` | the settings to edit: input folder, output folder, clones per system, systems per motif, systems per SLURM task, workers and cores |
+| `simulation_code/` | `simulation_settings.json` | the settings to edit: input folder, output folder, clones per replicate, replicates per motif, replicates per SLURM task, workers and cores |
 | | `simulation_configs.py` | the model of the three motifs: parameter row 0 for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model |
-| | `simulate_systems.py`, `run_simulate_systems.sbatch` | 100 systems of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
-| `analysis_code/` | `score_motifs.py` | z-scores and cross-time correlations of the three gene pairs of every motif and system → `analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv` |
+| | `simulate_systems.py`, `run_simulate_systems.sbatch` | 100 replicates of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
+| `analysis_code/` | `score_motifs.py` | z-scores and twin cross-correlations of the three gene pairs of every motif and replicate → `analysis_data/twin_cross_correlation_z_scores_motifs.csv` |
 | | `twin_cross_correlation_z_scores_motifs.py` | motifs and settings used by the script above |
-| `plot_code/` | `plot_z_scores_motifs.py` | `z_rho_t2`, `z_rho_s_t2`, `z_rho_delta_t2`, `z_dagger`, `z_rho_cross_minus_rho_s`, `z_direction_and_sign`, `z_rho_and_direction_XY`, `z_rho_and_direction_XY_two_panels`, `rho_t2`, `rho_s_t2`, `rho_delta_t2` |
-| | `plot_cross_correlation_scores_motifs.py` | `rho_cross`, `rho_cross_minus_rho_s` |
+| `plot_code/` | `plot_z_scores_motifs.py` | `z_rho_t2`, `z_rho_s_t2`, `z_rho_Delta_t2`, `z_rho_dag`, `z_rho_dag_minus_rho_s`, `z_rho_dag_minus_rho_s_signed`, `z_rho_and_z_rho_dag_minus_rho_s_XY`, `z_rho_and_z_rho_dag_minus_rho_s_XY_two_panels`, `rho_t2`, `rho_s_t2`, `rho_Delta_t2` |
+| | `plot_cross_correlation_scores_motifs.py` | `rho_dag`, `rho_dag_minus_rho_s` |
 
-Every plot script also writes the plotted values to `plot_data/12k_clones/`.
+Every plot script also writes the plotted values to `plot_data/`.
 
 ## Data
 
@@ -33,15 +33,9 @@ Under `$TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/`:
 
 | Folder | Content |
 |---|---|
-| `simulation_data/merged_12k/<motif>.tar.gz` | the stored 12,000-clone systems of the figure. Fan-out: 100 systems, each = two 6,000-clone simulations (system p = replicates 2p and 2p + 1). Feed-forward and mutual: 50 such systems (0-49) |
-| `simulation_data/motifs_12k_clones/` | feed-forward and mutual systems 50-99: 12,000-clone simulations |
-| `simulation_data/fan_out_6k/`, `feed_forward_mutual_regulation_6k/` | the 6,000-clone simulations the merged systems were made from |
+| `simulation_data/<motif>.tar.gz` | 100 replicates of 12,000 clones per motif |
 | `analysis_data/` | the analysis table |
-| `plot_data/12k_clones/` | the plotted values |
-
-A new run of `simulation_code/` writes all 100 systems of each motif into `<motif>.tar.gz`. The analysis reads a system from the archive
-when it is there; for the stored data it reads feed-forward and mutual systems 50-99 from `motifs_12k_clones/`. Which case applies is
-decided from the archive's manifest.
+| `plot_data/` | the plotted values |
 
 ## Requirements
 
@@ -56,7 +50,7 @@ decided from the archive's manifest.
 source env.sh
 PA=paper_analysis/identifying_motifs
 
-# 1. table (100 systems per motif); this overwrites the stored table
+# 1. table (100 replicates per motif); this overwrites the stored table
 $TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8
 
 # 2. plots
@@ -75,9 +69,9 @@ PA=paper_analysis/identifying_motifs
 # 1. simulations (settings: simulation_code/simulation_settings.json; account and partition: the #SBATCH lines)
 sbatch $PA/simulation_code/run_simulate_systems.sbatch
 
-# 2. table; --merged-dir is the output_dir of the settings
+# 2. table; --simulation-dir is the output_dir of the settings
 $TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8 \
-    --merged-dir $TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/simulation_data_regenerated/merged_12k
+    --simulation-dir $TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/simulation_data_regenerated
 
 # 3. plots: as in the quick start
 ```
@@ -86,7 +80,7 @@ $TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8 \
 
 The analysis uses the same design as causal_direction_inference:
 - t1 = 1 h, t2 = 20 h;
-- clone split 1 : 1 : 2 (3,000 twin pairs at t1, 3,000 at t2, 6,000 cross pairs), seed 101010 + system;
+- clone split 1 : 1 : 2 (3,000 twin pairs at t1, 3,000 at t2, 6,000 cross pairs), seed 101010 + replicate;
 - `exact` variance;
 - call threshold |z| > 1.96 without multiple-testing correction.
-- direction score `z_rho_dag_minus_rho_s`: (|ρ̂†| − |ρ̂s|) / its jackknife standard error (one clone left out at a time), ρ̂s at t2.
+- `z_rho_dag_minus_rho_s`: (|ρ̂†| − |ρ̂s|) / its jackknife standard error (one clone left out at a time), ρ̂s at t2.

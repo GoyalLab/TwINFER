@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Direction test of every pair that needs one: the TF pairs and the stand-in pairs that pass Stage I with h > 0 in both genes.
 
-Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over the M cross-time clones.
+Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over the M clones measured at both times.
            rho_dag(x -> y) = mean z(x) z'(y);   L = mean e z'(y), e = z(x) - k z(y), k = rho_s(x, y) / h(y) at 0 h (twin cells).
            p(rho_dag): two-sided, re-pairing of the 0 h and 15 h clones (20,000 shuffles; pairs with a count <= 10 get 200,000 more).
            p(L): larger of the re-pairing p (k fixed) and the normal p with var(L) = var(e) var(z') / (M - 1) + rho_dag(y -> y)^2 var(k),
@@ -10,8 +10,8 @@ Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over th
 Chunks   : the pairs are split by regulator into direction_chunks parts; the shuffles do not depend on the pairs, so the split does not change any value.
 Inputs   : tf_pairs.py and standins.py outputs, h5ad, preprocessing/.
 Outputs  : analysis_data/inference/direction/chunk<NN>.csv.gz;  --combine -> direction/direction_all_pairs.csv.gz
-Usage    : python direction_test.py --chunk I   (I = 0 .. direction_chunks - 1)    |    python direction_test.py --combine
-           python direction_test.py --pair-file FILE --out FILE   (any list with columns x, y)
+Usage    : python3 direction_test.py --chunk I   (I = 0 .. direction_chunks - 1)    |    python3 direction_test.py --combine
+           python3 direction_test.py --pair-file FILE --out FILE   (any list with columns x, y)
 Requires : about 8 GB and 30 minutes per chunk."""
 # %% Imports
 import argparse, time

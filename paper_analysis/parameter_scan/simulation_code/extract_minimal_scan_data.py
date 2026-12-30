@@ -8,8 +8,8 @@ Output : <output_dir>/df_row_*.csv.gz with time steps 1 and 20 (--timepoints) an
            gene_1_protein, gene_2_protein       the choice of the two-state pairs (make_two_state_pairs.py)
          Without output_dir: a folder next to this script named after the network in the file names.
 Size   : about 23 MB -> 0.23 MB per simulation
-Run    : python extract_minimal_scan_data.py <input_dir> <output_dir>
-         python extract_minimal_scan_data.py <input_dir> --check      inspects one file and writes nothing
+Run    : python3 extract_minimal_scan_data.py <input_dir> <output_dir>
+         python3 extract_minimal_scan_data.py <input_dir> --check      inspects one file and writes nothing
          Files that are already written are skipped, so a stopped run can be started again.
 """
 # %% Imports
@@ -26,7 +26,7 @@ KEEP = ["clone_id", "replicate", "time_step",
 
 
 # longest names first, so that the file-name search finds the right network
-TOPOLOGIES = ["A_and_B", "A_rep_B", "A_to_B", "A_B"]
+TOPOLOGIES = ["X_and_Y", "X_rep_Y", "X_to_Y", "X_Y"]
 
 
 # %% Functions
@@ -139,7 +139,7 @@ def main():
                      f"  first file: {os.path.basename(files[0])}\n"
                      f"  expected one of {', '.join(TOPOLOGIES)} embedded as _<TYPE>_ in the name\n"
                      f"Give the output folder explicitly:\n"
-                     f"    python3 {os.path.basename(__file__)} '{a.input_dir}' '{here}/A_B'")
+                     f"    python3 {os.path.basename(__file__)} '{a.input_dir}' '{here}/X_Y'")
         a.output_dir = os.path.join(here, topo)
         print(f"topology '{topo}' read from the filenames -> {a.output_dir}")
 

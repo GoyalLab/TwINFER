@@ -6,11 +6,13 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from twinfer.inference.analytical_z_scores import twin_stats
 from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, infer_with_twinfer, sister_arrays
 from twinfer.inference.numerical_z_scores import bootstrap_null_rho_s, bootstrap_rho_s
 from twinfer.simulation.sample_cells import sample_cells_once
+from twinfer.utils.ranked_edges import pair_directions, ranked_edge_lists
 
 from .common import GENES, example_twins
 
@@ -30,12 +32,12 @@ class TestOneTimePoint(unittest.TestCase):
     def test_same_as_twin_stats(self):
         _, sisters = sister_arrays(self.table, GENES, 20)
         stats = twin_stats(sisters[GENES[0]], sisters[GENES[1]])
-        for name in Z_SCORES + ["rho", "rho_s", "rho_Delta", "n_eff", "n_shuffles"]:
+        for name in Z_SCORES + ["rho", "rho_s", "rho_Delta", "p_rho_Delta"]:
             self.assertAlmostEqual(self.row[name], stats[name], places=9, msg=name)
 
     def test_numerical_agrees_with_analytical(self):
         numerical = infer_with_twinfer(self.table, GENES, time_points=[20], method="numerical", n_draws=1000).iloc[0]
-        for name in ["sigma_rho", "sigma_rho_s", "sigma_D"]:
+        for name in ["sigma_rho", "sigma_rho_s", "sigma_rho_Delta"]:
             # With 1000 draws a standard deviation is known to about 2 %.
             self.assertAlmostEqual(numerical[name] / self.row[name], 1, delta=0.1, msg=name)
         self.assertEqual(numerical.inference_scenario, 2)
@@ -52,8 +54,9 @@ class TestOneTimePoint(unittest.TestCase):
     def test_few_clones_use_shuffles(self):
         few = self.table[self.table.clone_id.isin(self.table.clone_id.unique()[:15])]
         row = infer_with_twinfer(few, GENES, time_points=[20]).iloc[0]
-        self.assertGreater(row.n_shuffles, 0)
-        self.assertEqual(self.row.n_shuffles, 0)
+        normal = lambda r: 2 * norm.sf(abs(r.z_rho_Delta))
+        self.assertNotAlmostEqual(row.p_rho_Delta, normal(row), places=6)
+        self.assertAlmostEqual(self.row.p_rho_Delta, normal(self.row), places=12)
 
     def test_pairs_of_regulators_and_targets(self):
         genes = [c for c in self.table if c.startswith("gene_") and c.endswith(("_mRNA", "_A"))]
@@ -97,17 +100,31 @@ class TestTwoTimePoints(unittest.TestCase):
     def setUpClass(cls):
         cls.table = example_twins()
         cls.cells = sample_cells_once(cls.table, [1, 20])
-        cls.row = infer_with_twinfer(cls.cells, GENES, time_points=[1, 20], n_permutations=200).iloc[0]
+        cls.row = infer_with_twinfer(cls.cells, GENES, time_points=[1, 20]).iloc[0]
 
     def test_finds_the_direction(self):
-        self.assertGreater(self.row.z_dag_xy, 5)
+        self.assertGreater(self.row.z_rho_dag_xy, 5)
         self.assertGreater(self.row.z_rho_dag_minus_rho_s_xy, 5)
-        self.assertGreater(self.row.delta, 0)
-        self.assertLess(self.row.p_delta, 0.05)
+        self.assertLess(self.row.z_rho_dag_minus_rho_s_yx, 1.96)
+
+    def test_ranked_directions(self):
+        result = self.row.to_frame().T.infer_objects()
+        for time in (None, 1, 20):
+            self.assertIn("z_rho_dag", ranked_edge_lists(result, time=time, significant_rho_only=False))
+        ranked = ranked_edge_lists(result)["z_rho_dag"].iloc[0]
+        self.assertEqual((ranked.source, ranked.target, ranked.directed), (GENES[0], GENES[1], True))
+        with self.assertRaisesRegex(ValueError, "not a time point"):
+            ranked_edge_lists(result, time=5)
+
+    def test_rule_for_the_direction(self):
+        # Scenario 2 uses z_rho_dag; with a shared state (scenario 3) the correlation must exceed rho_s.
+        self.assertEqual(pair_directions(8, 7, 5, -1, 2), [(True, 8, True), (False, 7, True)])
+        self.assertEqual(pair_directions(8, 7, 5, -1, 3), [(True, 8, True)])
+        self.assertEqual(pair_directions(8, 7, 0, -1, 3), [(True, 8, False)])
 
     def test_numerical_agrees_with_analytical(self):
-        numerical = infer_with_twinfer(self.cells, GENES, time_points=[1, 20], n_permutations=200, method="numerical", n_draws=500).iloc[0]
-        for name in ["sigma_rho_ta", "sigma_rho_s_tb", "sigma_D_tb", "sigma_dag_xy", "sigma_dag_yx"]:
+        numerical = infer_with_twinfer(self.cells, GENES, time_points=[1, 20], method="numerical", n_draws=500).iloc[0]
+        for name in ["sigma_rho_t1", "sigma_rho_s_t2", "sigma_rho_Delta_t2", "sigma_rho_dag_xy", "sigma_rho_dag_yx"]:
             self.assertAlmostEqual(numerical[name] / self.row[name], 1, delta=0.15, msg=name)
         self.assertEqual(numerical.z_rho_dag_minus_rho_s_xy, self.row.z_rho_dag_minus_rho_s_xy)
 

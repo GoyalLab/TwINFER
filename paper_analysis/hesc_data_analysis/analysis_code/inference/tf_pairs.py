@@ -6,7 +6,7 @@ Stage I      : Spearman rho and z_rho at 15 h over every cell with a clone; a pa
 Twin scores  : for the passing pairs, z_rho_s (shared part) and z_rho_Delta (unshared part) at 15 h, twin cells only, package defaults.
 Inputs       : preprocessing/ (clone_labels.csv, chip_atlas_tf_gene_edges.tsv), h5ad.
 Outputs      : analysis_data/inference/{gene_heritability.csv, tf_stage1_pairs.csv.gz}
-Usage        : python tf_pairs.py [--edges FILE] [--out FOLDER]      Runtime: about 5 minutes, < 4 GB."""
+Usage        : python3 tf_pairs.py [--edges FILE] [--out FOLDER]      Runtime: about 5 minutes, < 4 GB."""
 # %% Imports
 import argparse
 from pathlib import Path
@@ -23,7 +23,7 @@ if __name__ == "__main__":
     h0, h15 = d.heritability("T0"), d.heritability("T15")
     pd.DataFrame({"h0": h0, "h15": h15}).rename_axis("gene").to_csv(a.out / "gene_heritability.csv")
     e = d.edges(a.edges)
-    print(len(d.genes), "universe genes |", {t: len(c) for t, c in d.clone.items()}, "cells |", len(d.cross), "cross-time clones |", len(e), "ChIP edges", flush=True)
+    print(len(d.genes), "universe genes |", {t: len(c) for t, c in d.clone.items()}, "cells |", len(d.cross), "clones at both times |", len(e), "ChIP edges", flush=True)
     rho, z = np.empty(len(e)), np.empty(len(e))
     for x, ix in e.groupby("x").indices.items():
         s = ALL_CELLS(d.X["T15"][:, [d.u[x]]].astype(float), d.X["T15"][:, d.u[e.y.values[ix]].values].astype(float), d.clone["T15"], keys=["rho", "z_rho"])

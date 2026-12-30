@@ -12,7 +12,7 @@ Input    : final_figure_data/extended_figures/effect_time_twin_correlation/analy
 Plot data: final_figure_data/extended_figures/effect_time_twin_correlation/plot_data/twin_correlations_over_time_plot_data.csv
            (scenario, statistic, time_step, median, q25, q75, n_replicates)
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines.
-Usage    : python plot_twin_correlations_over_time.py
+Usage    : python3 plot_twin_correlations_over_time.py
 """
 import os
 import pathlib
@@ -37,12 +37,12 @@ IN_CSV = os.path.join(DATA, "analysis_data", "twin_correlations_over_time.csv")
 PLOT_DATA = os.path.join(DATA, "plot_data", "twin_correlations_over_time_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_twin_correlation")
 
-SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_B (two states)"]
-COLOURS = {"A_B (single state)": "#bc2462", "A_to_B (single state)": "#754c29", "A_B (two states)": "#ee8d39"}   # heterogeneity_vs_regulation colours
-NAMES = {"A_B (single state)": "X, Y", "A_to_B (single state)": r"X$\!\rightarrow\!$Y", "A_B (two states)": "X, Y, 2 states"}
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_Y (two states)"]
+COLOURS = {"X_Y (single state)": "#bc2462", "X_to_Y (single state)": "#754c29", "X_Y (two states)": "#ee8d39"}   # heterogeneity_vs_regulation colours
+NAMES = {"X_Y (single state)": "X, Y", "X_to_Y (single state)": r"X$\!\rightarrow\!$Y", "X_Y (two states)": "X, Y, 2 states"}
 STATISTICS = [("rho", "-", r"$\hat{\rho}$"), ("rho_s", (0, (3, 1.5)), r"$\hat{\rho}_s$"), ("rho_Delta", (0, (1, 1.2)), r"$\hat{\rho}_\Delta$")]   # column, style, symbol
 BAND_ALPHA = 0.18
-FILE_TAG = {"A_B (single state)": "X_Y", "A_to_B (single state)": "X_to_Y", "A_B (two states)": "X_Y_two_states"}
+FILE_TAG = {"X_Y (single state)": "X_Y", "X_to_Y (single state)": "X_to_Y", "X_Y (two states)": "X_Y_two_states"}
 # layout (points): the size of the other extended plots
 PT = 1 / 72
 PANEL_W, PANEL_H, LEGEND_H = 234.0, 189.0, 16.0

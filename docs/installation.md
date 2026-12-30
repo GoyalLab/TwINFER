@@ -28,14 +28,14 @@ from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
 from twinfer.simulation.sample_cells import sample_cells_once
 
 # Simulated twin pairs (12,000 clones, gene 1 activates gene 2): one row per cell and time point (1 and 20 hours after division)
-table = pd.read_csv("simulation_example_output_data/A_to_B_12000_clones_1h_20h.csv.gz")
+table = pd.read_csv("simulation_example_output_data/X_to_Y_1h_20h.csv.gz")
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 
 result_one_time = infer_with_twinfer(table, genes, time_points=[20])          # z_rho, z_rho_s, z_rho_Delta, inference_scenario per gene pair
 
 # Two time points: every cell can be measured only once, so first choose the measured cells of the simulation
 measured_cells = sample_cells_once(table, time_points=[1, 20])
-result_two_times = infer_with_twinfer(measured_cells, genes, time_points=[1, 20])   # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
+result_two_times = infer_with_twinfer(measured_cells, genes, time_points=[1, 20])   # adds the twin cross-correlation (z_rho_dag_xy, z_rho_dag_yx)
 
 # Real data: one row per cell with clone_id and normalised expression; clones of any size
 # result_real = infer_with_twinfer(cells, genes)                         # or regulators=[...], targets=[...]

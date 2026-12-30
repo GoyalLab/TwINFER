@@ -8,7 +8,7 @@ Each axis is a network (mean over 10 simulations). AUPRC x base rate: the dashed
 Input     <plot_data>/summary_by_network.csv, summary_directed_by_network.csv or summary_signed_by_network.csv
 Output    <plot_data>/real_radar[_signed]_<design>_<metric>.csv    plotted values
           <output>/radar/{unsigned_undirected,directed,signed}/real_radar[_signed]_<design>_<metric>.pdf and _legend.pdf
-Example   source env.sh; python plot_radar_real_networks.py --directed_only
+Example   source env.sh; python3 plot_radar_real_networks.py --directed_only
 """
 # %% Imports
 import argparse

@@ -36,14 +36,14 @@ bash environments/build_beeline_envs.sh                    # once
 Put the paths of the environments and of the data in `settings.json`. Then
 
 ```bash
-python run_other_methods.py settings.json list             # show the tasks
-python run_other_methods.py settings.json 0                # run the first one
+python3 run_other_methods.py settings.json list             # show the tasks
+python3 run_other_methods.py settings.json 0                # run the first one
 ```
 
 with the python named `beeline_python` in the settings, or submit all tasks as described in `run_other_methods.sbatch`. Finished results are skipped, so a stopped task can be submitted again. A method that fails is named at the end of the log.
 
-Input: `<input_dir>/<network>/GroundTruthNetwork.csv` and `<input_dir>/<network>/simrep<k>/{ExpressionData.csv, PseudoTime.csv}`, written by the `build_beeline_inputs.py` scripts of the synthetic and real networks.
-Output: `<output_dir>/<network>/simrep<k>/<METHOD>/rankedEdges.csv`.
+Input: `<input_dir>/<network>/GroundTruthNetwork.csv` and `<input_dir>/<network>/replicate<k>/{ExpressionData.csv, PseudoTime.csv}`, written by the `build_beeline_inputs.py` scripts of the synthetic and real networks.
+Output: `<output_dir>/<network>/replicate<k>/<METHOD>/rankedEdges.csv`.
 
 ## Changes to BEELINE
 

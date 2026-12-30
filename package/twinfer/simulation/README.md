@@ -4,7 +4,7 @@ Stochastic simulation (Gillespie algorithm) of gene expression on a regulatory n
 
 | Module | Simulates |
 |---|---|
-| `gillespie_simulations.py` | The standard simulation. Run from the command line (`python -m twinfer.simulation.gillespie_simulations --help`) or call `process_param_set`. |
+| `gillespie_simulations.py` | The standard simulation. Run from the command line (`python3 -m twinfer.simulation.gillespie_simulations --help`) or call `process_param_set`. |
 | `gillespie_drift.py` | The same for two genes (no edge or gene_1 -> gene_2) whose promoter activation rates (k_on) ramp linearly after division, half of the clones to a low and half to a high level. K follows the current mean protein. |
 | `sample_cells.py` | Not a simulation: `sample_cells_once` keeps one measurement per cell for an analysis with two time points, as in an experiment. |
 | `pulse_and_oscillation_variants/` | Two variants of the standard simulation, see below. |
@@ -30,4 +30,4 @@ The folder [`pulse_and_oscillation_variants/`](pulse_and_oscillation_variants/) 
 | `gillespie_oscillations.py` | The transcription rate of every gene oscillates with a period of 38 h. The cells can share one phase or not (`phi_scenario`), twins can be shifted at the division (`dephase_twins`), and cells can divide at different times (`async_division`). The parameter sheet needs a column `A`, the amplitude of each gene. |
 | `common.py` | Steps used by both. |
 
-Call `process_param_set(rows, label, base_config)`, or put the settings and `rows_to_use` in a JSON file and run `python -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_pulse settings.json`. The settings of each variant are listed in the docstring of its `process_param_set`.
+Call `process_param_set(rows, label, base_config)`, or put the settings and `rows_to_use` in a JSON file and run `python3 -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_pulse settings.json`. The settings of each variant are listed in the docstring of its `process_param_set`.

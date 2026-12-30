@@ -10,7 +10,7 @@ Design  : the same edges, scores, direction vote and tie rule as top_k_vs_standi
           "all"       read from top_k_vs_standins_plot_data.csv (K = all edges of the list), written by top_k_vs_standins.py.
 Inputs  : final_figure_data/hesc_data_analysis/input_folder (hesc_data_analysis/analysis_code/link_inputs.py); top_k_vs_standins_plot_data.csv (for "all").
 Output  : final_figure_data/extended_figures/varying_top_k_hesc/plot_data/top_k_curve_vs_standins_plot_data.csv (method, kind, K, tf_first_fraction)
-Usage   : python top_k_curve_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
+Usage   : python3 top_k_curve_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
 Requires: numpy, pandas.      Runtime: a few minutes, about 2 GB."""
 import os, sys
 from pathlib import Path

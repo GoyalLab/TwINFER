@@ -5,7 +5,7 @@
     "n_clones          : clones = twin pairs = cells before the division.   burnin_hours : hours simulated before the division, long enough for steady state.",
     "twin_hours, twin_resolution_hours : how long the sisters are followed, and how often they are saved.   threads : cores per simulation."
   ],
-  "output_root": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations_12k_clones",
+  "output_root": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/network_configurations",
   "sets": ["cycle_chain_autoreg_networks", "cycle_networks", "six_gene_random_networks"],
   "cycle_sizes": [6, 5, 4, 3],
   "n_replicates": 10,

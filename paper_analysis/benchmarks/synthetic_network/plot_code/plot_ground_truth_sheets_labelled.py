@@ -4,7 +4,7 @@ Blue arrowhead = activation, red bar = repression, loop = autoregulation.
 
 Input     <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
 Output    <output>/ground_truth_sheets_labelled/synthetic_ground_truth_labelled_all_networks.pdf
-Example   source env.sh; python plot_ground_truth_sheets_labelled.py --size_pt 130 --label_pt 9
+Example   source env.sh; python3 plot_ground_truth_sheets_labelled.py --size_pt 130 --label_pt 9
 """
 # %% Imports
 import argparse
@@ -82,14 +82,14 @@ def main():
     read = lambda sub, stem: pd.read_csv(inp / sub / f"{stem}.txt", header=None).to_numpy()
     out = Path(args.output) / "ground_truth_sheets_labelled"
     out.mkdir(parents=True, exist_ok=True)
-    reps, rep_names = [0, 1, 2], ["network 1", "network 2", "network 3"]
+    networks, network_names = [0, 1, 2], ["network 1", "network 2", "network 3"]
     with PdfPages(out / "synthetic_ground_truth_labelled_all_networks.pdf") as pdf:
-        page(pdf, reps, list(big.SWEEP), lambda r, c: read("six_gene_random_networks", f"{c}_rep{r}"), list(big.SWEEP.values()), rep_names, args)
+        page(pdf, networks, list(big.SWEEP), lambda r, c: read("six_gene_random_networks", f"{c}_network{r}"), list(big.SWEEP.values()), network_names, args)
         types = big.mixed_types(inp / "cycle_chain_autoreg_networks")
         for prefix, block in big.BLOCKS:
             keys = sorted((k for k in types if types[k].startswith(prefix + "_")), key=lambda k: (k[2], k[3]))
             names = [f"{block}\n{k[2]}-gene cycle\n" + ("Autoregulation" if k[3] else "No autoregulation") for k in keys]
-            page(pdf, reps, keys, lambda r, c: read("cycle_chain_autoreg_networks", f"{types[c]}_rep{r}"), names, rep_names, args)
+            page(pdf, networks, keys, lambda r, c: read("cycle_chain_autoreg_networks", f"{types[c]}_network{r}"), names, network_names, args)
         page(pdf, [0], [3, 4, 5, 6], lambda r, c: read("cycle_networks", f"cycle_g{c}"), [f"{g}-gene cycle" for g in (3, 4, 5, 6)], None, args)
     print(out / "synthetic_ground_truth_labelled_all_networks.pdf")
 

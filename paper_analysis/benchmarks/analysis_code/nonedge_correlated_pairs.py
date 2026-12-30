@@ -15,7 +15,7 @@ Output (in <plot_data>, with the ending _oneclone for --one_per_clone)
     nonedge_correlated_runs_<set>.csv        counts per run
 Example
     source env.sh
-    python nonedge_correlated_pairs.py --set real --one_per_clone
+    python3 nonedge_correlated_pairs.py --set real --one_per_clone
 The synthetic networks are run with ../synthetic_network/analysis_code/run_analysis.py nonedge.
 """
 # %% Imports
@@ -104,7 +104,7 @@ def main():
     ap.add_argument(
         "--one_per_clone", action="store_true", help="Spearman on one cell per clone (the first sister): independent cells; outputs get the suffix _oneclone"
     )
-    ap.add_argument("--synthetic_inputs", default=None, help="BEELINE inputs <scheme>/<set>/<network>/simrep<k>/ (default as compute_spearman_baseline.py)")
+    ap.add_argument("--synthetic_inputs", default=None, help="BEELINE inputs <scheme>/<set>/<network>/replicate<k>/ (default as compute_spearman_baseline.py)")
     ap.add_argument("--synthetic_analysis_data", default=None, help="folder with beeline_output/ (default as compute_spearman_baseline.py)")
     ap.add_argument(
         "--synthetic_plot_data",
@@ -121,30 +121,30 @@ def main():
         if args.set not in (name, "both"):
             continue
         groups = pd.read_csv(groups_csv)
-        by_run = {k: v for k, v in groups.groupby(["set", "network", "rep"])}
+        by_run = {k: v for k, v in groups.groupby(["set", "network", "replicate"])}
         rows, tested, missing, allp = [], [], 0, []
         sfx = '_oneclone' if args.one_per_clone else ''
         for expr, out in runs():
             if name == "real":
                 if out.parts[-3] != "same_time":
                     continue                                              # one-time-point runs only
-                net, rep = out.parent.name, int(out.name.replace("simrep", ""))
-                key = ("real", net, rep)
+                net, replicate = out.parent.name, int(out.name.replace("replicate", ""))
+                key = ("real", net, replicate)
             else:
                 if out.parts[-4] != "t20_all":
                     continue
-                key = (out.parts[-3], out.parts[-2], int(out.name.replace("simrep", "")))
+                key = (out.parts[-3], out.parts[-2], int(out.name.replace("replicate", "")))
             if key not in by_run or not expr.exists():
                 missing += 1
                 continue
             sel, g = run_table(by_run[key], expr, out, args.alpha, args.one_per_clone)
-            allp.append(g.assign(rep=key[2]))
+            allp.append(g.assign(replicate=key[2]))
             rows.append(sel)
             tested.append(
                 dict(
                     set=key[0],
                     network=key[1],
-                    rep=key[2],
+                    replicate=key[2],
                     n_pairs=len(g),
                     n_edges=int(g.edge.sum()),
                     n_correlated=int(g.correlated.sum()),

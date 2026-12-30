@@ -5,7 +5,7 @@ TwINFER calls (21 TF -> target + 1 target -> TF, BH 0.1), and dashed horizontal 
 Figure   : final_plots/extended_figures/varying_top_k_hesc/top_k_curve.pdf and .png (Illustrator-editable: Arial, fonttype 42, no clips, transparent). No stand-ins.
 Input    : final_figure_data/extended_figures/varying_top_k_hesc/plot_data/top_k_curve_vs_standins_plot_data.csv, written by analysis_code/top_k_curve_vs_standins.py
            (rows kind = "TF pairs" are plotted; the stand-in rows of the table are not); no analysis here.
-Usage    : python plot_top_k_curve.py [plot_data.csv] [output.pdf]      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
+Usage    : python3 plot_top_k_curve.py [plot_data.csv] [output.pdf]      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
 Requires : pandas, matplotlib.      Runtime: seconds."""
 import glob, os, sys
 from pathlib import Path

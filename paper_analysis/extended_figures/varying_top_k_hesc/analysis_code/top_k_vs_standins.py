@@ -11,7 +11,7 @@ Design  : the analysis of hesc_data_analysis/analysis_code/direction_vs_standins
 Inputs  : final_figure_data/hesc_data_analysis/input_folder (made by hesc_data_analysis/analysis_code/link_inputs.py).
 Outputs : final_figure_data/extended_figures/varying_top_k_hesc/plot_data/top_k_vs_standins_plot_data.csv
           final_figure_data/extended_figures/varying_top_k_hesc/analysis_data/top_k_vs_standins_per_draw.csv
-Usage   : python top_k_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
+Usage   : python3 top_k_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else six levels above the code folder.
 Requires: numpy, pandas.      Runtime: a few minutes, about 3 GB (only the top 1000 edges per stand-in gene are kept, plus totals for "all")."""
 import os, sys
 from pathlib import Path

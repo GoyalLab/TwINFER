@@ -1,10 +1,10 @@
 """z-scores of every system of the parameter scan (single-state simulations and two-state systems).
 
-Makes  : one row per system with z_rho, z_rho_s, z_rho_Delta; with --direction also the cross-time correlations and z-scores (rho_dag_xy, z_dag_xy, ...)
+Makes  : one row per system with z_rho, z_rho_s, z_rho_Delta; with --direction also the twin cross-correlations and z-scores (rho_dag_xy, z_rho_dag_xy, ...)
 Input  : simulation_data/parameter_scan_complete/<network>/df_row_*.csv.gz  single-state systems, one file of 6,000 twin pairs per parameter set
          simulation_data/parameter_scan_minimal/<network>/                 the files named in the pair lists
          input_folder/two_state_pairs_<network>.csv                        pairs of simulations that form the two-state systems
-         Networks: A_B (no link), A_to_B (1 -> 2), A_and_B (1 <-> 2), A_rep_B (1 -| 2).
+         Networks: X_Y (no link), X_to_Y (1 -> 2), X_and_Y (1 <-> 2), X_rep_Y (1 -| 2).
 Output : analysis_data/twin_covariance_decomposition_z_scores[_random_pairs][_<N>_twins][_direction].csv, named after the options.
          A system in which a gene has no variance gets empty statistics.
 Design : a two-state system = 3,000 twin pairs of file1 + 3,000 of file2.
@@ -13,10 +13,10 @@ Design : a two-state system = 3,000 twin pairs of file1 + 3,000 of file2.
                         z-scores are among them
          --break-twins  random-pair control: the second sister is taken from another clone (fixed permutation, seed 12345)
 Run    : the figure uses
-         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction
-         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --break-twins
-         python twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction --break-twins
-         further options: [--topologies A_B ...] [--jobs 8] [--limit n (first n systems, for testing)] [--simulation-dir DIR] [--pairs-dir DIR] [--out CSV]
+         python3 twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction
+         python3 twin_covariance_decomposition_z_scores.py --n-twins 3000 --break-twins
+         python3 twin_covariance_decomposition_z_scores.py --n-twins 3000 --direction --break-twins
+         further options: [--topologies X_Y ...] [--jobs 8] [--limit n (first n systems, for testing)] [--simulation-dir DIR] [--pairs-dir DIR] [--out CSV]
          About 8 CPU hours for the 200,000 systems.
 """
 # %% Imports
@@ -31,16 +31,16 @@ import pandas as pd
 
 from twinfer.inference.analytical_z_scores import average_rank, twin_stats
 from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
-from twinfer.inference.numerical_z_scores import corrected_cross_jackknife
+from twinfer.inference.numerical_z_scores import twin_cross_correlation_jackknife_twin_pairs
 
 # %% Settings
-TOPOLOGIES = ["A_B", "A_to_B", "A_and_B", "A_rep_B"]
+TOPOLOGIES = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y"]
 TIME_STEP = 20
 BREAK_TWINS = False                 # set from --break-twins in main(); inherited by the worker processes
 SEED_BREAK = 12345
-# twin subset and cross-time direction (set from --n-twins / --direction in main(); inherited by the worker processes)
+# twin subset and twin cross-correlation (set from --n-twins / --direction in main(); inherited by the worker processes)
 N_TWINS = None                      # twin pairs at t2 used for z_rho, z_rho_s, z_rho_Delta (None = all clones)
-DIRECTION = False                   # also z_dag_xy, z_dag_yx from ALL clones (one sister at T1, the other at TIME_STEP)
+DIRECTION = False                   # also z_rho_dag_xy, z_rho_dag_yx from ALL clones (one sister at T1, the other at TIME_STEP)
 T1 = 1
 SEED_TWINS, SEED_DIRECTION = 101010, 202020
 VARIANCE = "exact"  # variance of the z-scores (--variance: exact / normal_approximation); set in main(), inherited by the workers
@@ -62,8 +62,8 @@ def read_sisters(path):
 
 
 def direction_stats(data):
-    """Cross-time correlations of ALL clones of the system: one sister (chosen at random, seed SEED_DIRECTION) measured at t1 and the
-    other at t2. rho_dag_xy = Spearman(X at t1, Y at t2), rho_dag_yx = Spearman(Y at t1, X at t2), z_dag = rho_dag * sqrt(N_cross - 1)."""
+    """Twin cross-correlations of ALL clones of the system: one sister (chosen at random, seed SEED_DIRECTION) measured at t1 and the
+    other at t2. rho_dag_xy = Spearman(X at t1, Y at t2), rho_dag_yx = Spearman(Y at t1, X at t2), z_rho_dag = rho_dag * sqrt(N_cross - 1)."""
     x1, y1, x2, y2 = data[(GENES[0], "t1")], data[(GENES[1], "t1")], data[GENES[0]], data[GENES[1]]
     n = len(x1)
     first = np.random.RandomState(SEED_DIRECTION).randint(0, 2, n)            # sister measured at t1 (0 or 1); the other one at t2
@@ -75,13 +75,13 @@ def direction_stats(data):
     for d, (u, v) in {"xy": (a["x"], b["y"]), "yx": (a["y"], b["x"])}.items():
         r = np.corrcoef(average_rank(u), average_rank(v))[0, 1] if np.std(u) > 0 and np.std(v) > 0 else np.nan
         if VARIANCE == "exact":  # exact re-pairing SD (standardised ranks): 1 / sqrt(n - 1)
-            out[f"rho_dag_{d}"], out[f"sigma_dag_{d}"], out[f"z_dag_{d}"] = r, 1 / np.sqrt(n - 1), r * np.sqrt(n - 1)
+            out[f"rho_dag_{d}"], out[f"sigma_rho_dag_{d}"], out[f"z_rho_dag_{d}"] = r, 1 / np.sqrt(n - 1), r * np.sqrt(n - 1)
         else:
-            out[f"rho_dag_{d}"], out[f"z_dag_{d}"] = r, r * np.sqrt(n - 1)
+            out[f"rho_dag_{d}"], out[f"z_rho_dag_{d}"] = r, r * np.sqrt(n - 1)
     if VARIANCE == "exact":
         keep = twin_keep(n)
         twins, twin_partner = paired_twins(twin_subset(data))
-        out.update(corrected_cross_jackknife(
+        out.update(twin_cross_correlation_jackknife_twin_pairs(
             rows, np.column_stack((a["x"], a["y"])), np.column_stack((b["x"], b["y"])),
             keep, twins, cross_partner=partner if BREAK_TWINS else None, twin_partner=twin_partner))
     return out
@@ -115,7 +115,7 @@ def derangement(n, seed):
 
 
 def paired_twins(data):
-    """Use the same late pairs for the observed statistic and every deletion."""
+    """Use the same pairs at t2 for the observed statistic and every deletion."""
     twins = np.stack([data[g] for g in GENES], axis=2)
     permutation = None
     if BREAK_TWINS:
@@ -127,7 +127,8 @@ def paired_twins(data):
 def stats_of(data):
     """Single-time statistics of the selected pairs at t2."""
     twins, _ = paired_twins(data)
-    return twin_stats(twins[:, :, 0], twins[:, :, 1], VARIANCE)
+    stats = twin_stats(twins[:, :, 0], twins[:, :, 1], VARIANCE)
+    return {k: v for k, v in stats.items() if k not in ("n_eff", "n_shuffles")}
 
 
 def single_state(job):
@@ -135,7 +136,7 @@ def single_state(job):
     topology, path = job
     name = os.path.basename(path)
     row = dict(topology=topology, system="single_state", set_id=int(re.match(r"df_row_(\d+)_", name).group(1)) // 3, file1=name, file2="")
-    clones, data = read_sisters(path)
+    _, data = read_sisters(path)
     twins = twin_subset(data)
     return {**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(data) if DIRECTION else {})}
 
@@ -145,12 +146,12 @@ def two_state(job):
     topology, path1, path2 = job
     name1, name2 = os.path.basename(path1), os.path.basename(path2)
     clones1, data1 = read_sisters(path1)
-    clones2, data2 = read_sisters(path2)
+    _, data2 = read_sisters(path2)
     half = len(clones1) // 2                                    # lower half of the clone ids from file1, upper half from file2
-    merged = {k: np.vstack([data1[k][:half], data2[k][half:]]) for k in data1}
+    combined = {k: np.vstack([data1[k][:half], data2[k][half:]]) for k in data1}
     row = dict(topology=topology, system="two_state", set_id=-1, file1=name1, file2=name2)
-    twins = twin_subset(merged)
-    return {**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(merged) if DIRECTION else {})}
+    twins = twin_subset(combined)
+    return {**row, "N": len(twins[GENES[0]]), **stats_of(twins), **(direction_stats(combined) if DIRECTION else {})}
 
 
 def safe(function, job):
@@ -180,7 +181,7 @@ if __name__ == "__main__":
     ap.add_argument("--pairs-dir", default=os.path.join(figure_data, "input_folder"))
     ap.add_argument("--out", default=None, help="default analysis_data/twin_covariance_decomposition_z_scores[_random_pairs].csv")
     ap.add_argument("--n-twins", type=int, default=None, help="twin pairs at t2 for the twin z-scores (default all 6,000)")
-    ap.add_argument("--direction", action="store_true", help="also the cross-time z-scores z_dag_xy, z_dag_yx from all clones")
+    ap.add_argument("--direction", action="store_true", help="also the twin cross-correlation z-scores z_rho_dag_xy, z_rho_dag_yx from all clones")
     ap.add_argument("--variance", default="exact", choices=["exact", "normal_approximation"], help="standard deviations of the z-scores (twinfer variance option; exact = package default)")
     args = ap.parse_args()
     VARIANCE = args.variance

@@ -5,13 +5,13 @@ The scenarios are those of `twinfer.inference.covariance_decomposition_z_scores.
 A pair is a true edge if either gene regulates the other in the network the data were simulated from. Self-regulation is ignored.
 
 Input
-    <analysis_data>/twinfer_scores/{t20_all/<set>, same_time/<network>}/<network>_rep<k>.csv    written by run_twinfer.py
+    <analysis_data>/twinfer_scores/{t20_all/<set>, same_time/<network>}/<network>_replicate<k>.csv    written by run_twinfer.py
     the true networks: input_folder/<set>/<network>.txt (synthetic), GroundTruthNetwork.csv next to the simulations (real)
 Output
     <plot_data>/pair_scenarios.csv    one row per network, replicate and gene pair; read by nonedge_correlated_pairs.py
 Example
     source env.sh
-    python pair_scenarios.py --set synthetic
+    python3 pair_scenarios.py --set synthetic
 """
 # %% Imports
 import argparse
@@ -25,7 +25,7 @@ from twinfer.utils.paths import get_data_root
 # %% Settings
 BENCHMARKS = get_data_root().parent / "final_figure_data" / "benchmarks"
 SYNTHETIC, REAL = BENCHMARKS / "synthetic_network", BENCHMARKS / "real_network"
-SIMULATIONS = REAL / "simulation_data" / "real_networks_rule_model_ssa_or_12k"
+SIMULATIONS = REAL / "simulation_data" / "real_networks"
 Z_SCORES = ["z_rho", "z_rho_s", "z_rho_Delta"]
 
 
@@ -45,18 +45,18 @@ def real_edges(network):
 def pair_table(kind):
     """One row per gene pair of every run of the "synthetic" or "real" networks: z-scores, scenario and whether it is a true edge."""
     scores = (
-        SYNTHETIC / "analysis_data_12k_clones" / "twinfer_scores" / "t20_all"
+        SYNTHETIC / "analysis_data" / "twinfer_scores" / "t20_all"
         if kind == "synthetic"
         else REAL / "analysis_data" / "twinfer_scores" / "same_time"
     )
     edges, tables = {}, []
     for file in sorted(scores.glob("*/*.csv")):
-        network, replicate = file.stem.rsplit("_rep", 1)
+        network, replicate = file.stem.rsplit("_replicate", 1)
         network_set = file.parent.name if kind == "synthetic" else "real"
         if network not in edges:
             edges[network] = synthetic_edges(network_set, network) if kind == "synthetic" else real_edges(network)
         table = pd.read_csv(file)[["gene_1", "gene_2"] + Z_SCORES]
-        table.insert(0, "rep", int(replicate))
+        table.insert(0, "replicate", int(replicate))
         table.insert(0, "network", network)
         table.insert(0, "set", network_set)
         table["edge"] = [frozenset(pair) in edges[network] for pair in zip(table.gene_1, table.gene_2)]
@@ -72,7 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("--set", default="both", choices=["synthetic", "real", "both"])
     parser.add_argument("--output", type=Path, help="folder of the table (default: the plot data folder of the set)")
     args = parser.parse_args()
-    for kind, plot_data in (("synthetic", SYNTHETIC / "plot_data_12k_clones"), ("real", REAL / "plot_data")):
+    for kind, plot_data in (("synthetic", SYNTHETIC / "plot_data"), ("real", REAL / "plot_data")):
         if args.set in (kind, "both"):
             result = pair_table(kind)
             result.to_csv((args.output or plot_data) / "pair_scenarios.csv", index=False)

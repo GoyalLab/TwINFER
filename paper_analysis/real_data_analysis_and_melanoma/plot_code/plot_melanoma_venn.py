@@ -2,15 +2,15 @@
 """Venn diagram of the top-1000 co-expression, shared and unshared TF-target pair lists, vemurafenib-treated and untreated melanoma (Figure 4).
 
 Figure   : real_data_analysis_and_melanoma (Figure 4).
-Produces : venn_top1000_fm01_fm06_160pt_zrho_v3_common_genefilter_pct.pdf (+ .png), 160 pt wide. Two area-proportional three-circle Venn
+Produces : melanoma_venn_top1000.pdf (+ .png), 160 pt wide. Two area-proportional three-circle Venn
            diagrams side by side (vemurafenib-treated, untreated): co-expression |z_rho| (blue), shared |z_rho_s| (orange), unshared
            |z_rho_Delta| (yellow). Every circle is one list of 1000 pairs, so the label of a region is its pairs as % of one list; no outlines.
-Input    : plot_data/melanoma_venn_regions.csv (analysis_code/melanoma_tf_enrichment_gsea/build_pair_lists.py): columns dataset, region
+Input    : plot_data/melanoma_venn_regions.csv (analysis_code/melanoma_tf_gene_pairs/select_top_pairs_and_tf_enrichment.py): columns dataset, region
            (in co-expression, shared, unshared as 0/1, e.g. "110"), pairs. No analysis is done here; the circle layout is fitted to the counts.
 Layout   : circle areas proportional to the list sizes; the three centre distances are fitted (least squares on a grid, Nelder-Mead) so that the
            seven region areas approach the pair counts; each label sits at the innermost point of its region.
 Style    : Illustrator-editable (Arial + Computer Modern math, fonttype 42, no clips/masks, transparent PDF).
-Usage    : python plot_melanoma_venn.py [--plot-data-dir DIR] [--out-dir DIR]
+Usage    : python3 plot_melanoma_venn.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas, scipy.
 """
 # %% Imports
@@ -34,7 +34,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 N = 1000                                                  # pairs per list
-PANELS = (("FM01", "vemurafenib-treated"), ("FM06", "untreated"))
+PANELS = (("treated", "vemurafenib-treated"), ("untreated", "untreated"))
 COL = ["#2b83ba", "#fdae61", "#ffffbf"]                   # circle fill: co-expression, shared, unshared (order of the region code)
 TXT = ["#2b83ba", "#fdae61", "#c4b100"]                   # key text colours (darker yellow so that it is readable)
 NAMES = [r"co-expression ($|z_{\hat{\rho}}|$)", r"shared ($|z_{\hat{\rho}_{s}}|$)", r"unshared ($|z_{\hat{\rho}_{\Delta}}|$)"]
@@ -151,7 +151,7 @@ if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()
     ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data"))
-    ap.add_argument("--out-dir", default=os.path.join(ROOT, "final_plots", "real_data_analysis_and_melanoma", "tf_enrichment_fm01_fm06"))
+    ap.add_argument("--out-dir", default=os.path.join(ROOT, "final_plots", "real_data_analysis_and_melanoma", "melanoma_top_pairs"))
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     regions = pd.read_csv(os.path.join(args.plot_data_dir, "melanoma_venn_regions.csv"), dtype={"region": str})
@@ -197,7 +197,7 @@ if __name__ == "__main__":
     for art in fig.findobj():
         if hasattr(art, "set_clip_on"):
             art.set_clip_on(False)
-    out = os.path.join(args.out_dir, "venn_top1000_fm01_fm06_160pt_zrho_v3_common_genefilter_pct.pdf")
+    out = os.path.join(args.out_dir, "melanoma_venn_top1000.pdf")
     fig.savefig(out, format="pdf", facecolor="none", edgecolor="none", transparent=True, bbox_inches="tight", pad_inches=0)
     fig.savefig(out.replace(".pdf", ".png"), dpi=200, facecolor="white", bbox_inches="tight", pad_inches=0)
     print("wrote", out)

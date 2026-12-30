@@ -5,7 +5,7 @@
 A is the amplitude of the gene (column "A" of the parameter file). The phase belongs to the cell and is shared by its genes. Everything else is
 the simulation of `gillespie_simulations`.
 
-Run : python -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_oscillations settings.json
+Run : python3 -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_oscillations settings.json
 """
 import numpy as np
 

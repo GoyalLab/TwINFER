@@ -16,7 +16,7 @@ Each draw uses the observed data. The analytical SD is used for comparison only.
 | `rho` | Permute intact Y pairs among X pairs, preserving sister order. |
 | `rho_s` | Resample N intact (X, Y) twin pairs with replacement using fitted probabilities, then recompute pooled midranks. |
 | `rho_Delta` | Swap the two Y values independently within each pair with probability 1/2. |
-| `rho_cross_xy`, `rho_cross_yx` | Permute late clone measurements against early ones in the cross group. |
+| `rho_dag_xy`, `rho_dag_yx` | Permute the cells at t2 against the cells at t1 in the cross group. |
 
 The default `twin_statistics.rho_s_null` is `"constrained_bootstrap"`. The four targets
 are `(0, f*rho, h_x, h_y)` for the shared, within-cell and two sister correlations.
@@ -56,7 +56,7 @@ import pandas as pd
 from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
 from twinfer.inference.numerical_z_scores import bootstrap_rho_s
 
-table = pd.read_csv(next(Path("simulation_example_output_data").glob("*A_to_B*.csv")))
+table = pd.read_csv(next(Path("simulation_example_output_data").glob("*X_to_Y*.csv")))
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 _, pairs = sister_arrays(table, genes, time_step=20)
 draws, probabilities, error, fit = bootstrap_rho_s(
@@ -65,7 +65,7 @@ print(fit["rho_fraction"], fit["rho_0"], fit["z_rho_s_numerical"], error)
 ```
 
 ```bash
-cd package && python -m unittest -v tests.test_bootstrap_rho_s
+cd package && python3 -m unittest -v tests.test_bootstrap_rho_s
 ```
 
 ## plot_null_distributions.py
@@ -74,9 +74,9 @@ cd package && python -m unittest -v tests.test_bootstrap_rho_s
 
 ```
 final_plots/extended_figures/null_distribution_plots/null_distribution_<metric>.pdf, one per metric
-(rho, rho_s, rho_Delta, rho_cross_xy = X(t1)->Y(t2), rho_cross_yx = Y(t1)->X(t2)), one 105.6 pt panel per scenario:
+(rho, rho_s, rho_Delta, rho_dag_xy = X(t1)->Y(t2), rho_dag_yx = Y(t1)->X(t2)), one 105.6 pt panel per scenario:
 rho / rho_s / rho_Delta: the four heterogeneity_vs_regulation scenarios (X, Y | X -> Y | X -> Y, 2 states | X, Y, 2 states; 431.4 pt row);
-rho_cross: the three causal_direction_inference scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y).
+rho_dag: the three causal_direction_inference scenarios (X, Y | X -> Y | X -| Y; 322.8 pt row). X = gene 1, Y = gene 2 (labels X / Y).
 Above each panel a framed legend: scenario, observed value, threshold, analytical z and shuffle z.
 ```
 
@@ -98,17 +98,17 @@ threshold_low, threshold_high,
 n_shuffles, bin_width, sd_ratio (shuffle SD / sigma)
 ```
 
-* **Usage**: python plot_null_distributions.py
+* **Usage**: python3 plot_null_distributions.py
 
 ## Run the full figure
 
-Requires the heterogeneity_vs_regulation and causal_direction_inference merged simulation archives and reference tables under `final_figure_data/`.
+Requires the heterogeneity_vs_regulation and causal_direction_inference simulation archives and reference tables under `final_figure_data/`.
 
 ```bash
 source env.sh                                 # from the repository root
 N=paper_analysis/extended_figures/null_distribution_plots
 # 1. numerical nulls: check analysis_code/null_settings.json first
-python $N/analysis_code/shuffle_nulls.py
+python3 $N/analysis_code/shuffle_nulls.py
 # 2. plots
-python $N/plot_code/plot_null_distributions.py
+python3 $N/plot_code/plot_null_distributions.py
 ```

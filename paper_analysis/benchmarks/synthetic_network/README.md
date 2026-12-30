@@ -16,7 +16,7 @@
 | | `run_twinfer.py`, `build_beeline_inputs.py` | TwINFER scores; the same cells as input for the other methods |
 | | `compute_metrics.py`, `compute_metrics_signed.py` | AUPRC and top-k F1 of every method |
 | `plot_code/` | `plot_radar_synthetic_networks.py` | radar plots per network type |
-| | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | inferred networks next to the true one |
+| | `plot_inferred_network.py` | one network (`grn_n10_e10_c5_a0_pos50_network1`) inferred by co-expression, TwINFER and the best other method, next to the true one |
 | | `plot_ground_truth_*.py` | the true networks |
 
 ## Run

@@ -1,16 +1,16 @@
 {
   "_comment": [
     "Settings of independent_states_null.py (extended figure: null distributions, calibration of z_rho_s). This is the only file to edit.",
-    "archives_dir      : the heterogeneity_vs_regulation 12,000-clone systems (A_B_low_k_on.tar.gz, A_B_high_k_on.tar.gz).",
+    "archives_dir      : the heterogeneity_vs_regulation 12,000-clone replicates (X_Y_low_k_on.tar.gz, X_Y_high_k_on.tar.gz).",
     "out_dir           : folder for independent_states_null_z_scores.csv and independent_states_null_summary.csv.",
-    "replicates        : systems scored (system k = replicate k = clones 0-5999 of the 12,000-clone system k, as in heterogeneity_vs_regulation).",
+    "replicates           : replicates scored (the first 6,000 clones of each, as in heterogeneity_vs_regulation).",
     "n_twins           : pseudo-clones per replicate (3000 as in heterogeneity_vs_regulation).",
     "cell_factor_cvs   : CV of the per-cell factor (log-normal, mean 1, one factor per cell, drawn independently in each sister, applied to both",
     "                    genes; 0 = none). It gives a within-cell X-Y correlation rho-hat without any cross-sister link.",
     "seed              : base seed; replicate r uses [seed, r] for the pseudo-clones and [seed, r, cv index] for the cell factor.",
     "workers           : processes; the two archives are read in parallel (one pass each), so more than 2 does not help."
   ],
-  "archives_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/simulation_data/merged_12k",
+  "archives_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/simulation_data",
   "out_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/extended_figures/null_distribution_plots/analysis_data",
   "replicates": [0, 99],
   "n_twins": 3000,

@@ -1,4 +1,4 @@
-"""Capture thinning and cell-level capture variation of the Figure 2 simulations: score the stored 12,000-clone systems after
+"""Capture thinning and cell-level capture variation of the Figure 2 simulations: score the stored 12,000-clone replicates after
 changing the mRNA counts the way sequencing would, and see how the z-scores shift.
 
 Measurement models (every measured cell = one row = one cell at one time point; the two sisters are measured independently):
@@ -8,22 +8,22 @@ Measurement models (every measured cell = one row = one cell at one time point; 
                        count is exactly simulated x s_cell.
   both                 the cell-level factor first, then uniform thinning of the result.
   normalised           (with a cell-level factor) the observed counts divided by s_cell before scoring: the best a library-size
-                       normalisation could do. With 2-3 genes per system CP10k cannot be computed meaningfully, so the known factor is used.
+                       normalisation could do. With 2-3 genes per replicate CP10k cannot be computed meaningfully, so the known factor is used.
 Conditions (name: p, cv, normalised): none (1, 0, -), uniform_p0.9 / _p0.8 / _p0.5, cell_cv0.3 (1, 0.3, raw) and cell_cv0.3_norm,
   both_p0.9_cv0.3 (+ _norm), both_p0.8_cv0.3 (+ _norm), both_p0.5_cv0.3 (+ _norm). Protein columns are not changed (not used by the scores).
-Seeds    : numpy default_rng([figure, condition index, configuration index, system]): every number is reproducible.
-Scoring  : the final analysis code of each figure, imported unchanged (this script only supplies the changed systems):
+Seeds    : numpy default_rng([figure, condition index, configuration index, replicate]): every number is reproducible.
+Scoring  : the final analysis code of each figure, imported unchanged (this script only supplies the changed replicates):
              heterogeneity_vs_regulation  heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py: analyse_replicate, the four
-                       plotted scenarios, systems 0-99, all N (time point 20 h)
-             causal_direction_inference  causal_direction_inference/analysis_code/score_causal_scenarios.py: one, six scenarios, systems 0-99 (t1 1 h, t2 20 h)
-             identifying_motifs  identifying_motifs/analysis_code/score_motifs.py: analyse / system_jobs, three motifs,
-                       100 systems (merged pairs from merged_12k, feed-forward / mutual systems 50-99 from motifs_12k_clones)
-           Same settings as the final tables (variance "exact", twin-clone cells only, clone split 1 : 1 : 2, seed 101010 + system).
-Inputs   : final_figure_data/<figure>/simulation_data/merged_12k/*.tar.gz (+ identifying_motifs/simulation_data/motifs_12k_clones).
+                       plotted scenarios, replicates 0-99, all N (time point 20 h)
+             causal_direction_inference  causal_direction_inference/analysis_code/score_causal_scenarios.py: one, six scenarios, replicates 0-99 (t1 1 h, t2 20 h)
+             identifying_motifs  identifying_motifs/analysis_code/score_motifs.py: analyse, three motifs,
+                       replicates 0-99
+           Same settings as the final tables (variance "exact", twin-clone cells only, clone split 1 : 1 : 2, seed 101010 + replicate).
+Inputs   : final_figure_data/<figure>/simulation_data/*.tar.gz.
 Outputs  : <out-dir>/fig<F>_<condition>.csv (the columns of the final table + condition, capture, cv, normalised);
            <out-dir>/mrna_means.csv: mean observed mRNA per cell (per figure, configuration, gene, condition; the scored time points).
 Check    : condition "none" must reproduce the shipped final tables exactly; the script stops if it does not.
-Usage    : python score_capture_thinning.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4] [--cv 0.3]
+Usage    : python3 score_capture_thinning.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4] [--cv 0.3]
 Requires : numpy, pandas, the twinfer package (the twinfer-code environment).
 """
 import argparse
@@ -46,9 +46,9 @@ import score_causal_scenarios as fig3     # causal_direction_inference
 import score_motifs as fig4     # identifying_motifs
 
 SHIPPED = {2: os.path.join(FFD, "heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv"),
-           3: os.path.join(FFD, "causal_direction_inference/analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv"),
-           4: os.path.join(FFD, "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs_12k.csv")}
-KEYS = {2: ["scenario", "rep", "N"], 3: ["scenario", "rep", "gene_x", "gene_y"], 4: ["motif", "rep", "gene_x", "gene_y"]}
+           3: os.path.join(FFD, "causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv"),
+           4: os.path.join(FFD, "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs.csv")}
+KEYS = {2: ["scenario", "replicate", "N"], 3: ["scenario", "replicate", "gene_x", "gene_y"], 4: ["motif", "replicate", "gene_x", "gene_y"]}
 
 
 def conditions(cv):
@@ -97,7 +97,7 @@ def measure_sister_arrays(arrays, genes, p, cv, normalised, seed):
 
 
 def means(figure, condition, name, genes, data):
-    """Rows with the mean mRNA count per cell of every gene (averaged over the systems), for one condition and configuration."""
+    """Rows with the mean mRNA count per cell of every gene (averaged over the replicates), for one condition and configuration."""
     rows = []
     for g in genes:
         vals = [np.asarray(d[g], dtype=float).mean() for d in data.values()]
@@ -107,22 +107,22 @@ def means(figure, condition, name, genes, data):
 
 # ---------------------------------------------------------------- heterogeneity_vs_regulation
 def run_fig2(conds, jobs):
-    """heterogeneity_vs_regulation under every capture condition: load the merged archives, measure the sister arrays, score them and return the z-score tables and the mRNA means."""
-    reps = list(range(100))
+    """heterogeneity_vs_regulation under every capture condition: load the archives, measure the sister arrays, score them and return the z-score tables and the mRNA means."""
+    replicates = list(range(100))
     archives = sorted({c for _, _, source in fig2.SCENARIOS for c in source})
-    sim = os.path.join(FFD, "heterogeneity_vs_regulation", "simulation_data", fig2.MERGED_FOLDER)
+    sim = os.path.join(FFD, "heterogeneity_vs_regulation", "simulation_data")
     with mp.Pool(min(jobs, len(archives))) as pool:
-        raw = dict(pool.map(fig2.load_merged_archive, [(os.path.join(sim, f"{a}.tar.gz"), set(reps)) for a in archives]))
+        raw = dict(pool.map(fig2.load_archive, [(os.path.join(sim, f"{a}.tar.gz"), set(replicates)) for a in archives]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
         changed = {a: {k: measure_sister_arrays(arr, fig2.GENES, p, cv, norm, [2, ci, ai, k]) for k, arr in raw[a].items()}
                    for ai, a in enumerate(archives)}
         for a in archives:
             mrna += means(2, cname, a, fig2.GENES, changed[a])
-        fig2.SYSTEMS.clear()
-        fig2.SYSTEMS.update(changed)                                    # read by merged_sisters in the workers (fork)
+        fig2.REPLICATES.clear()
+        fig2.REPLICATES.update(changed)                                    # read by scenario_data in the workers (fork)
         with mp.Pool(jobs) as pool:
-            res = pool.map(fig2.analyse_replicate, [(os.path.dirname(sim), r, fig2.DEFAULT_N_TWINS) for r in reps], chunksize=1)
+            res = pool.map(fig2.analyse_replicate, [(k, fig2.DEFAULT_N_TWINS) for k in replicates], chunksize=1)
         tables[cname] = pd.DataFrame([row for rows in res for row in rows])
         print(f"heterogeneity_vs_regulation, {cname}: {len(tables[cname])} rows", flush=True)
     return tables, mrna
@@ -130,21 +130,21 @@ def run_fig2(conds, jobs):
 
 # ---------------------------------------------------------------- causal_direction_inference
 def run_fig3(conds, jobs):
-    """causal_direction_inference under every capture condition: load the merged systems, measure the tables, score them and return the z-score tables and the mRNA means."""
-    systems = list(range(100))
+    """causal_direction_inference under every capture condition: load the replicates, measure the tables, score them and return the z-score tables and the mRNA means."""
+    replicates = list(range(100))
     time_points, split = [1, 20], [1, 1, 2]
     sim = os.path.join(FFD, "causal_direction_inference", "simulation_data")
     names = list(fig3.SCENARIOS)
     with mp.Pool(min(jobs, len(names))) as pool:
-        raw = dict(pool.map(fig3.load_merged_systems, [(sim, s, set(systems), time_points) for s in names]))
+        raw = dict(pool.map(fig3.load_replicates, [(sim, s, set(replicates), time_points) for s in names]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
         changed = {s: {k: measure_table(t, fig3.GENES, p, cv, norm, [3, ci, si, k]) for k, t in raw[s].items()} for si, s in enumerate(names)}
         for s in names:
             mrna += means(3, cname, s, fig3.GENES, changed[s])
-        fig3.SYSTEMS.clear()
-        fig3.SYSTEMS.update(changed)                                    # read by system_table in the workers (fork)
-        job_list = [(sim, s, k, time_points, split, 2) for k in systems for s in names]   # the order of score_causal_scenarios.py
+        fig3.REPLICATES.clear()
+        fig3.REPLICATES.update(changed)                                    # read by replicate_table in the workers (fork)
+        job_list = [(sim, s, k, time_points, split) for k in replicates for s in names]   # the order of score_causal_scenarios.py
         with mp.Pool(jobs) as pool:
             res = pool.map(fig3.one, job_list, chunksize=1)
         tables[cname] = pd.concat(res, ignore_index=True)
@@ -154,25 +154,21 @@ def run_fig3(conds, jobs):
 
 # ---------------------------------------------------------------- identifying_motifs
 def run_fig4(conds, jobs):
-    """identifying_motifs (motifs) under every capture condition: load the merged and the 12k systems, measure the tables, score them and return the z-score tables and the mRNA means."""
+    """identifying_motifs (motifs) under every capture condition: load the replicates, measure the tables, score them and return the z-score tables and the mRNA means."""
     time_points, split = [1, 20], [1, 1, 2]
     motifs = list(fig4.MOTIFS)
-    job_list = [j for m in motifs for j in fig4.system_jobs(PROJECT, m, 100, time_points, split)]
-    merged = {m: {j[3] for j in job_list if j[0] == "merged_6k" and j[2] == m} for m in motifs}
+    replicates = set(range(100))
+    sim = os.path.join(FFD, "identifying_motifs", "simulation_data")
+    job_list = [(m, k, time_points, split) for m in motifs for k in sorted(replicates)]
     with mp.Pool(min(jobs, len(motifs))) as pool:
-        raw = dict(pool.map(fig4.load_merged_systems, [(PROJECT, m, merged[m], tuple(time_points), merged[m]) for m in motifs]))
-    for j in job_list:                                                  # feed-forward / mutual systems 50-99: the 12,000-clone files
-        if j[0] == "simulated_12k":
-            _, project, m, rep_index, sim_rep = j[:5]
-            t = pd.read_csv(fig4.find_file_12k(project, m, sim_rep), usecols=fig4.COLUMNS)
-            raw[m][rep_index] = t[t["time_step"].isin(time_points)]
+        raw = dict(pool.map(fig4.load_replicates, [(sim, m, replicates, tuple(time_points)) for m in motifs]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
         changed = {m: {k: measure_table(t, fig4.GENES, p, cv, norm, [4, ci, mi, k]) for k, t in raw[m].items()} for mi, m in enumerate(motifs)}
         for m in motifs:
             mrna += means(4, cname, m, fig4.GENES, changed[m])
-        fig4.SYSTEMS.clear()
-        fig4.SYSTEMS.update(changed)                                    # merged and real-12k systems, keyed by system index
+        fig4.REPLICATES.clear()
+        fig4.REPLICATES.update(changed)                                    # keyed by replicate
         with mp.Pool(jobs) as pool:
             res = pool.map(fig4.analyse, job_list, chunksize=1)
         tables[cname] = pd.concat(res, ignore_index=True)

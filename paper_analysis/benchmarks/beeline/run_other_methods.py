@@ -7,14 +7,14 @@ replicate is a separate BEELINE run, and several of them run at the same time. A
 can be submitted again.
 
 Input
-    <input_dir>/<network>/GroundTruthNetwork.csv and <input_dir>/<network>/simrep<k>/{ExpressionData.csv, PseudoTime.csv}
+    <input_dir>/<network>/GroundTruthNetwork.csv and <input_dir>/<network>/replicate<k>/{ExpressionData.csv, PseudoTime.csv}
 Output
-    <output_dir>/<network>/simrep<k>/<METHOD>/rankedEdges.csv
-    <config_dir>/<run>/<group>/logs/<network>_simrep<k>.{out,err}
+    <output_dir>/<network>/replicate<k>/<METHOD>/rankedEdges.csv
+    <config_dir>/<run>/<group>/logs/<network>_replicate<k>.{out,err}
 Example
-    python run_other_methods.py settings.json list          show the tasks
-    python run_other_methods.py settings.json 3 --dry_run   show the first commands of task 3
-    python run_other_methods.py settings.json 3             run task 3
+    python3 run_other_methods.py settings.json list          show the tasks
+    python3 run_other_methods.py settings.json 3 --dry_run   show the first commands of task 3
+    python3 run_other_methods.py settings.json 3             run task 3
 Use the python named beeline_python in the settings file.
 """
 # %% Imports
@@ -53,14 +53,14 @@ def tasks(settings):
 def pieces(settings, run):
     """All (network, replicate folder) pairs of a run."""
     input_dir = Path(settings["runs"][run]["input_dir"])
-    networks, reps = settings["only"]["networks"], [f"simrep{k}" for k in settings["only"]["replicates"]]
+    networks, replicates = settings["only"]["networks"], [f"replicate{k}" for k in settings["only"]["replicates"]]
     out = []
     for net in sorted(p for p in input_dir.iterdir() if (p / "GroundTruthNetwork.csv").exists()):
         if networks and net.name not in networks:
             continue
-        for rep in sorted((d for d in net.iterdir() if d.is_dir() and (d / "ExpressionData.csv").exists()), key=lambda d: int(d.name[6:])):
-            if not reps or rep.name in reps:
-                out.append((net.name, rep.name))
+        for replicate in sorted((d for d in net.iterdir() if d.is_dir() and (d / "ExpressionData.csv").exists()), key=lambda d: int(d.name.removeprefix("replicate"))):
+            if not replicates or replicate.name in replicates:
+                out.append((net.name, replicate.name))
     return out
 
 
@@ -80,12 +80,12 @@ def write_piece_configs(settings, run, group):
     folder = Path(settings["config_dir"]) / run / group
     (folder / "logs").mkdir(parents=True, exist_ok=True)
     paths = []
-    for net, rep in pieces(settings, run):
+    for net, replicate in pieces(settings, run):
         config = {"input_settings": {"input_dir": settings["runs"][run]["input_dir"], "algorithms": algorithms(settings, group),
                                      "datasets": [{"dataset_id": net, "should_run": [True], "groundTruthNetwork": "GroundTruthNetwork.csv",
-                                                   "runs": [{"run_id": rep}]}]},
+                                                   "runs": [{"run_id": replicate}]}]},
                   "output_settings": {"output_dir": settings["runs"][run]["output_dir"], "experiment_id": ""}}
-        path = folder / f"{net}_{rep}.yaml"
+        path = folder / f"{net}_{replicate}.yaml"
         with open(path, "w") as handle:
             yaml.safe_dump(config, handle, sort_keys=False)
         paths.append(path)

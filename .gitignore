@@ -11,15 +11,6 @@ __pycache__/
 _snapshots/
 _rescued/
 
-# Working notes, provenance logs and checking code of the 2026-10 cleanup: kept locally, not in the repo
-/handoff/
-/dev_tools/
-/tests/
-/REVIEW_LOG.md
-/MANIFEST.tsv
-/REPOINT_LOG.tsv
-/RESCUE_MAP.tsv
-
 # script backups
 *.bak*
 

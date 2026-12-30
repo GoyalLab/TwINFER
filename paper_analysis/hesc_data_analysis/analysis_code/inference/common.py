@@ -42,7 +42,7 @@ class Data:
     """X[t] (cells x universe genes), clone[t], detection[t], genes (universe, sorted), column index u."""
 
     def __init__(self):
-        """Read the clone labels and the expression matrix of the cells with a clone at 0 h (T0) and 15 h (T15): clone per cell, detection per gene, genes kept and the cross-time clones."""
+        """Read the clone labels and the expression matrix of the cells with a clone at 0 h (T0) and 15 h (T15): clone per cell, detection per gene, genes kept and the clones measured at both times."""
         table = pd.read_csv(PRE / "clone_labels.csv", keep_default_na=False)
         with h5py.File(pre.path("h5ad"), "r") as f:
             obs = ad.io.read_elem(f["obs"]); names = ad.io.read_elem(f["var"]).index.astype(str).to_numpy(); ptr = f["X/indptr"][:]

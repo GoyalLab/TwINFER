@@ -7,7 +7,7 @@ Makes  : roc_row.pdf (five panels in one row) and one PDF per panel:
 Input  : plot_data/roc_curves.csv, roc_summary.csv (roc_of_z_scores.py) and direction_roc_curves*.csv, direction_roc_summary*.csv
          (roc_of_direction_z_scores.py)
 Output : final_plots/parameter_scan/
-Run    : python plot_roc_panels.py [--plot-data-dir DIR] [--out-dir DIR]
+Run    : python3 plot_roc_panels.py [--plot-data-dir DIR] [--out-dir DIR]
 """
 # %% Imports
 import sys
@@ -28,9 +28,9 @@ fs.illustrator_style({"axes.labelsize": 12, "xtick.labelsize": 10, "ytick.labels
 # colours: one set for curves whose positives are single-state systems and a
 # different set for curves whose positives are multiple-state (two-state) systems; each topology keeps its colour in all panels of its state type.
 # The line style belongs to the topology (the random-pair control is dashed, so the panel with that control draws its twin curves solid).
-COLOURS_SINGLE = {"A_B": "#bc0f58", "A_to_B": "#6b4b2e", "A_and_B": "#084594", "A_rep_B": "#800026"}
-COLOURS_TWO_STATES = {"A_B": "#ee9127", "A_to_B": "#006937", "A_and_B": "#4292c6", "A_rep_B": "#7a5ca8"}
-LINES = {"A_B": ":", "A_to_B": "-.", "A_and_B": "-", "A_rep_B": "--"}
+COLOURS_SINGLE = {"X_Y": "#bc0f58", "X_to_Y": "#6b4b2e", "X_and_Y": "#084594", "X_rep_Y": "#800026"}
+COLOURS_TWO_STATES = {"X_Y": "#ee9127", "X_to_Y": "#006937", "X_and_Y": "#4292c6", "X_rep_Y": "#7a5ca8"}
+LINES = {"X_Y": ":", "X_to_Y": "-.", "X_and_Y": "-", "X_rep_Y": "--"}
 
 
 def styles_of(order, colours, solid=False):
@@ -40,12 +40,12 @@ def styles_of(order, colours, solid=False):
 
 # curves of each panel in legend order, and their (colour, line style)
 PANELS = {
-    "regulation_vs_scenario_1": dict(order=["A_and_B", "A_to_B", "A_rep_B"], styles=styles_of(["A_and_B", "A_to_B", "A_rep_B"], COLOURS_SINGLE)),
-    "multiple_states_vs_scenario_1": dict(order=["A_and_B", "A_to_B", "A_rep_B", "A_B"],
-                                          styles=styles_of(["A_and_B", "A_to_B", "A_rep_B", "A_B"], COLOURS_TWO_STATES)),
-    "multiple_states_vs_single_state": dict(order=["A_B", "A_and_B", "A_to_B", "A_rep_B"],
-                                            styles=styles_of(["A_B", "A_and_B", "A_to_B", "A_rep_B"], COLOURS_TWO_STATES, solid=True), twins_legend=True),
-    "regulation_two_states": dict(order=["A_and_B", "A_to_B", "A_rep_B"], styles=styles_of(["A_and_B", "A_to_B", "A_rep_B"], COLOURS_TWO_STATES)),
+    "regulation_vs_scenario_1": dict(order=["X_and_Y", "X_to_Y", "X_rep_Y"], styles=styles_of(["X_and_Y", "X_to_Y", "X_rep_Y"], COLOURS_SINGLE)),
+    "multiple_states_vs_scenario_1": dict(order=["X_and_Y", "X_to_Y", "X_rep_Y", "X_Y"],
+                                          styles=styles_of(["X_and_Y", "X_to_Y", "X_rep_Y", "X_Y"], COLOURS_TWO_STATES)),
+    "multiple_states_vs_single_state": dict(order=["X_Y", "X_and_Y", "X_to_Y", "X_rep_Y"],
+                                            styles=styles_of(["X_Y", "X_and_Y", "X_to_Y", "X_rep_Y"], COLOURS_TWO_STATES, solid=True), twins_legend=True),
+    "regulation_two_states": dict(order=["X_and_Y", "X_to_Y", "X_rep_Y"], styles=styles_of(["X_and_Y", "X_to_Y", "X_rep_Y"], COLOURS_TWO_STATES)),
 }
 
 project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
@@ -66,7 +66,7 @@ plt.rcParams.update({"font.size": 6, "axes.labelsize": 7, "xtick.labelsize": 6, 
 
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6, "legend.title_fontsize": 6,
                      "mathtext.fontset": "cm"})                                 # the arrow glyphs from Computer Modern; X and Y are Arial text
-ROW_NAMES = {"A_B": "X  Y", "A_to_B": r"X$\rightarrow$Y", "A_and_B": r"X$\leftrightarrow$Y", "A_rep_B": r"X$\dashv$Y"}   # mathtext adds the space around the arrows
+ROW_NAMES = {"X_Y": "X  Y", "X_to_Y": r"X$\rightarrow$Y", "X_and_Y": r"X$\leftrightarrow$Y", "X_rep_Y": r"X$\dashv$Y"}   # mathtext adds the space around the arrows
 ROW_PT, GAP_PT = 540, 3
 PANEL_PT = (ROW_PT - 4 * GAP_PT) / 5                                           # 105.6 pt per panel (also the single-panel PDFs)
 LINE_PT = 0.5                                                                   # every line 0.5 pt: curves, diagonal, legend, axes, ticks
@@ -109,8 +109,8 @@ def draw_panel(ax, panel, suffix=""):
     if panel == "direction":
         d_curves, d_summary = direction[suffix]
         entries = []
-        for topology in ("A_to_B", "A_rep_B"):
-            colour, style = {"A_to_B": "#754c29", "A_rep_B": "#ee8d39"}[topology], "-"     # figure 2 (causal_direction_inference) brown A->B, orange A-|B
+        for topology in ("X_to_Y", "X_rep_Y"):
+            colour, style = {"X_to_Y": "#754c29", "X_rep_Y": "#ee8d39"}[topology], "-"     # figure 2 (causal_direction_inference) brown A->B, orange A-|B
             for source, st, width in (("twins", style, LINE_PT), ("random_pairs", "--", LINE_PT)):
                 points = d_curves[(d_curves.topology == topology) & (d_curves.source == source)]
                 ax.plot(points.fpr, points.tpr, st, color=colour, linewidth=width)

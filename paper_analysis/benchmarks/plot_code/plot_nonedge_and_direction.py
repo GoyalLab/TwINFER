@@ -1,9 +1,9 @@
-"""Co-expressed pairs without a true edge, and the direction of the calls: TwINFER against the other methods. One figure per network set, or both sets merged.
+"""Co-expressed pairs without a true edge, and the direction of the calls: TwINFER against the other methods. One figure per network set, or both sets together.
 
 Left panel, among the co-expressed gene pairs (Spearman p < 0.01, one cell per clone)
     specificity    share of the pairs without a true edge that a method does not call
     sensitivity    share of the pairs with a true edge that it calls
-    The merged figure shows the first of these only, over all pairs of both sets, with the standard error of a bootstrap over the network types.
+    The figure of all networks shows the first of these only, over all pairs of both sets, with the standard error of a bootstrap over the network types.
 Right panel
     precision of the directed calls, for the methods that give a direction. Grey dashed line: random calls.
 Every method calls its k best pairs, k = number of true edges. "TwINFER (thresholded)" calls the pairs in scenario 2 or 3 instead.
@@ -14,11 +14,11 @@ Input
     <plot_data>/summary_directed_by_{type,network}.csv                         written by compute_metrics.py
     <plot_data>/<set>_radar_metric_means_topk_f1.csv                           written by plot_radar_metric_means.py
 Output
-    <set>_nonedge_and_direction_250pt_45deg.pdf or merged_nonedge_and_direction_250pt_45deg.pdf, and the plotted values as csv
+    <set>_nonedge_and_direction_250pt_45deg.pdf or all_networks_nonedge_and_direction_250pt_45deg.pdf, and the plotted values as csv
 Example
     source env.sh
-    python plot_nonedge_and_direction.py --synthetic_plot_data <plot_data_12k_clones> --synthetic_output <folder>
-    python plot_nonedge_and_direction.py --merged --synthetic_plot_data <plot_data_12k_clones>
+    python3 plot_nonedge_and_direction.py --synthetic_plot_data <plot_data> --synthetic_output <folder>
+    python3 plot_nonedge_and_direction.py --all_networks --synthetic_plot_data <plot_data>
 """
 # %% Imports
 import argparse
@@ -79,7 +79,7 @@ def radar_style():
 
 
 # %% Run
-PLOT_DATA = {}  # folder -> plot_data folder overriding <final_figure_data>/benchmarks/<folder>/plot_data (--synthetic_plot_data, 12k-clone set)
+PLOT_DATA = {}  # folder -> plot_data folder used in place of the default of plot_dir (--synthetic_plot_data)
 OUTPUT = {}  # folder -> PDF folder overriding <final_plots>/benchmarks/<folder>/nonedge_correlated (--synthetic_output)
 
 
@@ -91,13 +91,13 @@ def plot_dir(folder):
 def corrected_radar_weight(name, folder, groups):
     """Share of the co-expressed non-edge pairs that each method does not call, for every network type.
 
-    Input     nonedge_correlated_allpairs_<set>_oneclone.csv; a type is the network name without _repN (25 synthetic) or the network (7 real)
+    Input     nonedge_correlated_allpairs_<set>_oneclone.csv; a type is the network name without _networkN (25 synthetic) or the network (7 real)
     Output    one row per type and method: fraction_corrected = 1 - n_pairs_method / n_pairs_all, with n_pairs_all = all co-expressed
               non-edge pairs of the type (all networks and replicates) and n_pairs_method = those that the method calls
     """
     d = pd.read_csv(plot_dir(folder) / f"nonedge_correlated_allpairs_{name}_oneclone.csv")
     d["cn"] = d.correlated.astype(bool) & ~d.edge.astype(bool)
-    d["type"] = d.network.str.replace(r"_rep\d+$", "", regex=True) if name == "synthetic" else d.network
+    d["type"] = d.network.str.replace(r"_network\d+$", "", regex=True) if name == "synthetic" else d.network
     calls = {"TwINFER regulation": d.scenario.isin([2, 3]), "TwINFER top-k": d.in_topk_TwINFER.astype(bool), "SPEARMAN top-k": d.in_topk_SPEARMAN.astype(bool)}
     calls.update({NAME.get(m, m) + " top-k": d[f"in_topk_{m}"].astype(bool) for m in METHODS})
     # co-expressed non-edges called, summed over the networks and the 10 replicates of the type
@@ -179,7 +179,7 @@ def specificity_sensitivity_by_type(name, folder, groups):
     d = pd.read_csv(plot_dir(folder) / f"nonedge_correlated_allpairs_{name}_oneclone.csv")
     d["correlated"] = d.correlated.astype(bool)
     d["edge"] = d.edge.astype(bool)
-    d["type"] = d.network.str.replace(r"_rep\d+$", "", regex=True) if name == "synthetic" else d.network
+    d["type"] = d.network.str.replace(r"_network\d+$", "", regex=True) if name == "synthetic" else d.network
     calls = {"TwINFER regulation": d.scenario.isin([2, 3]), "TwINFER top-k": d.in_topk_TwINFER.astype(bool)}
     calls.update({NAME.get(m, m) + " top-k": d[f"in_topk_{m}"].astype(bool) for m in METHODS})
     co = d.correlated
@@ -245,13 +245,13 @@ LEFT_MARGIN, RIGHT_MARGIN = 40.0, 3.0
 RATIO = 128.0 / 96.0    # left : right panel width
 
 
-def merged(args):
+def all_networks(args):
     """Draw one figure for both network sets, with the same layout as the figures per set.
 
     left      share of all co-expressed non-edge pairs that a method does not call (corrected_radar_weight, pooled_bootstrap), counted
               over the pairs of both sets, so the synthetic set with its larger number of pairs weighs more
     right     directed precision (directed_by_type), mean and standard error over the 32 network types; grey dashed line: random calls
-    Output    <final_plots>/benchmarks/merged_nonedge_correlated/merged_nonedge_and_direction_250pt_45deg.pdf and the plotted values (merged_*.csv)
+    Output    <final_plots>/benchmarks/all_networks_nonedge_correlated/all_networks_nonedge_and_direction_250pt_45deg.pdf and the plotted values (all_networks_*.csv)
     """
     avail = W - LEFT_MARGIN - RIGHT_MARGIN - args.gap_pt
     w1 = avail * RATIO / (1 + RATIO)
@@ -259,7 +259,7 @@ def merged(args):
     order_left, order_right, colour = radar_style()
     order_left = ["TwINFER regulation", "TwINFER top-k"] + [f"{key(m)} top-k" for m in radar.GRADE[::-1]]
     colour["SPEARMAN"] = radar.COLOR["SPEARMAN"]
-    out = ROOT / "final_plots" / "benchmarks" / "merged_nonedge_correlated"
+    out = ROOT / "final_plots" / "benchmarks" / "all_networks_nonedge_correlated"
     out.mkdir(parents=True, exist_ok=True)
     corr, dirs, rnds = [], [], []
     for name, folder in (("synthetic", "synthetic_network"), ("real", "real_network")):
@@ -272,10 +272,10 @@ def merged(args):
         rnds.append((rnd, d.type.nunique()))
     corr, dirdf = pd.concat(corr, ignore_index=True), pd.concat(dirs, ignore_index=True)
     rnd_all = sum(r * n for r, n in rnds) / sum(n for _, n in rnds)
-    corr.to_csv(out / "merged_fraction_corrected_by_type.csv", index=False)
-    dirdf.to_csv(out / "merged_directed_precision_by_type.csv", index=False)
+    corr.to_csv(out / "all_networks_fraction_corrected_by_type.csv", index=False)
+    dirdf.to_csv(out / "all_networks_directed_precision_by_type.csv", index=False)
     pooled = pooled_bootstrap(corr, order_left)
-    pooled.to_csv(out / "merged_fraction_excluded_pooled_bootstrap.csv", index=False)
+    pooled.to_csv(out / "all_networks_fraction_excluded_pooled_bootstrap.csv", index=False)
     fig = plt.figure(figsize=(W / 72, H / 72))
     a1 = fig.add_axes([LEFT_MARGIN / W, BOTTOM / H, w1 / W, HEIGHT / H])
     a2 = fig.add_axes([(LEFT_MARGIN + w1 + args.gap_pt) / W, BOTTOM / H, w2 / W, HEIGHT / H])
@@ -295,17 +295,17 @@ def merged(args):
     for a in fig.findobj():
         if hasattr(a, "set_clip_on"):
             a.set_clip_on(False)
-    fig.savefig(out / "merged_nonedge_and_direction_250pt_45deg.pdf", format="pdf", facecolor="none", edgecolor="none", transparent=True)
+    fig.savefig(out / "all_networks_nonedge_and_direction_250pt_45deg.pdf", format="pdf", facecolor="none", edgecolor="none", transparent=True)
     plt.close(fig)
-    print("merged ok", pooled.round(3).to_string(), dirdf.groupby("group").precision.mean().round(3).to_string(), "random", round(rnd_all, 3))
+    print("all networks ok", pooled.round(3).to_string(), dirdf.groupby("group").precision.mean().round(3).to_string(), "random", round(rnd_all, 3))
 
 
 def main():
-    """Draw the figure of each network set, or the merged figure with --merged."""
+    """Draw the figure of each network set, or the figure of all networks with --all_networks."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--gap_pt", type=float, default=21.0, help="space between the panels (pt): the right panel's tick numbers and y label")
     parser.add_argument(
-        "--merged",
+        "--all_networks",
         action="store_true",
         help="one figure for both sets: left = share of the co-expressed non-edge pairs not called (all pairs of both sets), "
         "right = directed precision (mean over the 32 network types)",
@@ -322,8 +322,8 @@ def main():
         PLOT_DATA["synthetic_network"] = Path(args.synthetic_plot_data)
     if args.synthetic_output:
         OUTPUT["synthetic_network"] = Path(args.synthetic_output)
-    if args.merged:
-        return merged(args)
+    if args.all_networks:
+        return all_networks(args)
     avail = W - LEFT_MARGIN - RIGHT_MARGIN - args.gap_pt
     w1 = avail * RATIO / (1 + RATIO)
     w2 = avail - w1

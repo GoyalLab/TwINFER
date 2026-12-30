@@ -40,8 +40,8 @@ source /path/to/TwINFER/env.sh      # your edited copy of env.sh.example (TWINFE
 **1. Preprocessing** (`preprocessing_code/`):
 
 ```bash
-python call_clones.py          # clone label of every cell
-python chip_atlas_edges.py     # TF -> gene edges
+python3 call_clones.py          # clone label of every cell
+python3 chip_atlas_edges.py     # TF -> gene edges
 ```
 
 **2. Inference** (`analysis_code/inference/`; edit `cluster_settings.sh` first, submit from that folder). A job can start when the jobs named under "after" are done.
@@ -52,19 +52,18 @@ python chip_atlas_edges.py     # TF -> gene edges
 | Pair statistics, then refit inputs | `sbatch run_pairs.sbatch` | PCA, pseudotime | 20 min |
 | Stand-in genes | `sbatch run_standins.sbatch` | pair statistics | 20 min |
 | Direction test (20 tasks) | `sbatch run_direction.sbatch` | stand-ins | 15 min each |
-| Top-15 TFs | `python tf_top15.py` | preprocessing | 3 min |
-| Fits on the heritable genes | `sbatch run_grnboost2.sbatch`, `run_genie3.sbatch`, `run_scode.sbatch` | pair statistics | 20 / 60 / 35 min |
-| Fits on all genes | `python all_gene_inputs.py`, then `sbatch run_grnboost2_all.sbatch`, `run_genie3_all.sbatch` | preprocessing | 3 h / 2.5 h per task |
-| SCODE on all genes | `python all_gene_inputs.py --scode`, then `sbatch run_scode_all.sbatch` | all-gene inputs, pseudotime | 2.5 h |
-| Spread of SCODE between random starts (optional) | `sbatch run_scode_seeds_refit.sbatch`, `run_scode_seeds_all.sbatch` | as the SCODE fits | |
+| Top-15 TFs | `python3 tf_top15.py` | preprocessing | 3 min |
+| Fits on the heritable genes | `sbatch run_grnboost2.sbatch`, `run_genie3.sbatch`, `run_scode.sbatch` | pair statistics | 20 / 60 / 30 min |
+| Fits on all genes | `python3 all_gene_inputs.py`, then `sbatch run_grnboost2_all.sbatch`, `run_genie3_all.sbatch` | preprocessing | 3 h / 2.5 h per task |
+| SCODE on all genes | `python3 all_gene_inputs.py --scode`, `DATASET=all_genes bash run_scode.sh split`, `sbatch run_scode_all.sbatch` (10 tasks), then `DATASET=all_genes bash run_scode.sh average` (`source cluster_settings.sh` first) | all-gene inputs, pseudotime | 1.5 h per task |
 
-SCODE is seeded (seed 0 in the figures); GRNBoost2 and GENIE3 use seed 666.
+SCODE follows its authors' protocol (Matsumoto et al. 2017): z = 4, 100 iterations, 100 fits with different random starts on all cells but 1,000, and the mean of the 50 fits with the smallest error on those 1,000 cells. The benchmark uses BEELINE's settings instead (z = 10, 1,000 iterations, mean of 6 fits). Every SCODE fit is seeded; GRNBoost2 and GENIE3 use seed 666.
 
 **3. Figures** (`analysis_code/`, `plot_code/`):
 
 ```bash
-python analysis_code/link_inputs.py
+python3 analysis_code/link_inputs.py
 for f in pca_distance_twins_vs_random direction_vs_standins direction_across_tf_heritability twinfer_calls_network tf_network_top15 tf_network_top15_methods; do
-    python analysis_code/$f.py && python plot_code/plot_$f.py
+    python3 analysis_code/$f.py && python3 plot_code/plot_$f.py
 done
 ```

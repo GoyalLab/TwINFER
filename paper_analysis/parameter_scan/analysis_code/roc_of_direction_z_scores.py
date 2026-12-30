@@ -1,12 +1,12 @@
-"""ROC curves of the cross-time z-scores over the parameter scan: true direction against opposite direction.
+"""ROC curves of the twin cross-correlation z-scores over the parameter scan: true direction against opposite direction.
 
-Makes  : for A_to_B (X -> Y) and A_rep_B (X -| Y), every system gives one positive, |z_dag_xy| (X(t1) with Y(t2)), and one negative,
-         |z_dag_yx| (Y(t1) with X(t2)). Only systems with |z_rho| > gate and |z_rho_s| < gate are used, for twins and random pairs alike.
+Makes  : for X_to_Y (X -> Y) and X_rep_Y (X -| Y), every system gives one positive, |z_rho_dag_xy| (X(t1) with Y(t2)), and one negative,
+         |z_rho_dag_yx| (Y(t1) with X(t2)). Only systems with |z_rho| > gate and |z_rho_s| < gate are used, for twins and random pairs alike.
 Input  : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
          analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins_direction.csv (random pairs)
 Output : plot_data/direction_roc_summary.csv (positives, negatives, AUROC) and plot_data/direction_roc_curves.csv (fpr, tpr);
          suffix _two_states, _no_gate or _twins_only according to the options
-Run    : python roc_of_direction_z_scores.py [--system single_state | two_state] [--gate 1.96 (0 = none)] [--twins-only] [--twins CSV]
+Run    : python3 roc_of_direction_z_scores.py [--system single_state | two_state] [--gate 1.96 (0 = none)] [--twins-only] [--twins CSV]
                 [--random-pairs CSV] [--out-dir DIR] [--max-points 2000]
 """
 # %% Imports
@@ -19,7 +19,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
 
 # %% Settings
-TOPOLOGIES = ["A_to_B", "A_rep_B"]
+TOPOLOGIES = ["X_to_Y", "X_rep_Y"]
 
 
 # %% Functions
@@ -64,9 +64,9 @@ if __name__ == "__main__":
     summary, curves = [], []
     for topology in TOPOLOGIES:
         for source, data in sources.items():
-            d = data[(data.topology == topology) & data.z_dag_xy.notna() & data.z_dag_yx.notna()]
+            d = data[(data.topology == topology) & data.z_rho_dag_xy.notna() & data.z_rho_dag_yx.notna()]
             y = np.r_[np.ones(len(d)), np.zeros(len(d))]                                  # true direction = positive, opposite direction = negative
-            value = np.r_[d.z_dag_xy.abs().to_numpy(), d.z_dag_yx.abs().to_numpy()]
+            value = np.r_[d.z_rho_dag_xy.abs().to_numpy(), d.z_rho_dag_yx.abs().to_numpy()]
             fpr, tpr, _ = roc_curve(y, value)                                             # rank by |z|: a larger |z| means 'more positive'
             summary.append(dict(topology=topology, source=source, positives=len(d), negatives=len(d), AUROC=roc_auc_score(y, value)))
             fpr, tpr = thin(fpr, tpr, args.max_points)

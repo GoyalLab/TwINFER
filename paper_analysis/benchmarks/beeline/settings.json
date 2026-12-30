@@ -8,7 +8,7 @@
     "algorithms  : parameters are BEELINE's defaults. PPCOR: every pair is ranked by its partial correlation, so pVal has no effect on the ranking.",
     "              GENIE3_JITTER: GENIE3 on counts + uniform(jitter).",
     "groups      : methods that run in one task. workers = datasets at the same time; null = one per core. GENIE3 needs up to 18 GB per dataset.",
-    "runs        : input_dir/<network>/simrep<k>/{ExpressionData.csv, PseudoTime.csv} -> output_dir/<network>/simrep<k>/<METHOD>/rankedEdges.csv",
+    "runs        : input_dir/<network>/replicate<k>/{ExpressionData.csv, PseudoTime.csv} -> output_dir/<network>/replicate<k>/<METHOD>/rankedEdges.csv",
     "only        : run only these runs, networks or replicates (empty = all).   config_dir : BEELINE config files and logs."
   ],
   "environment": {
@@ -120,35 +120,35 @@
   },
   "runs": {
     "synthetic_t20_all_six_gene": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/six_gene_random_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/six_gene_random_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t20_all/six_gene_random_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t20_all/six_gene_random_networks"
     },
     "synthetic_t20_all_cycle_chain_autoreg": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/cycle_chain_autoreg_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/cycle_chain_autoreg_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t20_all/cycle_chain_autoreg_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t20_all/cycle_chain_autoreg_networks"
     },
     "synthetic_t20_all_cycles": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t20_all/cycle_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t20_all/cycle_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t20_all/cycle_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t20_all/cycle_networks"
     },
     "synthetic_t1_t20_six_gene": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/six_gene_random_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/six_gene_random_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/six_gene_random_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t1_t20/six_gene_random_networks"
     },
     "synthetic_t1_t20_cycle_chain_autoreg": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/cycle_chain_autoreg_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/cycle_chain_autoreg_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/cycle_chain_autoreg_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t1_t20/cycle_chain_autoreg_networks"
     },
     "synthetic_t1_t20_cycles": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input_12k_clones/t1_t20/cycle_networks",
-      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/beeline_output/t1_t20/cycle_networks"
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/cycle_networks",
+      "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t1_t20/cycle_networks"
     },
     "real_same_time": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/same_time",
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/same_time",
       "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/analysis_data/beeline_output/same_time"
     },
     "real_two_time_points": {
-      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/two_time_points",
+      "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/two_time_points",
       "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/analysis_data/beeline_output/two_time_points"
     }
   },

@@ -2,20 +2,19 @@
 
 Figure   : extended_figures / size_effect; data = the heterogeneity_vs_regulation table.
            Defaults: plots -> final_plots/extended_figures/size_effect/, plot data -> final_figure_data/extended_figures/size_effect/plot_data/.
-Produces : z_rho_effect_n_twin.pdf, z_rho_s_effect_n_twin.pdf, z_rho_delta_effect_n_twin.pdf
+Produces : z_rho_effect_n_twin.pdf, z_rho_s_effect_n_twin.pdf, z_rho_Delta_effect_n_twin.pdf
            (x = scenario, within each scenario one box per number of twin pairs, 100 replicates; shaded greyscale, light = few, dark = many).
 Input    : final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv
            (made by heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py);
-           columns scenario, rep, N, z_rho, z_rho_s, z_rho_Delta. Other values of N in the csv are ignored. No analysis is done here.
+           columns scenario, replicate, N, z_rho, z_rho_s, z_rho_Delta. Other values of N in the csv are ignored. No analysis is done here.
 Y axes   : z_rho and z_rho_s share the same y-axis limits.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF); filled grey boxes with black edges,
            outliers shown, light y grid, dotted zero line, dashed lines at +-|z| of the two-sided p-values in P_VALUES.
 
-Scenarios: A,B; A->B; A->B 2 states; A,B 2 states (the order of the paper's figure 2). 12000 twin pairs = two independent replicates stacked,
-           see the analysis script.
+Scenarios: X,Y; X->Y; X->Y 2 states; X,Y 2 states (the order of the paper's figure 2).
 Plotted values: plot_data/n_twins_effect/z_scores_n_twins_plot_data.csv and p_value_lines.csv.
 
-Usage    : python plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+Usage    : python3 plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 """
 import sys
 import argparse
@@ -43,12 +42,12 @@ P_VALUES = [0.01]                                                            # d
 P_DASHES = [(0, (5, 3))]
 
 
-SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]     # order of the paper's figure 2
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]     # order of the paper's figure 2
 LABELS = ["1", "2", "3", "4"]                                               # heterogeneity_vs_regulation inference scenarios 1-4
 XLABEL = "scenarios"
 PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_{\hat{\rho}}$", "z_rho_effect_n_twin.pdf"),
          ("z_rho_s", r"z-score of twin-shared" "\n" r"correlation $z_{\hat{\rho}_s}$", "z_rho_s_effect_n_twin.pdf"),
-         ("z_rho_Delta", r"z-score of twin-difference" "\n" r"correlation $z_{\hat{\rho}_\Delta}$", "z_rho_delta_effect_n_twin.pdf")]
+         ("z_rho_Delta", r"z-score of twin-difference" "\n" r"correlation $z_{\hat{\rho}_\Delta}$", "z_rho_Delta_effect_n_twin.pdf")]
 BOX_SPACING = 0.16                                                         # distance between the boxes of one scenario
 
 # paper size: 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
@@ -71,11 +70,9 @@ os.makedirs(args.plot_data_dir, exist_ok=True)
 os.makedirs(args.out_dir, exist_ok=True)  # the extended-figure folder may not exist yet
 
 data = pd.read_csv(args.data)
-# also reads tables with rho_delta in place of rho_Delta in the column names
-data = data.rename(columns=lambda c: c.replace("rho_delta", "rho_Delta"))
 missing = [n for n in N_TWINS if not (data.N == n).any()]
 assert not missing, f"no rows with N = {missing} in {args.data}: rerun analysis_code/twin_covariance_decomposition_z_scores.py"
-data[data.scenario.isin(SCENARIOS) & data.N.isin(N_TWINS)].melt(id_vars=["scenario", "rep", "N"], value_vars=[c for c, _, _ in PLOTS],
+data[data.scenario.isin(SCENARIOS) & data.N.isin(N_TWINS)].melt(id_vars=["scenario", "replicate", "N"], value_vars=[c for c, _, _ in PLOTS],
     var_name="statistic", value_name="value").to_csv(os.path.join(args.plot_data_dir, "z_scores_n_twins_plot_data.csv"), index=False)
 P_LINES = [(p, norm.ppf(1 - p / 2), dash) for p, dash in zip(P_VALUES, P_DASHES)]   # (p, |z| threshold, dash pattern)
 pd.DataFrame([(p, z) for p, z, _ in P_LINES], columns=["p_two_sided", "abs_z"]).to_csv(os.path.join(args.plot_data_dir, "p_value_lines.csv"), index=False)

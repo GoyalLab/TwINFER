@@ -9,12 +9,12 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=48G
 #SBATCH --time=04:00:00
-#SBATCH --job-name=synth12k_analysis
+#SBATCH --job-name=synthetic_analysis
 
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 # write the log to the project folder
 if [ -n "${SLURM_JOB_ID:-}" ]; then
-    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data_12k_clones/logs"; mkdir -p "$LOG_DIR"
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/logs"; mkdir -p "$LOG_DIR"
     LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_JOB_ID:-0}"
     exec > "$LOG.log" 2>&1
 fi

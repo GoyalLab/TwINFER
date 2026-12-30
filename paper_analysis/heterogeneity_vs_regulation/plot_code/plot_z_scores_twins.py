@@ -1,10 +1,10 @@
-"""Box plots of z_rho, z_rho_s and z_rho_Delta for the heterogeneity_vs_regulation scenarios (A,B and A -> B; one state and two states).
+"""Box plots of z_rho, z_rho_s and z_rho_Delta for the heterogeneity_vs_regulation scenarios (X,Y and X -> Y; one state and two states).
 
-Makes  : z_rho_3000_twins.pdf (all four scenarios), z_rho_s_3000_twins.pdf (all but A,B in one state),
-         z_rho_delta_3000_twins.pdf (the two-state scenarios); one box per scenario, 100 replicates.
+Makes  : z_rho_3000_twins.pdf (all four scenarios), z_rho_s_3000_twins.pdf (all but X,Y in one state),
+         z_rho_Delta_3000_twins.pdf (the two-state scenarios); one box per scenario, 100 replicates.
 Input  : analysis_data/twin_covariance_decomposition_z_scores.csv, rows with N = --n-twins (3000 twin pairs at t2)
 Output : final_plots/heterogeneity_vs_regulation/, and the plotted values in plot_data/3000_twins/z_scores_plot_data.csv
-Run    : python plot_z_scores_twins.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--n-twins 3000]
+Run    : python3 plot_z_scores_twins.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--n-twins 3000]
 """
 # %% Imports
 import sys
@@ -22,11 +22,11 @@ fs.illustrator_style({"axes.labelsize": 18, "xtick.labelsize": 12, "ytick.labels
 
 # %% Settings
 THRESHOLD = 1.96                                  # dashed lines at +-THRESHOLD
-SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]
 PLOTS = [("z_rho", "z_rho_{n}_twins.pdf"),          # (column, file name); {n} = --n-twins
          ("z_rho_s", "z_rho_s_{n}_twins.pdf"),
-         ("z_rho_Delta", "z_rho_delta_{n}_twins.pdf")]
+         ("z_rho_Delta", "z_rho_Delta_{n}_twins.pdf")]
 KEEP = {"z_rho": [0, 1, 2, 3], "z_rho_s": [1, 2, 3], "z_rho_Delta": [2, 3]}      # scenarios drawn per statistic (indices into SCENARIOS)
 
 figure_data = os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "final_figure_data", "heterogeneity_vs_regulation")
@@ -45,7 +45,7 @@ os.makedirs(args.plot_data_dir, exist_ok=True)
 data = pd.read_csv(args.data)
 data = data[data.N == N_TWINS]
 assert len(data), f"no rows with N == {N_TWINS} in {args.data}"
-data[data.scenario.isin(SCENARIOS)].melt(id_vars=["scenario", "rep", "N"], value_vars=[c for c, _ in PLOTS], var_name="statistic", value_name="value") \
+data[data.scenario.isin(SCENARIOS)].melt(id_vars=["scenario", "replicate", "N"], value_vars=[c for c, _ in PLOTS], var_name="statistic", value_name="value") \
     .to_csv(os.path.join(args.plot_data_dir, "z_scores_plot_data.csv"), index=False)  # the plotted values
 
 SHARED_YLIM = ("z_rho", "z_rho_s")                  # statistics drawn with the same y-axis limits
@@ -59,7 +59,7 @@ LINE_PT, WIDTH_PT, AXES_H_PT = 0.5, 110, 90
 WIDTHS_PT = {"z_rho": 150, "z_rho_s": 110, "z_rho_Delta": 80}  # PDF width per plot incl. text; others WIDTH_PT
 GROUP_OFFSET_PT = 14.5  # second label line: points below the x axis
 X_MARGIN = 0.38  # x axis from the first box - X_MARGIN to the last box + X_MARGIN
-PAPER_LABELS = ["A, B", r"A$\!\rightarrow\!$B", r"A$\!\rightarrow\!$B", "A, B"]
+PAPER_LABELS = ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\rightarrow\!$Y", "X, Y"]
 PAPER_GROUPS = ["1 state", "1 state", "2 states", "2 states"]   # second label line, one per run of equal neighbours
 PAPER_YLABELS = {"z_rho": "z-score of expression\ncorrelation $z_{\\hat{\\rho}}$", "z_rho_s": "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$",
                  "z_rho_Delta": "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$"}

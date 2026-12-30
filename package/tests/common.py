@@ -12,7 +12,7 @@ GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 
 @functools.lru_cache(maxsize=None)
 def _read_example():
-    return pd.read_csv(REPO / "simulation_example_output_data" / "A_to_B_12000_clones_1h_20h.csv.gz")
+    return pd.read_csv(REPO / "simulation_example_output_data" / "X_to_Y_1h_20h.csv.gz")
 
 
 def example_twins():

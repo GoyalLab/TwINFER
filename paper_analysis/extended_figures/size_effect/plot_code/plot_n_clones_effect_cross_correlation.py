@@ -1,16 +1,16 @@
-"""Effect of the number of cross clones on the cross-time correlation z-scores of the six causal_direction_inference scenarios (extended figure: size effect).
+"""Effect of the number of cross clones on the twin cross-correlation z-scores of the six causal_direction_inference scenarios (extended figure: size effect).
 
 Figure   : extended_figures / size_effect (companion of plot_n_twins_effect.py: same layout, same numbers N, same p-value lines).
-Produces : final_plots/extended_figures/size_effect/z_rho_cross_xy_effect_n_clones.pdf   z of rho_dag X(t1) -> Y(t2)
-           final_plots/extended_figures/size_effect/z_rho_cross_yx_effect_n_clones.pdf   z of rho_dag Y(t1) -> X(t2)
-           (x = scenario, within each scenario one box per number of cross clones N, 100 systems; shaded greyscale, light = few, dark = many).
+Produces : final_plots/extended_figures/size_effect/z_rho_dag_xy_effect_n_clones.pdf   z of rho_dag X(t1) -> Y(t2)
+           final_plots/extended_figures/size_effect/z_rho_dag_yx_effect_n_clones.pdf   z of rho_dag Y(t1) -> X(t2)
+           (x = scenario, within each scenario one box per number of cross clones N, 100 replicates; shaded greyscale, light = few, dark = many).
 Input    : final_figure_data/extended_figures/size_effect/analysis_data/cross_correlation_n_clones.csv (made by
-           analysis_code/cross_correlation_n_clones.py); columns scenario, rep, N, z_dag_xy, z_dag_yx. No analysis is done here.
-Plot data: final_figure_data/extended_figures/size_effect/plot_data/z_cross_n_clones_plot_data.csv (scenario, rep, N, statistic, value) and
+           analysis_code/cross_correlation_n_clones.py); columns scenario, replicate, N, z_rho_dag_xy, z_rho_dag_yx. No analysis is done here.
+Plot data: final_figure_data/extended_figures/size_effect/plot_data/z_rho_dag_n_clones_plot_data.csv (scenario, replicate, N, statistic, value) and
            p_value_lines.csv (shared with plot_n_twins_effect.py: the same four lines).
-Labels   : X = gene 1 (A), Y = gene 2 (B); cross-time correlation written as in the paper, rho-hat-dagger with the subscript X(t1) -> Y(t2).
+Labels   : X = gene 1, Y = gene 2; twin cross-correlation written as in the paper, rho-hat-dagger with the subscript X(t1) -> Y(t2).
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), as plot_n_twins_effect.py.
-Usage    : python plot_n_clones_effect_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+Usage    : python3 plot_n_clones_effect_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 """
 import sys
 import argparse
@@ -34,14 +34,14 @@ GREY = ["#a8a8a8", "#8a8a8a", "#666666", "#3d3d3d", "#141414"]             # box
 MEDIAN = ["#0b0b0b", "#0b0b0b", "#ffffff", "#ffffff", "#ffffff"]            # median line: black on light, white on dark boxes
 P_VALUES = [0.01]                                                            # dashed lines at +-z of the two-sided p-value
 P_DASHES = [(0, (5, 3))]                                                     # the dash of plot_n_twins_effect.py
-SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]   # causal_direction_inference order
+SCENARIOS = ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]   # causal_direction_inference order
 # tight arrows (X$\!\rightarrow\!$Y), as the other extended plots; the six names nearly touched at 234 pt
 LABELS = ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\dashv\!$Y", r"X$\!\dashv\!$Y" "\n" r"Y$\!\dashv\!$X", r"X$\!\dashv\!$Y" "\n" r"Y$\!\rightarrow\!$X",
           r"X$\!\rightarrow\!$Y" "\n" r"Y$\!\rightarrow\!$X"]                   # Arial letters, Computer Modern arrows
 SUB_XY = r"x(t_1) \rightarrow y(t_2)"
 SUB_YX = r"y(t_1) \rightarrow x(t_2)"
-PLOTS = [("z_dag_xy", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_XY}}}}}$", "z_rho_cross_xy_effect_n_clones.pdf"),
-         ("z_dag_yx", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_YX}}}}}$", "z_rho_cross_yx_effect_n_clones.pdf")]
+PLOTS = [("z_rho_dag_xy", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_XY}}}}}$", "z_rho_dag_xy_effect_n_clones.pdf"),
+         ("z_rho_dag_yx", rf"z-score of twin" "\n" rf"cross-correlation $z_{{\hat{{\rho}}^{{\dagger}}_{{{SUB_YX}}}}}$", "z_rho_dag_yx_effect_n_clones.pdf")]
 BOX_SPACING = 0.16                                                           # distance between the boxes of one scenario
 
 # paper size: 234 pt wide = one heterogeneity_vs_regulation null panel, 189 pt high (a null row); 8 pt axis text, 6 pt legends, 0.5 pt lines;
@@ -65,8 +65,8 @@ os.makedirs(args.out_dir, exist_ok=True)
 data = pd.read_csv(args.data)
 missing = [n for n in N_CLONES if not (data.N == n).any()]
 assert not missing, f"no rows with N = {missing} in {args.data}: rerun analysis_code/cross_correlation_n_clones.py"
-data[data.scenario.isin(SCENARIOS) & data.N.isin(N_CLONES)].melt(id_vars=["scenario", "rep", "N"], value_vars=[c for c, _, _ in PLOTS],
-    var_name="statistic", value_name="value").to_csv(os.path.join(args.plot_data_dir, "z_cross_n_clones_plot_data.csv"), index=False)
+data[data.scenario.isin(SCENARIOS) & data.N.isin(N_CLONES)].melt(id_vars=["scenario", "replicate", "N"], value_vars=[c for c, _, _ in PLOTS],
+    var_name="statistic", value_name="value").to_csv(os.path.join(args.plot_data_dir, "z_rho_dag_n_clones_plot_data.csv"), index=False)
 P_LINES = [(p, norm.ppf(1 - p / 2), dash) for p, dash in zip(P_VALUES, P_DASHES)]   # (p, |z| threshold, dash pattern)
 pd.DataFrame([(p, z) for p, z, _ in P_LINES], columns=["p_two_sided", "abs_z"]).to_csv(os.path.join(args.plot_data_dir, "p_value_lines.csv"), index=False)
 # variant plots: p = 0.05 lines (|z| = 1.96), no axis titles or labels; files *_p005_nolabels.pdf,

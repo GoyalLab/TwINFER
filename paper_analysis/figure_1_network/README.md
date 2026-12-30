@@ -11,13 +11,13 @@ Model: the identifying_motifs model (`identifying_motifs/simulation_code/simulat
 | Script | Does |
 |---|---|
 | `simulation_code/simulation_settings.json` | the settings to edit: replicates, clones, burn-in, threads, input and output folders |
-| `simulation_code/simulate_figure_1_network_12k.py` | simulates one replicate (`python simulate_figure_1_network_12k.py [settings.json] <replicate>`); a finished replicate is skipped when resubmitted |
-| `simulation_code/run_simulate_figure_1_network_12k.sbatch` | SLURM array, one replicate per task (`--array=0-9` for all 10), 52 cores, 80 GB, 6 h each; set `--account`/`--partition` first |
+| `simulation_code/simulate_figure_1_network.py` | simulates one replicate (`python simulate_figure_1_network.py [settings.json] <replicate>`); a finished replicate is skipped when resubmitted |
+| `simulation_code/run_simulate_figure_1_network.sbatch` | SLURM array, one replicate per task (`--array=0-9` for all 10), 52 cores, 80 GB, 6 h each; set `--account`/`--partition` first |
 
 ```bash
 source env.sh                                 # from the repository root
 # edit simulation_code/simulation_settings.json first, then
-sbatch --array=0-9 paper_analysis/figure_1_network/simulation_code/run_simulate_figure_1_network_12k.sbatch
+sbatch --array=0-9 paper_analysis/figure_1_network/simulation_code/run_simulate_figure_1_network.sbatch
 ```
 
-Output: `<output_dir>/replicate_<k>/df_rows_..._ncells_12000_figure_1_network_rep<k>_<id>.csv` (default `output_dir`: `$TWINFER_PROJECT_ROOT/simulation_data/figure_1_network_12k`).
+Output: `<output_dir>/replicate_<k>/df_rows_..._ncells_12000_figure_1_network_rep<k>_<id>.csv` (default `output_dir`: `$TWINFER_PROJECT_ROOT/simulation_data/figure_1_network`).

@@ -1,6 +1,6 @@
 """Settings of the three triplet motifs of the identifying_motifs figure (Figure 2).
 
-Used by: simulate_systems.py, which sets the number of clones per system (12,000) and the output folder.
+Used by: simulate_systems.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs` returns the three configurations (index = configuration number):
               0 fan_out            1 -> 2, 1 -> 3                     connectivity_matrix_fan_out.txt
               1 feed_forward       1 -> 2, 1 -> 3, 2 -> 3             connectivity_matrix_feed_forward.txt

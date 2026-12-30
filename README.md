@@ -28,7 +28,7 @@ Each gene pair is then assigned an inference scenario:
 
 The z-scores are tested in this order: `z_rho`, then `z_rho_s`, then `z_rho_Delta`. By default (`correction="bh"`), all three are corrected for testing many gene pairs with the Benjamini-Hochberg method: `z_rho` over all pairs, `z_rho_s` and `z_rho_Delta` each over the pairs whose `z_rho` is significant. Significant means q ≤ 0.05. With `correction="none"`, significant means \|z\| > 1.96 for each z-score. Both cutoffs can be changed.
 
-When twins are measured at two time points, the cross-time correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
+When twins are measured at two time points, the twin cross-correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
 
 The same statistics can be extended to lineage-tracing data with clones of any size, including singletons by assigning equal weights to all clones.
 
@@ -62,14 +62,14 @@ from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
 from twinfer.simulation.sample_cells import sample_cells_once
 
 # Simulated twin pairs (12,000 clones, gene 1 activates gene 2): one row per cell and time point (1 and 20 hours after division)
-table = pd.read_csv("simulation_example_output_data/A_to_B_12000_clones_1h_20h.csv.gz")
+table = pd.read_csv("simulation_example_output_data/X_to_Y_1h_20h.csv.gz")
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 
 result_one_time = infer_with_twinfer(table, genes, time_points=[20])       # z_rho, z_rho_s, z_rho_Delta, inference_scenario per gene pair
 
 # Two time points: every cell can be measured only once, so first choose the measured cells of the simulation
 measured_cells = sample_cells_once(table, time_points=[1, 20])
-result_two_times = infer_with_twinfer(measured_cells, genes, time_points=[1, 20])   # adds the direction (z_dag_xy, z_dag_yx, delta, p_delta)
+result_two_times = infer_with_twinfer(measured_cells, genes, time_points=[1, 20])   # adds the twin cross-correlation (z_rho_dag_xy, z_rho_dag_yx)
 
 # Real data: one row per cell with clone_id and normalised expression; clones of any size
 # result_real = infer_with_twinfer(cells, genes)                           # or regulators=[...], targets=[...]
@@ -88,8 +88,10 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 
 | Tutorial | What it covers | Data |
 |---|---|---|
+| [`simulation_twin_data.ipynb`](tutorials/simulation_twin_data.ipynb) | Simulating twin cells from a connectivity matrix: input files, settings, running the simulation, the output and the steady-state check | `simulation_example_input_data/` |
+| [`simulating_real_networks.ipynb`](tutorials/simulating_real_networks.ipynb) | Simulating twin cells from a network given as Boolean rules (`and`, `or`, `not`); the 5-gene mCAD network is run | `simulation_example_input_data/` |
 | [`inference_simulation_one_time_point.ipynb`](tutorials/inference_simulation_one_time_point.ipynb) | Twins measured at one time point: the three z-scores and the covariance decomposition, the inference scenarios, the effect of the number of twin pairs, network plots | example simulation (gene 1 → gene 2, 6,000 twin pairs) |
-| [`inference_simulation_two_time_points.ipynb`](tutorials/inference_simulation_two_time_points.ipynb) | Twins measured at two time points (1 and 20 hours, as in the paper): cross-time correlation and the direction of regulation, which pairs to test, ranked lists, directed networks | the same simulation |
+| [`inference_simulation_two_time_points.ipynb`](tutorials/inference_simulation_two_time_points.ipynb) | Twins measured at two time points (1 and 20 hours, as in the paper): twin cross-correlation and the direction of regulation, which pairs to test, ranked lists, directed networks | the same simulation |
 | [`inference_real_data_lineage_tracing.ipynb`](tutorials/inference_real_data_lineage_tracing.ipynb) | Real lineage-tracing data: from an AnnData object with clone labels to the input table, Benjamini-Hochberg-corrected scores, inference scenarios, ranked gene pairs, networks, several samples. The dataset-dependent choices are marked, with what is done for the example | LARRY (Weinreb et al., *Science* 2020), mouse haematopoiesis, days 2, 4, 6 (`real_data/`) |
 | [`convert_10x_to_twinfer_input.ipynb`](tutorials/convert_10x_to_twinfer_input.ipynb) | From 10x output and a barcode / clone table to the input table (template) | your own 10x data |
 

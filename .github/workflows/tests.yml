@@ -22,4 +22,4 @@ jobs:
         working-directory: package
         env:
           TWINFER_PROJECT_ROOT: ${{ github.workspace }}
-        run: python -m unittest discover -v -t . -s tests
+        run: python3 -m unittest discover -v -t . -s tests

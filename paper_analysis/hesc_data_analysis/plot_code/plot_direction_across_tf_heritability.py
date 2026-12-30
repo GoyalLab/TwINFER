@@ -5,7 +5,7 @@ Figure   : final_plots/hesc_data_analysis/direction_across_tf_heritability.pdf a
            Grey bars = fraction of all pairs of the group in which the TF is the more heritable gene; dotted line = 0.5.
            Markers are shifted sideways so that overlapping points stay visible.
 Input    : plot data csv written by analysis_code/direction_across_tf_heritability.py; no analysis happens here.
-Usage    : python plot_direction_across_tf_heritability.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage    : python3 plot_direction_across_tf_heritability.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib.      Runtime: seconds."""
 # %% Imports
 import glob, os, sys

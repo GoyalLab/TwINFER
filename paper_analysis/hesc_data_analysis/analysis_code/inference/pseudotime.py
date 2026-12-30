@@ -5,7 +5,7 @@ PCA      : all cells of both time points: counts -> 10,000 per cell -> log1p -> 
 DPT      : cells with a clone label, 15 neighbours on the 50 components, diffusion map, root = the 0 h cell with the highest log1p CP10k of POU5F1.
 Inputs   : h5ad, preprocessing/clone_labels.csv.
 Outputs  : analysis_data/inference/pca_50.npz (pca: cells x 50, variance_ratio, cells), analysis_data/inference/pseudotime.csv (cell, timepoint, dpt)
-Usage    : python pseudotime.py      Runtime: about 20 minutes, up to 32 GB."""
+Usage    : python3 pseudotime.py      Runtime: about 20 minutes, up to 32 GB."""
 # %% Imports
 import anndata as ad, numpy as np, pandas as pd, scanpy as sc
 from common import OUT, PRE, pre

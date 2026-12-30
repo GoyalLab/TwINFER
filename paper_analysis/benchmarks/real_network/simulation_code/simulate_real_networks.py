@@ -6,10 +6,10 @@ The model (promoter, rules, rate constants, EMT miRNAs) is described in ../READM
 not depend on the number of threads.
 
 Input     <input_folder>/rules/<network>_rules.txt    (make_rule_files.py)
-Output    <output_root>/<network>/<network>_rep<k>_div<T>_twins.csv    cell_id, time_step, clone_id, replicate, gene_<i>_{A,I,mRNA,protein}
-          <output_root>/<network>/<network>_rep<k>_metadata.json       settings; written last, a finished run is skipped
+Output    <output_root>/<network>/<network>_replicate<k>_div<T>_twins.csv    cell_id, time_step, clone_id, replicate, gene_<i>_{A,I,mRNA,protein}
+          <output_root>/<network>/<network>_replicate<k>_metadata.json       settings; written last, a finished run is skipped
           <output_root>/<network>/{gene_order.txt,GroundTruthNetwork.csv}
-Example   source env.sh; NUMBA_NUM_THREADS=16 python simulate_real_networks.py --network mCAD --rep 0 --output_root <folder>
+Example   source env.sh; NUMBA_NUM_THREADS=16 python3 simulate_real_networks.py --network mCAD --replicate 0 --output_root <folder>
 """
 # %% Imports
 import argparse
@@ -105,7 +105,7 @@ def emt_rule_table():
 
 def unregulated_genes(n_genes, edges):
     """True for a gene without any regulator other than itself (its rule is just itself)."""
-    has_regulator = {b for a, b, s in edges if a != b}
+    has_regulator = {b for a, b, _ in edges if a != b}
     return np.array([j not in has_regulator for j in range(n_genes)])
 
 class PromoterModel:
@@ -450,7 +450,7 @@ def write_twin_file(path, n_cells, hours, columns, values):
             write_rows(handle, [np.arange(n2), np.full(n2, t), clone_id, replicate], values(t))
     os.replace(path + ".tmp", path)
 
-def run_standard(net, rep, n_cells, burn_hours, twin_hours, folder, started):
+def run_standard(net, replicate, n_cells, burn_hours, twin_hours, folder, started):
     """Standard run of one network replicate: burn in for ``burn_hours``, then simulate the twin cells for ``twin_hours`` and write the tables."""
     rules_path = RULES / f"{net}_rules.txt"
     genes, code, edges = load_rules(rules_path)
@@ -463,43 +463,43 @@ def run_standard(net, rep, n_cells, burn_hours, twin_hours, folder, started):
     kon = compile_k_on(genes, rules, promoter)
 
     A, M, P, on = start_state_standard(net, genes, n_cells)
-    seeds = 1_000_000 * (rep + 1) + np.arange(n_cells)
+    seeds = 1_000_000 * (replicate + 1) + np.arange(n_cells)
     # cells x 3 x genes at the division
     chain = ssa_cells(A.astype(np.int64), M.astype(np.int64), P.astype(np.int64), K, np.array([float(burn_hours)]), kon, seeds)[:, 0]
-    print(f"{net} rep{rep}: {n_cells} cells run {burn_hours} h, {time.time() - started:.0f} s", flush=True)
+    print(f"{net} replicate{replicate}: {n_cells} cells run {burn_hours} h, {time.time() - started:.0f} s", flush=True)
 
     state = np.repeat(chain, 2, axis=0).astype(np.int64)                 # rows 2i and 2i+1 are the sisters of clone i, identical at the division
-    sister_seeds = 100_000_000 + 10_000_000 * (rep + 1) + np.arange(2 * n_cells)
+    sister_seeds = 100_000_000 + 10_000_000 * (replicate + 1) + np.arange(2 * n_cells)
     # cells x hours x 3 x genes
     twins = ssa_cells(state[:, 0, :].copy(), state[:, 1, :].copy(), state[:, 2, :].copy(), K, np.arange(twin_hours + 1, dtype=float), kon, sister_seeds)
-    print(f"{net} rep{rep}: sisters run {twin_hours} h, {time.time() - started:.0f} s", flush=True)
-    write_twin_file(os.path.join(folder, f"{net}_rep{rep}_div{burn_hours}_twins.csv"), n_cells, twin_hours, gene_columns(n_genes),
+    print(f"{net} replicate{replicate}: sisters run {twin_hours} h, {time.time() - started:.0f} s", flush=True)
+    write_twin_file(os.path.join(folder, f"{net}_replicate{replicate}_div{burn_hours}_twins.csv"), n_cells, twin_hours, gene_columns(n_genes),
                     lambda t: gene_values(twins[:, t, 0, :], twins[:, t, 1, :], twins[:, t, 2, :]))
     return dict(start_on=on, K_per_gene={genes[j]: float(K[j]) for j in range(n_genes)}, k_on_at_half_max={genes[j]: float(k_half[j]) for j in range(n_genes)},
                 unregulated_genes=[genes[j] for j in range(n_genes) if promoter.is_unregulated[j]], rules=str(rules_path))
 
-def run_emt(net, rep, n_cells, burn_hours, twin_hours, folder, started):
+def run_emt(net, replicate, n_cells, burn_hours, twin_hours, folder, started):
     """Simulate one replicate of EMT with 9 miRNAs and write its tables.
 
     Start: every node at its K, promoter on with probability k_half / (k_half + k_off), mRNA Poisson around the level of K."""
     model, kon = emt_model()
     g = model.n_gene
     write_network_files(folder, EMT_GENES, [e for e in model.edges if e[0] < g and e[1] < g])
-    rng = np.random.default_rng(rep)
+    rng = np.random.default_rng(replicate)
     X = np.tile(np.round(model.K), (n_cells, 1))
     A = (rng.random((n_cells, model.n_all)) < on_fraction(model.k_half)).astype(float)
     M = rng.poisson(X[:, :g] * DEG_PROTEIN / PROD_PROTEIN).astype(float)
     args = (model.K.astype(float), model.W.astype(float))
     consts = (g, float(model.prod_mirna), float(model.dr), float(MIRNA_C))
-    seeds = 1_000_000 * (rep + 1) + np.arange(n_cells)
+    seeds = 1_000_000 * (replicate + 1) + np.arange(n_cells)
     cA, cM, cX = ssa_cells_emt(A.astype(np.int64), M.astype(np.int64), X.astype(np.int64), *args, np.array([float(burn_hours)]), kon, *consts, seeds)
-    print(f"{net} rep{rep}: {n_cells} cells run {burn_hours} h, {time.time() - started:.0f} s", flush=True)
+    print(f"{net} replicate{replicate}: {n_cells} cells run {burn_hours} h, {time.time() - started:.0f} s", flush=True)
 
     sA, sM, sX = (np.repeat(z[:, 0], 2, axis=0).astype(np.int64) for z in (cA, cM, cX))      # rows 2i and 2i+1 are the sisters of clone i
-    sister_seeds = 100_000_000 + 10_000_000 * (rep + 1) + np.arange(2 * n_cells)
+    sister_seeds = 100_000_000 + 10_000_000 * (replicate + 1) + np.arange(2 * n_cells)
     tA, tM, tX = ssa_cells_emt(sA, sM, sX, *args, np.arange(twin_hours + 1, dtype=float), kon, *consts, sister_seeds)
-    print(f"{net} rep{rep}: sisters run {twin_hours} h, {time.time() - started:.0f} s", flush=True)
-    write_twin_file(os.path.join(folder, f"{net}_rep{rep}_div{burn_hours}_twins.csv"), n_cells, twin_hours, emt_columns(g),
+    print(f"{net} replicate{replicate}: sisters run {twin_hours} h, {time.time() - started:.0f} s", flush=True)
+    write_twin_file(os.path.join(folder, f"{net}_replicate{replicate}_div{burn_hours}_twins.csv"), n_cells, twin_hours, emt_columns(g),
                     lambda t: emt_values(model, tA[:, t], tM[:, t], tX[:, t]))
     return dict(
         model="26 nodes: 17 genes + 9 miRNAs (miRNAs recorded as mirna_* columns)",
@@ -518,28 +518,28 @@ def main():
     """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--network", required=True, choices=NETWORKS)
-    parser.add_argument("--rep", type=int, required=True)
+    parser.add_argument("--replicate", type=int, required=True)
     parser.add_argument("--n_cells", type=int, default=12000)
     parser.add_argument("--burn_hours", type=int, default=None, help="default: the division hour used for inference, 200 h (EMT 600 h)")
     parser.add_argument("--twin_hours", type=int, default=48)
     parser.add_argument("--output_root", required=True)
     args = parser.parse_args()
 
-    net, rep = args.network, args.rep
+    net, replicate = args.network, args.replicate
     burn_hours = args.burn_hours if args.burn_hours is not None else DIVISION.get(net, 200)
     folder = os.path.join(args.output_root, net)
-    meta_path = os.path.join(folder, f"{net}_rep{rep}_metadata.json")
+    meta_path = os.path.join(folder, f"{net}_replicate{replicate}_metadata.json")
     if os.path.exists(meta_path):
-        print(f"{net} rep{rep}: exists, skipped", flush=True)
+        print(f"{net} replicate{replicate}: exists, skipped", flush=True)
         return
     os.makedirs(folder, exist_ok=True)
     started = time.time()
-    extra = (run_emt if net == "EMT" else run_standard)(net, rep, args.n_cells, burn_hours, args.twin_hours, folder, started)
+    extra = (run_emt if net == "EMT" else run_standard)(net, replicate, args.n_cells, burn_hours, args.twin_hours, folder, started)
     with open(meta_path + ".tmp", "w") as handle:
         json.dump(
             dict(
                 network=net,
-                replicate=rep,
+                replicate=replicate,
                 algorithm="exact Gillespie SSA (numba), baseline 'or' promoter",
                 promoter="or: k_on_eff = (k_on + k_add_max a)(1 - r) + k_floor r",
                 basal_k_on=RESTING_RATE,
@@ -560,7 +560,7 @@ def main():
             indent=1,
         )
     os.replace(meta_path + ".tmp", meta_path)
-    print(f"{net} rep{rep}: done, {time.time() - started:.0f} s", flush=True)
+    print(f"{net} replicate{replicate}: done, {time.time() - started:.0f} s", flush=True)
 
 # %% Main
 if __name__ == "__main__":

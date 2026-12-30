@@ -4,7 +4,7 @@ EMT is also drawn with its miRNAs (open nodes). Blue arrowhead = activation, red
 
 Input     <simulation_folder>/<network>/{GroundTruthNetwork.csv,gene_order.txt}, <edge_sources>/EMT_with_miRNA_edges.tsv
 Output    <output>/ground_truth_<size>pt/real_ground_truth_<size>pt_<network>.pdf
-Example   source env.sh; python plot_ground_truth_small.py --size_pt 60
+Example   source env.sh; python3 plot_ground_truth_small.py --size_pt 60
 """
 # %% Imports
 import argparse
@@ -69,7 +69,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--simulation_folder",
-        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks"),
     )
     parser.add_argument("--edge_sources", default=str(FIGURE / "input_folder" / "edge_sources"))
     parser.add_argument("--output", default=str(ROOT / "final_plots" / "benchmarks" / "real_network"))

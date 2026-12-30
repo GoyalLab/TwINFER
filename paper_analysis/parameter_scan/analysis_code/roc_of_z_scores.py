@@ -9,8 +9,8 @@ Makes  : panel                            score        positives                
 Input  : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
          analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins.csv (random pairs)
 Output : plot_data/roc_summary.csv (positives, negatives, AUROC) and plot_data/roc_curves.csv (fpr, tpr; at most --max-points points per curve)
-Notes  : 70 parameter sets without a finished simulation (14 A_to_B, 53 A_and_B, 3 A_rep_B) and 3 empty A_and_B files are not included.
-Run    : python roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR] [--max-points 2000]
+Notes  : 70 parameter sets without a finished simulation (14 X_to_Y, 53 X_and_Y, 3 X_rep_Y) and 3 empty X_and_Y files are not included.
+Run    : python3 roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR] [--max-points 2000]
 """
 # %% Imports
 import sys
@@ -22,8 +22,8 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score, roc_curve
 
 # %% Settings
-REGULATED = ["A_and_B", "A_rep_B", "A_to_B"]
-ALL_TOPOLOGIES = ["A_and_B", "A_to_B", "A_rep_B", "A_B"]
+REGULATED = ["X_and_Y", "X_rep_Y", "X_to_Y"]
+ALL_TOPOLOGIES = ["X_and_Y", "X_to_Y", "X_rep_Y", "X_Y"]
 
 
 # %% Functions
@@ -41,13 +41,13 @@ def curve_definitions():
     """(panel, curve, score, positive mask function, negative mask function) of every ROC curve."""
     definitions = []
     for topology in REGULATED:                                                                   # regulation vs scenario 1
-        definitions.append(("regulation_vs_scenario_1", topology, "z_rho", lambda d, t=topology: single(d) & (d.topology == t), lambda d: single(d) & (d.topology == "A_B")))
+        definitions.append(("regulation_vs_scenario_1", topology, "z_rho", lambda d, t=topology: single(d) & (d.topology == t), lambda d: single(d) & (d.topology == "X_Y")))
     for topology in ALL_TOPOLOGIES:                                                              # multiple states vs scenario 1
-        definitions.append(("multiple_states_vs_scenario_1", topology, "z_rho", lambda d, t=topology: two(d) & (d.topology == t), lambda d: single(d) & (d.topology == "A_B")))
-    for topology in ["A_B", "A_to_B", "A_and_B", "A_rep_B"]:                                     # multiple states vs single state
+        definitions.append(("multiple_states_vs_scenario_1", topology, "z_rho", lambda d, t=topology: two(d) & (d.topology == t), lambda d: single(d) & (d.topology == "X_Y")))
+    for topology in ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y"]:                                     # multiple states vs single state
         definitions.append(("multiple_states_vs_single_state", topology, "z_rho_s", lambda d, t=topology: two(d) & (d.topology == t), lambda d, t=topology: single(d) & (d.topology == t)))
     for topology in REGULATED:                                                                   # regulation among two-state systems
-        definitions.append(("regulation_two_states", topology, "z_rho_Delta", lambda d, t=topology: two(d) & (d.topology == t), lambda d: two(d) & (d.topology == "A_B")))
+        definitions.append(("regulation_two_states", topology, "z_rho_Delta", lambda d, t=topology: two(d) & (d.topology == t), lambda d: two(d) & (d.topology == "X_Y")))
     return definitions
 
 

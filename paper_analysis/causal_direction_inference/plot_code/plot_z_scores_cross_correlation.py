@@ -1,10 +1,10 @@
-"""Box plots of the twin z-scores and the cross-time z-scores of the six causal_direction_inference scenarios.
+"""Box plots of the twin z-scores and the twin cross-correlation z-scores of the six causal_direction_inference scenarios.
 
-Makes  : z_rho_t2.pdf, z_rho_s_t2.pdf, z_rho_delta_t2.pdf (twin pairs at t2 = 20 h) and z_dagger.pdf (cross pairs: z_dag_xy = A(t1) with B(t2) solid,
-         z_dag_yx = B(t1) with A(t2) dotted); one box per scenario, 100 systems. z_rho and z_rho_s have the same y axis.
-Input  : analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv
-Output : final_plots/causal_direction_inference/12k_clones/, and the plotted values in plot_data/12k_clones/z_scores_plot_data.csv
-Run    : python plot_z_scores_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+Makes  : z_rho_t2.pdf, z_rho_s_t2.pdf, z_rho_Delta_t2.pdf (twin pairs at t2 = 20 h) and z_rho_dag.pdf (cross pairs: z_rho_dag_xy = X(t1) with Y(t2) solid,
+         z_rho_dag_yx = Y(t1) with X(t2) dotted); one box per scenario, 100 replicates. z_rho and z_rho_s have the same y axis.
+Input  : analysis_data/twin_cross_correlation_z_scores.csv
+Output : final_plots/causal_direction_inference/, and the plotted values in plot_data/z_scores_plot_data.csv
+Run    : python3 plot_z_scores_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 """
 # %% Imports
 import sys
@@ -22,28 +22,28 @@ fs.illustrator_style({"axes.labelsize": 18, "xtick.labelsize": 12, "ytick.labels
 
 # %% Settings
 THRESHOLD = 1.96                                  # dashed lines at +-THRESHOLD
-SCENARIOS = ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]
+SCENARIOS = ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]
 COLOURS = ["#bc2462", "#754c29", "#ee8d39", "#006838", "#2a6fb0", "#7b4fa3"]
 # plot name -> (columns drawn, pdf name); two columns = solid (first) and dotted (second) boxes
-PLOTS = {"z_rho": (["z_rho_tb"], "z_rho_t2.pdf"),
-         "z_rho_s": (["z_rho_s_tb"], "z_rho_s_t2.pdf"),
-         "z_rho_Delta": (["z_rho_Delta_tb"], "z_rho_delta_t2.pdf"),
-         "z_dagger": (["z_dag_xy", "z_dag_yx"], "z_dagger.pdf")}
+PLOTS = {"z_rho": (["z_rho_t2"], "z_rho_t2.pdf"),
+         "z_rho_s": (["z_rho_s_t2"], "z_rho_s_t2.pdf"),
+         "z_rho_Delta": (["z_rho_Delta_t2"], "z_rho_Delta_t2.pdf"),
+         "z_rho_dag": (["z_rho_dag_xy", "z_rho_dag_yx"], "z_rho_dag.pdf")}
 SHARED_YLIM = ("z_rho", "z_rho_s")                  # statistics drawn with the same y-axis limits
 
 project = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 figure_data = os.path.join(project, "final_figure_data", "causal_direction_inference")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv"))
-ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference", "12k_clones"))
-ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data", "12k_clones"))
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_cross_correlation_z_scores.csv"))
+ap.add_argument("--out-dir", default=os.path.join(project, "final_plots", "causal_direction_inference"))
+ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data"))
 args = ap.parse_args()
 os.makedirs(args.out_dir, exist_ok=True)
 os.makedirs(args.plot_data_dir, exist_ok=True)
 
 data = pd.read_csv(args.data)
 used = sorted({c for columns, _ in PLOTS.values() for c in columns})
-long = data.melt(id_vars=["scenario", "rep"], value_vars=used, var_name="statistic", value_name="value")
+long = data.melt(id_vars=["scenario", "replicate"], value_vars=used, var_name="statistic", value_name="value")
 long.to_csv(os.path.join(args.plot_data_dir, "z_scores_plot_data.csv"), index=False)        # exactly what is plotted
 
 
@@ -52,7 +52,7 @@ plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, 
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "axes.labelpad": 2, "lines.linewidth": 0.5, "patch.linewidth": 0.5})
 LINE_PT, BOX_WIDTH_PT, BOX_AXES_H_PT = 0.5, 150, 90
 COLOUR_OF = dict(zip(SCENARIOS, COLOURS))                                       # each network keeps its colour
-SCENARIOS = ["A_B", "A_to_B", "A_and_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A"]   # plotted order, networks 1-6
+SCENARIOS = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X"]   # plotted order, networks 1-6
 COLOURS = [COLOUR_OF[s] for s in SCENARIOS]
 PAPER_LABELS = ["1", "2", "3", "4", "5", "6"]
 
@@ -92,7 +92,7 @@ def direction_legend(ax, names=DIRECTION_NAMES):
 # %% Run
 AXES_H_PT_OF = {}
 WIDTH_PT_OF = {}
-Y_TOP_OF = {"z_dagger": 20}  # y axis reaches +20 (tick 20 marked)
+Y_TOP_OF = {"z_rho_dag": 20}  # y axis reaches +20 (tick 20 marked)
 
 
 def save_box_plot(fig, ax, path, axes_h=BOX_AXES_H_PT, total_w=BOX_WIDTH_PT):
@@ -100,7 +100,7 @@ def save_box_plot(fig, ax, path, axes_h=BOX_AXES_H_PT, total_w=BOX_WIDTH_PT):
     fs.save_box_plot(fig, ax, path, total_w, axes_h)
 
 PAPER_YLABELS = {"z_rho": "$z$-score of expression\ncorrelation $z_{\\hat{\\rho}}$", "z_rho_s": "$z$-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$",
-                 "z_rho_Delta": "$z$-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_dagger": "$z$-score of cross-time\ncorrelation $z_{\\hat{\\rho}^\\dagger}$"}
+                 "z_rho_Delta": "$z$-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_dag": "$z$-score of twin\ncross-correlation $z_{\\hat{\\rho}^\\dagger}$"}
 figures = []
 for name, (columns, pdf_name) in PLOTS.items():
     fig, ax = plt.subplots()
@@ -115,7 +115,7 @@ for name, (columns, pdf_name) in PLOTS.items():
         for i, v in enumerate(values):                                          # z-scores: significant at |z| > 1.96
             paper_box(box, i, sign_colour(np.median(v), THRESHOLD), dashed=(k == 1))
     if len(columns) == 2:
-        direction_legend(ax, [r"$z(\hat{\rho}^{\dagger}_{1 \to 2})$", r"$z(\hat{\rho}^{\dagger}_{2 \to 1})$"])
+        direction_legend(ax, [r"$z(\hat{\rho}^{\dagger}_{x(t_1) \to y(t_2)})$", r"$z(\hat{\rho}^{\dagger}_{y(t_1) \to x(t_2)})$"])
     paper_axes(ax, PAPER_YLABELS[name])
     figures.append((name, fig, ax, pdf_name))
 shared = [ax.get_ylim() for name, fig, ax, pdf_name in figures if name in SHARED_YLIM]      # z_rho and z_rho_s on the same y limits

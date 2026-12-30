@@ -8,12 +8,12 @@ All genes have the same parameters (first row of input_folder/parameters.csv) an
 steady state, then divide, and both sisters are followed for 48 h.
 
 Output
-    <output_root>/<set>/df_<network>_rep<k>_*.csv and <output_root>/cyclic_g<n>/df_cyclic_g<n>_rep_<k>_*.csv
+    <output_root>/<set>/df_<network>_replicate<k>_*.csv and <output_root>/cyclic_g<n>/df_cyclic_g<n>_replicate_<k>_*.csv
     One row per cell and hour: clone_id, replicate (which sister), time_step and the mRNA and protein of every gene.
 Example
     source env.sh
-    python simulate_synthetic_networks.py list    show the simulations and which are done
-    python simulate_synthetic_networks.py 0       run the first one
+    python3 simulate_synthetic_networks.py list    show the simulations and which are done
+    python3 simulate_synthetic_networks.py 0       run the first one
     sbatch run_simulate_synthetic_networks.sbatch
 Everything that can be changed is in simulation_settings.json. A finished simulation is skipped, so a stopped job can be submitted again.
 One simulation takes about 2 h on 52 cores and up to 28 GB.
@@ -42,7 +42,7 @@ def matrices_of(network_set, cycle_sizes):
         return [INPUT_FOLDER / network_set / f"cycle_g{n}.txt" for n in cycle_sizes]
     files = sorted((INPUT_FOLDER / network_set).glob("grn_*.txt"))
     if network_set == "six_gene_random_networks":
-        files = [f for f in files if f.stem.rsplit("_rep", 1)[0] in SIX_GENE_TYPES]
+        files = [f for f in files if f.stem.rsplit("_network", 1)[0] in SIX_GENE_TYPES]
     return files
 
 
@@ -54,9 +54,9 @@ def all_simulations(settings):
             for replicate in range(settings["n_replicates"]):
                 if network_set == "cycle_networks":
                     name = matrix.stem.replace("cycle_", "cyclic_")
-                    folder, label = name, f"{name}_rep_{replicate}"
+                    folder, label = name, f"{name}_replicate_{replicate}"
                 else:
-                    folder, label = network_set, f"{matrix.stem}_rep{replicate}"
+                    folder, label = network_set, f"{matrix.stem}_replicate{replicate}"
                 simulations.append((matrix, Path(settings["output_root"]) / folder, label))
     return simulations
 

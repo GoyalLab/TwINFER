@@ -1,15 +1,15 @@
 """Paper-style box plots: how capture variation and CP10k normalisation change the heterogeneity_vs_regulation z-scores.
 
-Produces : z_rho_capture.pdf, z_rho_s_capture.pdf, z_rho_delta_capture.pdf (one PDF per statistic, WIDTH_PT wide including all text).
-Boxes    : per scenario (A,B / A->B, 1 state / 2 states, the heterogeneity_vs_regulation colours) three conditions, 100 systems each, N = 3,000 twin pairs:
+Produces : z_rho_capture.pdf, z_rho_s_capture.pdf, z_rho_Delta_capture.pdf (one PDF per statistic, WIDTH_PT wide including all text).
+Boxes    : per scenario (X,Y / X->Y, 1 state / 2 states, the heterogeneity_vs_regulation colours) three conditions, 100 replicates each, N = 3,000 twin pairs:
              no thinning                     unfilled box (as in heterogeneity_vs_regulation)
              cell factor + p 0.5, raw counts dashed box: per-cell capture factor (log-normal, mean 1, CV 0.3, independent between sisters)
                                              then Binomial(count, 0.5) capture; scored on the raw counts
              + CP10k (1,000 UMIs)            hatched box: the same counts, log1p(count / library x 1e4); library = network counts + the
                                              rest of the transcriptome, Poisson(1,000 x s_cell x p) UMIs per cell
 Inputs   : <data-dir>/fig2_none.csv, fig2_both_p0.5_cv0.3.csv, fig2_both_p0.5_cv0.3_lib1000.csv
-           (score_capture_thinning.py and score_capture_libsize.py; columns scenario, rep, N, z_rho, z_rho_s, z_rho_Delta). No analysis here.
-Plot data: <plot-data-dir>/fig2_capture_plot_data.csv (scenario, condition, rep, statistic, value): the plotted values.
+           (score_capture_thinning.py and score_capture_libsize.py; columns scenario, replicate, N, z_rho, z_rho_s, z_rho_Delta). No analysis here.
+Plot data: <plot-data-dir>/fig2_capture_plot_data.csv (scenario, condition, replicate, statistic, value): the plotted values.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt labels, 6 pt legend, 0.5 pt lines,
            dashed lines at +-1.96, outliers drawn (1.5 IQR whiskers), z_rho and z_rho_s on the same y limits, as the final heterogeneity_vs_regulation panels
            (heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py).
@@ -39,8 +39,8 @@ LINE_PT, WIDTH_PT, AXES_H_PT = 0.5, 178, 90                             # 3 PDFs
 THRESHOLD, N_TWINS = 1.96, 3000
 GROUP_OFFSET_PT = 14.5                                                  # second x-label line ("1 state" / "2 states"): pt below the axis
 # scenarios in the order and colours of the final heterogeneity_vs_regulation
-SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]
-LABELS = ["A, B", r"A$\!\rightarrow\!$B", r"A$\!\rightarrow\!$B", "A, B"]
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]
+LABELS = ["X, Y", r"X$\!\rightarrow\!$Y", r"X$\!\rightarrow\!$Y", "X, Y"]
 GROUPS = ["1 state", "1 state", "2 states", "2 states"]
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]
 # conditions: (file suffix, legend text, box style)
@@ -51,7 +51,7 @@ DASH = (0, (2, 1))  # dash pattern of the raw-count boxes (2 pt on, 1 pt off)
 OFFSETS, BOX_W = [-0.27, 0.0, 0.27], 0.22                               # box positions around each scenario centre
 STATS = [("z_rho", "z-score of expression\ncorrelation $z_{\\hat{\\rho}}$", "z_rho_capture.pdf"),
          ("z_rho_s", "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_capture.pdf"),
-         ("z_rho_Delta", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_capture.pdf")]
+         ("z_rho_Delta", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_capture.pdf")]
 SHARED_YLIM = ("z_rho", "z_rho_s")
 LEGEND_IN = "z_rho"                                                     # the legend is drawn in this PDF only
 
@@ -68,10 +68,10 @@ frames = []
 for suffix, _, _ in CONDITIONS:
     t = pd.read_csv(os.path.join(args.data_dir, f"fig2_{suffix}.csv"))
     t = t[(t.N == N_TWINS) & t.scenario.isin(SCENARIOS)]
-    frames.append(t.assign(condition=suffix)[["scenario", "condition", "rep", "z_rho", "z_rho_s", "z_rho_Delta"]])
+    frames.append(t.assign(condition=suffix)[["scenario", "condition", "replicate", "z_rho", "z_rho_s", "z_rho_Delta"]])
 data = pd.concat(frames, ignore_index=True)
-assert data.groupby(["scenario", "condition"]).size().eq(100).all(), "expected 100 systems per scenario and condition"
-data.melt(id_vars=["scenario", "condition", "rep"], var_name="statistic", value_name="value") \
+assert data.groupby(["scenario", "condition"]).size().eq(100).all(), "expected 100 replicates per scenario and condition"
+data.melt(id_vars=["scenario", "condition", "replicate"], var_name="statistic", value_name="value") \
     .to_csv(os.path.join(args.plot_data_dir, "fig2_capture_plot_data.csv"), index=False)
 
 

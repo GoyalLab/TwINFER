@@ -9,7 +9,7 @@ plot_radar_metric_means.py --variant two_time.
 Input     <analysis_data>/twinfer_scores/{directed,two_time_points}/ and <analysis_data>/beeline_output/{t1_t20,two_time_points}/
           (synthetic, real), and the true networks
 Output    <plot_data>/replicates_undirected_two_time.csv, replicates_signed_undirected_two_time.csv
-Example   source env.sh; python compute_metrics_undirected_two_time.py --set real
+Example   source env.sh; python3 compute_metrics_undirected_two_time.py --set real
 """
 # %% Imports
 import argparse
@@ -41,13 +41,12 @@ _spec.loader.exec_module(_cm)                                            # for i
 
 # %% Functions
 def twinfer_tables(z):
-    """Unsigned ranked table and signed items of a TwINFER score file: the stronger of the two directions of every pair."""
+    """Unsigned ranked table of a TwINFER score file: the stronger of the two directions of every pair."""
     a, b = z.rho_dag_xy.to_numpy(float), z.rho_dag_yx.to_numpy(float)
     strong = np.where(np.abs(a) >= np.abs(b), a, b)
     score = np.abs(strong)
     ranked = pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "EdgeWeight": score})
-    items = {frozenset((g1, g2)): (abs(s), 1 if s >= 0 else -1) for g1, g2, s in zip(z.gene_1, z.gene_2, strong) if np.isfinite(s)}
-    return ranked, items
+    return ranked
 
 
 def positions_twinfer(z):
@@ -110,7 +109,7 @@ def score_positions(scored, genes, true_positions, nonneg):
 
 def score_run(twinfer_z, beeline_dir, genes, true_pairs, true_positions, meta, rows_u, rows_s):
     """Score TwINFER and every other method on one simulation; appends to rows_u (unsigned) and rows_s (signed)."""
-    ranked, items = twinfer_tables(twinfer_z)
+    ranked = twinfer_tables(twinfer_z)
     rows_u.append(dict(meta, method="TwINFER", **_cm.score(ranked, genes, true_pairs)))
     rows_s.append(dict(meta, method="TwINFER", **score_positions(positions_twinfer(twinfer_z), genes, true_positions, False)))
     sp = beeline_dir / "SPEARMAN" / "rankedEdges.csv"
@@ -130,7 +129,7 @@ def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
     analysis_data = Path(analysis_data) if analysis_data else fig / "analysis_data"
     for name in SYN_SETS:
         for f in sorted((analysis_data / "twinfer_scores" / "directed" / name).glob("*.csv")):
-            network, rep = re.match(r"(.+)_rep(\d+)$", f.stem).groups()
+            network, replicate = re.match(r"(.+)_replicate(\d+)$", f.stem).groups()
             matrix = pd.read_csv(fig / "input_folder" / name / f"{network}.txt", header=None).to_numpy()
             genes = [f"gene_{i + 1}" for i in range(len(matrix))]
             true_pairs = {frozenset((genes[i], genes[j])) for i in range(len(matrix)) for j in range(len(matrix)) if i != j and matrix[i, j] != 0}
@@ -140,10 +139,10 @@ def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
                 for j in range(len(matrix))
                 if i != j and matrix[i, j] != 0
             }
-            meta = dict(design=DESIGN, set=name, network_type=re.sub(r"_rep\d+$", "", network), network=network, sim_rep=int(rep))
+            meta = dict(design=DESIGN, set=name, network_type=re.sub(r"_network\d+$", "", network), network=network, replicate=int(replicate))
             score_run(
                 pd.read_csv(f),
-                analysis_data / "beeline_output" / "t1_t20" / name / network / f"simrep{rep}",
+                analysis_data / "beeline_output" / "t1_t20" / name / network / f"replicate{replicate}",
                 genes,
                 true_pairs,
                 true_positions,
@@ -157,7 +156,7 @@ def synthetic(rows_u, rows_s, analysis_data=None, plot_data=None):
 def real(rows_u, rows_s):
     """Score all real-network simulations and append their rows."""
     fig = ROOT / "final_figure_data" / "benchmarks" / "real_network"
-    sim = ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"
+    sim = ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks"
     for net in REAL_NETWORKS:
         n_genes = len(pd.read_csv(sim / net / "gene_order.txt", sep="\t"))
         genes = [f"gene_{i + 1}" for i in range(n_genes)]
@@ -166,11 +165,11 @@ def real(rows_u, rows_s):
         true_pairs = {frozenset((a, b)) for a, b in zip(gt.Gene1, gt.Gene2)}
         true_positions = {(frozenset((a, b)), 1 if t == "+" else -1) for a, b, t in zip(gt.Gene1, gt.Gene2, gt.Type)}
         for f in sorted((fig / "analysis_data" / "twinfer_scores" / "two_time_points" / net).glob("*.csv")):
-            rep = int(re.search(r"_rep(\d+)$", f.stem).group(1))
-            meta = dict(design=DESIGN, network=net, rep=rep)
+            replicate = int(re.search(r"_replicate(\d+)$", f.stem).group(1))
+            meta = dict(design=DESIGN, network=net, replicate=replicate)
             score_run(
                 pd.read_csv(f),
-                fig / "analysis_data" / "beeline_output" / "two_time_points" / net / f"simrep{rep}",
+                fig / "analysis_data" / "beeline_output" / "two_time_points" / net / f"replicate{replicate}",
                 genes,
                 true_pairs,
                 true_positions,
@@ -188,7 +187,7 @@ def main():
     parser.add_argument("--synthetic_analysis_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/analysis_data")
     parser.add_argument("--synthetic_plot_data", default=None, help="default <final_figure_data>/benchmarks/synthetic_network/plot_data")
     args = parser.parse_args()
-    for name, fn in (("synthetic", synthetic), ("real", real)):
+    for name in ("synthetic", "real"):
         if args.set not in (name, "both"):
             continue
         rows_u, rows_s = [], []

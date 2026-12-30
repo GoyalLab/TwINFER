@@ -7,7 +7,7 @@ Built   : tf_pairs.csv.gz (Stage I ChIP TF -> target pairs with h > 0 in both ge
 Linked  : the other tables and the method fits.
 Input   : final_figure_data/hesc_data_analysis/{preprocessing, analysis_data/inference}
 Output  : final_figure_data/hesc_data_analysis/input_folder/ (entries are replaced) and input_folder/sources.csv (where every entry came from)
-Usage   : python link_inputs.py      Runtime: a few minutes, < 4 GB."""
+Usage   : python3 link_inputs.py      Runtime: a few minutes, < 4 GB."""
 # %% Imports
 import json, os, subprocess, sys
 from pathlib import Path
@@ -81,9 +81,9 @@ if __name__ == "__main__":
     link("grnboost2_top_half_heritable_importance.npz", INF / "refit/grnboost2/importance.npz")
     link("genie3_top_half_heritable_importance.npz", genie3("refit", 20))
     scode_matrix(INF / "refit")
-    link("scode_top_half_heritable_meanA.txt", INF / "refit/scode/meanA.txt", "seed 0")
+    link("scode_top_half_heritable_meanA.txt", INF / "refit/scode/meanA.txt", "mean of the best 50 of 100 fits")
     link("scode_top_half_heritable_names.txt", INF / "refit/inputs/scode/genes.txt")
-    # all-gene fits (SCODE: seed 0)
+    # all-gene fits
     G = INF / "all_genes"
     fits = {"GRNBoost2": (G / "grnboost2/importance.npz", ["grnboost2_all_genes_importance.npz"]),
             "GENIE3": (G / "genie3/importance.npz", ["genie3_all_genes_importance.npz"]),
@@ -92,7 +92,6 @@ if __name__ == "__main__":
         if method == "GRNBoost2": link(entries[0], G / "grnboost2/importance.npz")
         if method == "GENIE3": link(entries[0], genie3("all_genes", 80))
         if method == "SCODE":
-            link(entries[0], scode_matrix(G), "seed 0"); link(entries[1], G / "inputs/scode/genes.txt")
-    # replaced 2026-12-04 (all new all-gene fits finished): fallback to an earlier run's fit with --old-all-gene
+            link(entries[0], scode_matrix(G), "mean of the best 50 of 100 fits"); link(entries[1], G / "inputs/scode/genes.txt")
     pd.DataFrame([(k, *v) for k, v in sources.items()], columns=["entry", "source", "note"]).to_csv(IN / "sources.csv", index=False)
     print(len(sources), "entries linked in", IN)

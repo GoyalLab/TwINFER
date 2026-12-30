@@ -15,7 +15,7 @@ source env.sh                 # in every shell, and before every sbatch
 | project folder, python interpreter | `env.sh`, section A (required: a script stops with a message naming the missing variable) |
 | BEELINE, LARRY folders | `env.sh`, section B (only for those parts) |
 | SLURM account, partition, time, memory | the `#SBATCH` lines at the top of each `run_*.sbatch` / `run_*.sh`, or on the command line: `sbatch -A <account> -p <partition> run_x.sbatch` |
-| options of one figure (number of systems, replicates, ...) | the `*_settings.json` next to its scripts |
+| options of one figure (number of replicates, shuffles, ...) | the `*_settings.json` next to its scripts |
 
 Launchers write their logs to `<project folder>/…/logs/` (the folder is created by the launcher); SLURM's own `slurm-<jobid>.out` in the submit folder only holds start-up errors.
 
@@ -30,7 +30,7 @@ Launchers write their logs to `<project folder>/…/logs/` (the folder is create
 | [`benchmarks/`](benchmarks/) | Fig 3: benchmarks against BEELINE methods and co-expression on synthetic and seven real (published) networks; `beeline/` runs the BEELINE methods. |
 | [`figure_1_network/`](figure_1_network/) | Fig 1: simulation of the 14-gene network (12,000 clones per replicate); `simulation_code/` only. |
 | [`plot_helpers/`](plot_helpers/) | Shared plot style and page helpers used by the figure scripts. |
-| [`extended_figures/`](extended_figures/) | Extended figures: binomial division, capture thinning, drift, dropout, effect of time, motif cross-correlation, null distributions, size effect. |
+| [`extended_figures/`](extended_figures/) | Extended figures: binomial division, capture thinning, drift, dropout, effect of time, motif twin cross-correlation, null distributions, size effect. |
 
 ## Layout of a figure folder
 

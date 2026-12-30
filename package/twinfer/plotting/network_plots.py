@@ -7,7 +7,7 @@ from matplotlib.colors import Normalize, ListedColormap
 import matplotlib.patheffects as pe
 from adjustText import adjust_text
 
-from twinfer.utils.ranked_edges import pair_directions
+from twinfer.utils.ranked_edges import pair_directions, time_suffix
 
 
 # ============================================================
@@ -1890,14 +1890,13 @@ def plot_grn(
 def network_from_scenarios(
     result,
     genes=None,
-    time="tb",
+    time=None,
     weight=None,
     solid_scenarios=(2,),
     dashed_scenarios=(3, 4),
-    direction_alpha=0.05,
     scenario_colors=None,
-    z_dag_threshold=1.96,
-    two_way_scenarios=(2,),
+    z_rho_dag_threshold=1.96,
+    z_rho_dag_minus_rho_s_threshold=1.96,
 ):
     """
     Turn the output of `infer_with_twinfer` into the inputs of `plot_grn`.
@@ -1914,23 +1913,22 @@ def network_from_scenarios(
     - scenario 4 (heterogeneity only): the edge has no direction.
     - direction of the other edges (only when the table has several time
       points), `twinfer.utils.ranked_edges.pair_directions`, the same
-      rule as the z_dag ranked list:
-        scenario in `two_way_scenarios` (default 2, regulation): each
-        direction on its own, |z_dag| > z_dag_threshold (z_dag_xy for
-        gene_x -> gene_y, z_dag_yx for gene_y -> gene_x); both can be
-        drawn (mutual regulation, two curved edges);
-        scenario 3 (regulation + a shared state, which
-        correlates both directions): one direction, the sign of
-        delta = |rho_dag_xy| - |rho_dag_yx|, when p_delta < direction_alpha.
+      rule as the z_rho_dag ranked list:
+        scenario 2 (regulation): |z_rho_dag| > z_rho_dag_threshold;
+        scenario 3 (regulation + a shared state, which correlates both
+        directions): z_rho_dag_minus_rho_s > z_rho_dag_minus_rho_s_threshold.
+        Each direction (xy for gene_x -> gene_y, yx for gene_y -> gene_x)
+        counts on its own; both can be drawn (mutual regulation, two
+        curved edges).
       Otherwise the edge is drawn without direction.
-    - edge colour = `weight`. Default (None): "z_dag" when the table has
-      two time points (the z_dag of the drawn direction; an edge without
-      direction takes the larger of |z_dag_xy| and |z_dag_yx|; a pair
-      without cross-time values, see cross_correlation_pairs of
+    - edge colour = `weight`. Default (None): "z_rho_dag" when the table has
+      two time points (the z_rho_dag of the drawn direction; an edge without
+      direction takes the larger of |z_rho_dag_xy| and |z_rho_dag_yx|; a pair
+      without twin cross-correlation values, see twin_cross_correlation_pairs of
       infer_with_twinfer, is coloured by z_rho_Delta), otherwise
-      "z_rho_Delta". Any other column (without _ta / _tb) is used as is.
+      "z_rho_Delta". Any other column (without _t1 / _t2) is used as is.
     - activation arrow vs repression bar of a directed edge = the sign of
-      its z_dag (the cross-time correlation in the drawn direction),
+      its z_rho_dag (the twin cross-correlation in the drawn direction),
       passed to plot_grn as edge_signs, whatever the colour column.
     - `scenario_colors` (optional dict {scenario: colour}, e.g.
       {4: "grey"}): edges of these scenarios are drawn
@@ -1940,12 +1938,13 @@ def network_from_scenarios(
     ----------
     result
         DataFrame returned by infer_with_twinfer, one row per gene pair.
-        With several time points, keep one (t_a, t_b) pair of rows.
+        With several time points, keep one (t1, t2) pair of rows.
     genes
         Node order (default: genes in order of appearance in result).
     time
-        "ta" or "tb": which twin group's scenario and weight to use
-        when the table has several time points (default the later, tb).
+        With two time points: the one whose scenario and weight are used, as
+        given in time_points of infer_with_twinfer, e.g. 20 (default: the
+        second one).
     scenario_colors
         Optional dict {inference scenario: Matplotlib colour}; see the
         edge rules.
@@ -1959,23 +1958,18 @@ def network_from_scenarios(
         added, e.g. ``plot_grn(**plot_kwargs, colorbar_label="z_rho")``).
     edges
         DataFrame, one row per drawn edge: source, target, weight (the
-        colour value), inference_scenario, line_style, directed, z_dag
-        (of the drawn direction; NaN without cross-time values).
+        colour value), inference_scenario, line_style, directed, z_rho_dag
+        (of the drawn direction; NaN without twin cross-correlation values).
     """
-    suffix = (
-        ""
-        if "inference_scenario" in result.columns
-        else f"_{time}"
-    )
+    suffix = time_suffix(result, time)
 
     scenario_column = f"inference_scenario{suffix}"
-    #
-    has_cross = {"z_dag_xy", "z_dag_yx", "delta", "p_delta"} <= set(result.columns)
+    has_cross = {"z_rho_dag_xy", "z_rho_dag_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"} <= set(result.columns)
     if weight is None:
-        weight = "z_dag" if has_cross else "z_rho_Delta"
-    if weight == "z_dag" and not has_cross:
-        raise ValueError("weight z_dag needs a result with two time points (columns z_dag_xy, z_dag_yx, delta, p_delta)")
-    weight_column = f"z_rho_Delta{suffix}" if weight == "z_dag" else f"{weight}{suffix}"
+        weight = "z_rho_dag" if has_cross else "z_rho_Delta"
+    if weight == "z_rho_dag" and not has_cross:
+        raise ValueError("weight z_rho_dag needs a result with two time points (columns z_rho_dag_xy, z_rho_dag_yx, z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx)")
+    weight_column = f"z_rho_Delta{suffix}" if weight == "z_rho_dag" else f"{weight}{suffix}"
 
     for column in (scenario_column, weight_column):
         if column not in result.columns:
@@ -1986,7 +1980,7 @@ def network_from_scenarios(
     if result.duplicated(["gene_x", "gene_y"]).any():
         raise ValueError(
             "result has several rows for a gene pair: "
-            "keep one time pair (t_a, t_b)"
+            "keep one time pair (t1, t2)"
         )
 
     if genes is None:
@@ -2030,33 +2024,27 @@ def network_from_scenarios(
         if row["gene_x"] not in index or row["gene_y"] not in index:
             continue
 
-        #
-        #     and has_direction
-        #     and row["p_delta"] < direction_alpha
-        #
-        #
-        # ...
         if has_cross:
-            directions = pair_directions(row["z_dag_xy"], row["z_dag_yx"], row["delta"], row["p_delta"], scenario,
-                                         direction_alpha, z_dag_threshold, two_way_scenarios)
+            directions = pair_directions(row["z_rho_dag_xy"], row["z_rho_dag_yx"], row["z_rho_dag_minus_rho_s_xy"],
+                                         row["z_rho_dag_minus_rho_s_yx"], scenario, z_rho_dag_threshold, z_rho_dag_minus_rho_s_threshold)
         else:
             directions = [(True, np.nan, False)]
         if scenario == 4:                                            # heterogeneity only: one edge without direction
             directions = [(directions[0][0], directions[0][1], False)] if len(directions) == 1 else \
                          [max(((f, z, False) for f, z, _ in directions), key=lambda d: abs(d[1]))]
 
-        for forward, z_dag, directed in directions:
+        for forward, z_rho_dag, directed in directions:
             source = index[row["gene_x"] if forward else row["gene_y"]]
             target = index[row["gene_y"] if forward else row["gene_x"]]
 
-            value = z_dag if weight == "z_dag" and not pd.isna(z_dag) else row[weight_column]
+            value = z_rho_dag if weight == "z_rho_dag" and not pd.isna(z_rho_dag) else row[weight_column]
             matrix[source, target] = value
             edge_styles[(source, target)] = line_style
             if scenario_colors and scenario in scenario_colors:
                 edge_colors[(source, target)] = scenario_colors[scenario]
 
             if directed:
-                edge_signs[(source, target)] = 1 if z_dag >= 0 else -1
+                edge_signs[(source, target)] = 1 if z_rho_dag >= 0 else -1
             else:
                 undirected_edges.add(
                     (source, target)
@@ -2070,7 +2058,7 @@ def network_from_scenarios(
                     inference_scenario=scenario,
                     line_style=line_style,
                     directed=directed,
-                    z_dag=z_dag,
+                    z_rho_dag=z_rho_dag,
                 )
             )
 
@@ -2093,7 +2081,7 @@ def network_from_scenarios(
             "inference_scenario",
             "line_style",
             "directed",
-            "z_dag",
+            "z_rho_dag",
         ],
     )
 

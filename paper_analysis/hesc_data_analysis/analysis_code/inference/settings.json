@@ -14,5 +14,6 @@
   "direction_refine_max_count": 10,
   "direction_seed": 20261119,
   "direction_refine_seed": 20261124,
-  "direction_chunks": 20
+  "direction_chunks": 20,
+  "scode": {"z": 4, "iterations": 100, "runs": 100, "best_runs": 50, "test_cells": 1000, "split_seed": 0}
 }

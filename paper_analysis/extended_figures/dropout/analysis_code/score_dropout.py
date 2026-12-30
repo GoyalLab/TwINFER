@@ -1,5 +1,5 @@
 """Dropout (Chan et al. / BEELINE procedure) on the heterogeneity_vs_regulation and causal_direction_inference simulations: score them after inducing dropouts and see how the
-z-scores shift (heterogeneity_vs_regulation: z_rho, z_rho_s, z_rho_Delta at 20 h; causal_direction_inference: the same at 20 h plus the cross-time z_dag).
+z-scores shift (heterogeneity_vs_regulation: z_rho, z_rho_s, z_rho_Delta at 20 h; causal_direction_inference: the same at 20 h plus z_rho_dag of the twin cross-correlation).
 
 Dropout  : for every gene and every dataset = the cells MEASURED (heterogeneity_vs_regulation: the 2N cells of the N twin pairs scored at 20 h, separately for
            each N, for two states after the low / high k_on mixing; causal_direction_inference: the 12,000 cells measured at 1 h (both sisters of the 3000 twin
@@ -9,28 +9,28 @@ Dropout  : for every gene and every dataset = the cells MEASURED (heterogeneity_
            A gene that is already 0 in at least q % of the cells does not change.
 Scoring  : the final heterogeneity_vs_regulation analysis (heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py, imported unchanged):
            its scenario_data and twin_stats with the same loop as analyse_replicate (same replicates, fixed twin-pair order, variance "exact");
-           the loop is repeated here because the dropout depends on N (the measured cells). N = 12,000 is left out (it stacks a second replicate, i.e. another dataset).
+           the loop is repeated here because the dropout depends on N (the measured cells). N = 12,000 is left out (it adds the second half of the clones of a replicate).
            The inference scenario is added with the package's classify_inference_scenario (correction "none", thresholds 1.96 / 1.96 / 1.96,
            p_rho_Delta), as the package assigns it.
            causal_direction_inference: causal_direction_inference/analysis_code/score_causal_scenarios.py, imported unchanged (one: infer_with_twinfer with the
-           1 : 1 : 2 split and seed 101010 + system, variance "exact"); this script replaces system_table by the dropped-out
-           system. Six scenarios, systems as in settings (the final run: 0-99).
-Seeds    : numpy default_rng([q, scenario index, replicate, N]) (heterogeneity_vs_regulation) and default_rng([3, q, scenario index, system]) (causal_direction_inference).
+           1 : 1 : 2 split and seed 101010 + replicate, variance "exact"); this script replaces replicate_table by the dropped-out
+           replicate. Six scenarios, replicates as in settings (the final run: 0-99).
+Seeds    : numpy default_rng([q, scenario index, replicate, N]) (heterogeneity_vs_regulation) and default_rng([3, q, scenario index, replicate]) (causal_direction_inference).
 Check    : q = 0 must reproduce the shipped tables (heterogeneity_vs_regulation: final_figure_data/heterogeneity_vs_regulation/analysis_data/
            twin_covariance_decomposition_z_scores.csv, every scenario, replicate and N; causal_direction_inference: final_figure_data/causal_direction_inference/
-           analysis_data/merged_12k_100systems/twin_cross_correlation_z_scores_12k.csv); the script stops if it does not.
+           analysis_data/twin_cross_correlation_z_scores.csv); the script stops if it does not.
 Settings : a json file (default dropout_settings.json next to this script; another path as the only argument): q values, replicates, N, jobs,
            output folder.
 Outputs  : <out_dir>/fig2_dropout.csv       the columns of the heterogeneity_vs_regulation table + q, zero_x, zero_y (% zeros of each gene in the replicate's
                                             12,000 cells after dropout), inference_scenario
            <out_dir>/fig2_dropout_summary.csv  per scenario, q and N: median z, fraction |z| > threshold, fraction of each inference scenario,
                                             median % zeros
-           <out_dir>/fig3_dropout.csv       the columns of the causal_direction_inference table + q, zero_x_tb, zero_y_tb (% zeros at 20 h after dropout)
-           <out_dir>/fig3_dropout_summary.csv  per scenario and q: median z and fraction |z| > threshold (20 h twin statistics, z_dag),
+           <out_dir>/fig3_dropout.csv       the columns of the causal_direction_inference table + q, zero_x_t2, zero_y_t2 (% zeros at 20 h after dropout)
+           <out_dir>/fig3_dropout_summary.csv  per scenario and q: median z and fraction |z| > threshold (20 h twin statistics, z_rho_dag),
                                             fraction of each inference scenario at 20 h, median % zeros
 Requires : numpy, pandas, the twinfer package (twinfer-code environment).
-Runtime  : reading the archives (6 + 6, 100 systems each) dominates: ~10-20 min; scoring a few minutes on 32 cores.
-Usage    : python score_dropout.py [settings.json]
+Runtime  : reading the archives (6 + 6, 100 replicates each) dominates: ~10-20 min; scoring a few minutes on 32 cores.
+Usage    : python3 score_dropout.py [settings.json]
 """
 import multiprocessing as mp
 import os
@@ -57,13 +57,13 @@ SIM_DIR = os.path.join(FIG2_DIR, "simulation_data")
 SHIPPED = os.path.join(FIG2_DIR, "analysis_data", "twin_covariance_decomposition_z_scores.csv")
 FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
 FIG3_SIM_DIR = os.path.join(FIG3_DIR, "simulation_data")
-FIG3_SHIPPED = os.path.join(FIG3_DIR, "analysis_data", "merged_12k_100systems", "twin_cross_correlation_z_scores_12k.csv")
-FIG3_Z = ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx"]
-FIG3_THRESHOLDS = {"z_rho_tb": 1.96, "z_rho_s_tb": 1.96, "z_rho_Delta_tb": 1.96, "z_dag_xy": 1.96, "z_dag_yx": 1.96}
+FIG3_SHIPPED = os.path.join(FIG3_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
+FIG3_Z = ["z_rho_t2", "z_rho_s_t2", "z_rho_Delta_t2", "z_rho_dag_xy", "z_rho_dag_yx"]
+FIG3_THRESHOLDS = {"z_rho_t2": 1.96, "z_rho_s_t2": 1.96, "z_rho_Delta_t2": 1.96, "z_rho_dag_xy": 1.96, "z_rho_dag_yx": 1.96}
 Z_COLUMNS = ["z_rho", "z_rho_s", "z_rho_Delta"]
 THRESHOLDS = {"z_rho": 1.96, "z_rho_s": 1.96, "z_rho_Delta": 1.96}  # the package's classification thresholds
 Q = 0                                                                  # set in each worker before scoring
-ZEROS = {}                                                             # (scenario index, rep) -> (% zeros x, % zeros y), per worker
+ZEROS = {}                                                             # (scenario index, replicate) -> (% zeros x, % zeros y), per worker
 
 
 def dropout(values, q, rng):
@@ -78,50 +78,50 @@ def dropout(values, q, rng):
 
 
 # dropout only over the MEASURED cells: heterogeneity_vs_regulation = the 2N cells of the N twin pairs scored, separately for each N
-def figure2_rows(rep, q, n_twins):
+def figure2_rows(replicate, q, n_twins):
     """Same loop as heterogeneity_vs_regulation's analyse_replicate (same scenario data, fixed twin-pair order, twin_stats with the figure's variance), with
     dropout applied to the 2N measured cells of each N (each gene separately). N <= 6000 only."""
     rows = []
     for index, (name, kind, source) in enumerate(fig2.SCENARIOS):
-        data = fig2.scenario_data(kind, source, rep, index)
-        order = np.random.RandomState(rep * 100 + index + 12345).permutation(fig2.N_CLONES)
+        data = fig2.scenario_data(kind, source, replicate, 0, index)
+        order = np.random.RandomState(replicate * 100 + index + 12345).permutation(fig2.N_CLONES)
         for n in n_twins:
-            assert n <= fig2.N_CLONES, "N > 6000 stacks a second replicate (another dataset); not done here"
+            assert n <= fig2.N_CLONES, "N > 6000 adds the second half of the clones; not done here"
             chosen = order[:n]
-            rng = np.random.default_rng([q, index, rep, n])
+            rng = np.random.default_rng([q, index, replicate, n])
             x, y = (dropout(data[g][chosen].ravel(), q, rng).reshape(n, 2) for g in fig2.GENES)
-            stats = fig2.twin_stats(x, y, variance=fig2.VARIANCE)
-            rows.append(dict(scenario=name, rep=rep, N=n, **stats, q=q, zero_x=100 * float((x == 0).mean()), zero_y=100 * float((y == 0).mean())))
+            stats = {k: v for k, v in fig2.twin_stats(x, y, variance=fig2.VARIANCE).items() if k not in ("n_eff", "n_shuffles")}
+            rows.append(dict(scenario=name, replicate=replicate, N=n, **stats, q=q, zero_x=100 * float((x == 0).mean()), zero_y=100 * float((y == 0).mean())))
     return rows
 
-ORIGINAL_SYSTEM_TABLE = fig3.system_table
+ORIGINAL_REPLICATE_TABLE = fig3.replicate_table
 FIG3_SPLIT = (1, 1, 2)                                                 # the final causal_direction_inference run
 N_MEASURED = {}
 FIG3_SCENARIOS = list(fig3.SCENARIOS)
 
 
 def measured_cells(table, time_points, split, seed):
-    """Row masks of the cells MEASURED at t_a and at t_b in the package's design (same rng calls as sample_cells_once):
-    t_a: both sisters of the twin pairs at t_a + the t_a sister of every cross clone; t_b: both sisters of the twin pairs at t_b + the other
+    """Row masks of the cells MEASURED at t1 and at t2 in the package's design (same rng calls as sample_cells_once):
+    t1: both sisters of the twin pairs at t1 + the t1 sister of every cross clone; t2: both sisters of the twin pairs at t2 + the other
     sister of every cross clone. Cells of other clones / sisters are never used at that time point."""
-    t_a, t_b = time_points
-    clones_a = set(table.loc[table.time_step == t_a, "clone_id"])
-    clones_b = set(table.loc[table.time_step == t_b, "clone_id"])
+    t1, t2 = time_points
+    clones_t1 = set(table.loc[table.time_step == t1, "clone_id"])
+    clones_t2 = set(table.loc[table.time_step == t2, "clone_id"])
     rng = np.random.RandomState(seed)
-    twins_a, twins_b, cross = split_clones(sorted(clones_a & clones_b), split, rng)
-    sister_a = rng.randint(1, 3, len(cross))
+    twins_t1, twins_t2, cross = split_clones(sorted(clones_t1 & clones_t2), split, rng)
+    sister_t1 = rng.randint(1, 3, len(cross))
     clone, sister, time = table["clone_id"].to_numpy(), table["replicate"].to_numpy(), table["time_step"].to_numpy()
-    cross_sister_a = pd.Series(sister_a, index=cross).reindex(clone).to_numpy()          # NaN for clones not in the cross group
-    in_a, in_b = np.isin(clone, twins_a), np.isin(clone, twins_b)
-    mask_a = (time == t_a) & (in_a | (sister == cross_sister_a))
-    mask_b = (time == t_b) & (in_b | (sister == 3 - cross_sister_a))
-    return mask_a, mask_b
+    cross_sister_t1 = pd.Series(sister_t1, index=cross).reindex(clone).to_numpy()          # NaN for clones not in the cross group
+    in_t1, in_t2 = np.isin(clone, twins_t1), np.isin(clone, twins_t2)
+    mask_t1 = (time == t1) & (in_t1 | (sister == cross_sister_t1))
+    mask_t2 = (time == t2) & (in_t2 | (sister == 3 - cross_sister_t1))
+    return mask_t1, mask_t2
 
 
-def system_table_with_dropout(scenario, p):
-    """causal_direction_inference's system_table (a copy of the stored system), then dropout over the cells MEASURED at each time point (12,000 at 1 h,
+def replicate_table_with_dropout(scenario, p):
+    """causal_direction_inference's replicate_table (a copy of the stored replicate), then dropout over the cells MEASURED at each time point (12,000 at 1 h,
     12,000 at 20 h; each gene separately). Unmeasured cells are left as they are (no statistic uses them)."""
-    table = ORIGINAL_SYSTEM_TABLE(scenario, p)
+    table = ORIGINAL_REPLICATE_TABLE(scenario, p)
     time_points = sorted(table["time_step"].unique())                  # the two scored time points
     table[fig3.GENES] = table[fig3.GENES].astype(float)
     masks = measured_cells(table, time_points, FIG3_SPLIT, 101010 + p)                   # the seed of score_causal_scenarios.one
@@ -134,7 +134,7 @@ def system_table_with_dropout(scenario, p):
     return table
 
 
-fig3.system_table = system_table_with_dropout                          # one() reads its system through this name
+fig3.replicate_table = replicate_table_with_dropout                          # one() reads its replicate through this name
 
 
 def score_fig3(job):
@@ -142,17 +142,17 @@ def score_fig3(job):
     q, scenario, p, time_points, split = job
     global Q
     Q = q
-    z = fig3.one((FIG3_SIM_DIR, scenario, p, time_points, split, 2))   # 2 permutations (as the final run)
+    z = fig3.one((FIG3_SIM_DIR, scenario, p, time_points, split))
     z.insert(2, "q", q)
-    z["zero_x_tb"], z["zero_y_tb"] = ZEROS[("fig3", scenario, p)]
-    z["n_measured_ta"], z["n_measured_tb"] = N_MEASURED[("fig3", scenario, p)]
+    z["zero_x_t2"], z["zero_y_t2"] = ZEROS[("fig3", scenario, p)]
+    z["n_measured_t1"], z["n_measured_t2"] = N_MEASURED[("fig3", scenario, p)]
     return z
 
 
 def check_fig3_q0(table):
     """Stop unless the q = 0 rows of the causal_direction_inference table reproduce the shipped table (max |difference| < 1e-9)."""
     shipped = pd.read_csv(FIG3_SHIPPED)
-    mine = table[table.q == 0].merge(shipped, on=["scenario", "rep", "gene_x", "gene_y"], suffixes=("", "_shipped"))
+    mine = table[table.q == 0].merge(shipped, on=["scenario", "replicate", "gene_x", "gene_y"], suffixes=("", "_shipped"))
     if len(mine) != (table.q == 0).sum():
         raise SystemExit(f"causal_direction_inference q = 0: {len(mine)} of {(table.q == 0).sum()} rows found in the shipped table")
     worst = max(float(np.nanmax(np.abs(mine[c] - mine[f"{c}_shipped"]))) for c in FIG3_Z)
@@ -162,29 +162,29 @@ def check_fig3_q0(table):
 
 
 def summarise_fig3(table):
-    """Per scenario and q: median of every z-score, fraction significant, and fraction of systems in each inference scenario (causal_direction_inference)."""
+    """Per scenario and q: median of every z-score, fraction significant, and fraction of replicates in each inference scenario (causal_direction_inference)."""
     rows = []
     for (scenario, q), g in table.groupby(["scenario", "q"], sort=False):
-        row = dict(scenario=scenario, q=q, n_systems=len(g), zero_x_tb=g.zero_x_tb.median(), zero_y_tb=g.zero_y_tb.median())
+        row = dict(scenario=scenario, q=q, n_replicates=len(g), zero_x_t2=g.zero_x_t2.median(), zero_y_t2=g.zero_y_t2.median())
         for c in FIG3_Z:
             row[f"median_{c}"] = g[c].median()
             row[f"frac_{c}_sig"] = float((g[c].abs() > FIG3_THRESHOLDS[c]).mean())
         for k in (1, 2, 3, 4):
-            row[f"frac_scenario_tb_{k}"] = float((g.inference_scenario_tb == k).mean())
+            row[f"frac_scenario_t2_{k}"] = float((g.inference_scenario_t2 == k).mean())
         rows.append(row)
     return pd.DataFrame(rows)
 
 
 def score(job):
     """Score one heterogeneity_vs_regulation job (q, replicate, number of twin pairs)."""
-    q, rep, n_twins = job
-    return figure2_rows(rep, q, n_twins)
+    q, replicate, n_twins = job
+    return figure2_rows(replicate, q, n_twins)
 
 
 def check_q0(table):
     """Stop unless the q = 0 rows of the heterogeneity_vs_regulation table reproduce the shipped table (max |difference| < 1e-9)."""
     shipped = pd.read_csv(SHIPPED).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # also reads tables with the column names S and r_delta
-    mine = table[table.q == 0].merge(shipped, on=["scenario", "rep", "N"], suffixes=("", "_shipped"))
+    mine = table[table.q == 0].merge(shipped, on=["scenario", "replicate", "N"], suffixes=("", "_shipped"))
     if len(mine) != (table.q == 0).sum():
         raise SystemExit(f"q = 0: {len(mine)} of {(table.q == 0).sum()} rows found in the shipped table")
     worst = max(float(np.nanmax(np.abs(mine[c] - mine[f"{c}_shipped"]))) for c in Z_COLUMNS + ["rho", "rho_s", "rho_Delta"])
@@ -194,7 +194,7 @@ def check_q0(table):
 
 
 def summarise(table):
-    """Per scenario, q and N: median of every z-score, fraction significant, and fraction of systems in each inference scenario (heterogeneity_vs_regulation)."""
+    """Per scenario, q and N: median of every z-score, fraction significant, and fraction of replicates in each inference scenario (heterogeneity_vs_regulation)."""
     rows = []
     for (scenario, q, n), g in table.groupby(["scenario", "q", "N"], sort=False):
         row = dict(scenario=scenario, q=q, N=n, n_replicates=len(g), zero_x=g.zero_x.median(), zero_y=g.zero_y.median())
@@ -211,17 +211,17 @@ if __name__ == "__main__":
     here = pathlib.Path(__file__).resolve().parent
     settings_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else here / "dropout_settings.json"
     settings = read_settings(settings_path, ["out_dir"])
-    reps = list(range(settings["reps"][0], settings["reps"][1] + 1))
+    replicates = list(range(settings["replicates"][0], settings["replicates"][1] + 1))
     out_dir = settings["out_dir"]
     os.makedirs(out_dir, exist_ok=True)
     if 2 in settings["figures"]:
-        # read every needed system once (the heterogeneity_vs_regulation loader), before the workers start (fork shares fig2.SYSTEMS)
+        # read every needed replicate once (the heterogeneity_vs_regulation loader), before the workers start (fork shares fig2.REPLICATES)
         archives = sorted({c for _, _, source in fig2.SCENARIOS for c in source})
-        load_jobs = [(os.path.join(SIM_DIR, fig2.MERGED_FOLDER, f"{name}.tar.gz"), set(reps)) for name in archives]
+        load_jobs = [(os.path.join(SIM_DIR, f"{name}.tar.gz"), set(replicates)) for name in archives]
         with mp.Pool(min(settings["jobs"], len(load_jobs))) as pool:
-            fig2.SYSTEMS.update(pool.map(fig2.load_merged_archive, load_jobs, chunksize=1))
-        print(f"heterogeneity_vs_regulation: read {len(reps)} systems from each of {len(archives)} archives", flush=True)
-        jobs = [(q, rep, settings["n_twins"]) for q in settings["q"] for rep in reps]
+            fig2.REPLICATES.update(pool.map(fig2.load_archive, load_jobs, chunksize=1))
+        print(f"heterogeneity_vs_regulation: read {len(replicates)} replicates from each of {len(archives)} archives", flush=True)
+        jobs = [(q, replicate, settings["n_twins"]) for q in settings["q"] for replicate in replicates]
         with mp.Pool(settings["jobs"]) as pool:
             results = pool.map(score, jobs, chunksize=1)
         table = pd.DataFrame([row for rows in results for row in rows])
@@ -234,13 +234,13 @@ if __name__ == "__main__":
         summary.to_csv(os.path.join(out_dir, "fig2_dropout_summary.csv"), index=False)
         with pd.option_context("display.width", 250, "display.max_columns", 30):
             print(summary[summary.N == 3000].round(3).to_string(index=False))
-        fig2.SYSTEMS.clear()
+        fig2.REPLICATES.clear()
     if 3 in settings["figures"]:
         time_points, split = [1, 20], list(FIG3_SPLIT)                           # the final causal_direction_inference run
         with mp.Pool(min(settings["jobs"], len(FIG3_SCENARIOS))) as pool:
-            fig3.SYSTEMS.update(pool.map(fig3.load_merged_systems, [(FIG3_SIM_DIR, s, set(reps), time_points) for s in FIG3_SCENARIOS], chunksize=1))
-        print(f"causal_direction_inference: read {len(reps)} systems of each of {len(FIG3_SCENARIOS)} scenarios", flush=True)
-        jobs = [(q, s, p, time_points, split) for q in settings["q"] for p in reps for s in FIG3_SCENARIOS]
+            fig3.REPLICATES.update(pool.map(fig3.load_replicates, [(FIG3_SIM_DIR, s, set(replicates), time_points) for s in FIG3_SCENARIOS], chunksize=1))
+        print(f"causal_direction_inference: read {len(replicates)} replicates of each of {len(FIG3_SCENARIOS)} scenarios", flush=True)
+        jobs = [(q, s, p, time_points, split) for q in settings["q"] for p in replicates for s in FIG3_SCENARIOS]
         with mp.Pool(settings["jobs"]) as pool:
             results = pool.map(score_fig3, jobs, chunksize=1)
         z3 = pd.concat(results, ignore_index=True)

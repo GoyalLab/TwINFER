@@ -14,7 +14,7 @@ Run the other methods with ../../beeline/run_other_methods.py after prepare and 
 
 Input     analysis_settings.json    (or another settings file, given before the step)
 Output    scores in <analysis_data>, tables in <plot_data>, figures in <final_plots>
-Example   python run_analysis.py prepare
+Example   python3 run_analysis.py prepare
           sbatch run_analysis.sbatch prepare
 """
 # %% Imports
@@ -31,8 +31,8 @@ from paper_analysis.benchmarks.analysis_code.read_settings import read_json_sett
 # %% Settings
 HERE = Path(__file__).resolve().parent
 STEPS = ("check", "twinfer", "beeline_inputs", "spearman", "prepare", "metrics", "metrics_extra", "nonedge", "inferred_network")
-FILE = re.compile(r"^df_(grn_.+?_rep\d+)_rep(\d+)_\d{8}_\d{6}_ncells_(\d+)_\1_rep\2_[0-9a-fA-F]+\.csv$")
-CYCLE = re.compile(r"^df_cyclic_g(\d)_rep_(\d+)_\d{8}_\d{6}_ncells_(\d+)_cyclic_g\1_rep_\2_[0-9a-fA-F]+\.csv$")
+FILE = re.compile(r"^df_(grn_.+?_network\d+)_replicate(\d+)_\d{8}_\d{6}_ncells_(\d+)_\1_replicate\2_[0-9a-fA-F]+\.csv$")
+CYCLE = re.compile(r"^df_cyclic_g(\d)_replicate_(\d+)_\d{8}_\d{6}_ncells_(\d+)_cyclic_g\1_replicate_\2_[0-9a-fA-F]+\.csv$")
 
 
 # %% Functions
@@ -80,7 +80,7 @@ def main():
     args = sys.argv[1:]
     settings_file = Path(args.pop(0)) if args and args[0].endswith(".json") else HERE / "analysis_settings.json"
     if len(args) != 1 or args[0] not in STEPS:
-        sys.exit(f"usage: python run_analysis.py [settings.json] <{'|'.join(STEPS)}>")
+        sys.exit(f"usage: python3 run_analysis.py [settings.json] <{'|'.join(STEPS)}>")
     step = args[0]
     s = read_json_settings(settings_file)
     env = dict(os.environ, TWINFER_DATA_ROOT=s["twinfer_data_root"], OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", PYTHONUNBUFFERED="1")
@@ -156,7 +156,7 @@ def main():
                 HERE.parent / "plot_code" / "plot_inferred_network.py",
                 "--grid",
                 "--network",
-                "grn_n10_e10_c5_a0_pos50_rep1",
+                "grn_n10_e10_c5_a0_pos50_network1",
                 "--set",
                 "cycle_chain_autoreg_networks",
                 "--natural_order",

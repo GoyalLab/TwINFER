@@ -4,7 +4,7 @@ Rows = network types, columns = the three networks of a type. Blue arrowhead = a
 
 Input     <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
 Output    <output>/ground_truth_50pt_sheets/synthetic_ground_truth_50pt_all_networks.pdf and ..._A4.pdf
-Example   source env.sh; python plot_ground_truth_sheets.py
+Example   source env.sh; python3 plot_ground_truth_sheets.py
 """
 # %% Imports
 import argparse
@@ -57,12 +57,12 @@ def draw_into(ax, matrix, args):
 
 
 def block_size(block, args):
-    """Width, height, left and top margins (pt) of one block: rows = network types (``block['types']``, labelled on the left), columns = replicates
-    (``block['reps']``, labelled on top)."""
+    """Width, height, left and top margins (pt) of one block: rows = network types (``block['types']``, labelled on the left), columns = networks
+    (``block['networks']``, labelled on top)."""
     s, gap = args.size_pt, args.gap_pt
-    top, right, bottom = (14 if block["rep_names"] else 4), 4, 4
+    top, right, bottom = (14 if block["network_names"] else 4), 4, 4
     left = 6 + 0.55 * FONT * max(len(line) for name in block["type_names"] for line in name.split("\n"))   # room for the longest row-label line
-    n_r, n_c = len(block["types"]), len(block["reps"])
+    n_r, n_c = len(block["types"]), len(block["networks"])
     return left + n_c * s + (n_c - 1) * gap + right, top + n_r * s + (n_r - 1) * gap + bottom, left, top
 
 
@@ -72,12 +72,12 @@ def draw_block(fig, FW, FH, x, y_top, block, args):
     _, _, left, top = block_size(block, args)
     for i, c in enumerate(block["types"]):
         y0 = y_top - top - i * (s + gap) - s
-        for j, r in enumerate(block["reps"]):
+        for j, r in enumerate(block["networks"]):
             x0 = x + left + j * (s + gap)
             ax = fig.add_axes([x0 / FW, y0 / FH, s / FW, s / FH])
             draw_into(ax, block["load"](r, c), args)
-            if i == 0 and block["rep_names"]:
-                fig.text((x0 + s / 2) / FW, (y_top - top + 3) / FH, block["rep_names"][j], ha="center", va="bottom", fontsize=FONT)
+            if i == 0 and block["network_names"]:
+                fig.text((x0 + s / 2) / FW, (y_top - top + 3) / FH, block["network_names"][j], ha="center", va="bottom", fontsize=FONT)
         fig.text((x + left - 4) / FW, (y0 + s / 2) / FH, block["type_names"][i], ha="right", va="center", fontsize=FONT)
 
 
@@ -145,7 +145,7 @@ def a4_tables(pdf, blocks, args):
                 if i:
                     rule(x, x + w, y, 0.25, "#bdbdbd")                                  # thin rule between rows
                 fig.text((x + lw_ - 6) / FW, (y - row_h / 2) / FH, b["table_names"][i], ha="right", va="center", fontsize=FONT)
-                for j, r in enumerate(b["reps"]):
+                for j, r in enumerate(b["networks"]):
                     ax = fig.add_axes([col_x[j] / FW, (y - rp - s) / FH, s / FW, s / FH])
                     draw_into(ax, b["load"](r, c), args)
                 y -= row_h
@@ -179,22 +179,22 @@ def main():
     read = lambda sub, stem: pd.read_csv(inp / sub / f"{stem}.txt", header=None).to_numpy()
     out = Path(args.output) / "ground_truth_50pt_sheets"
     out.mkdir(parents=True, exist_ok=True)
-    reps, rep_names = [0, 1, 2], ["network 1", "network 2", "network 3"]
+    networks, network_names = [0, 1, 2], ["network 1", "network 2", "network 3"]
     # blocks in page order: (name, block)
-    blocks = [("six_gene", dict(group="Random networks, 6 genes", reps=reps, rep_names=rep_names, types=list(SWEEP), type_names=list(SWEEP.values()),
+    blocks = [("six_gene", dict(group="Random networks, 6 genes", networks=networks, network_names=network_names, types=list(SWEEP), type_names=list(SWEEP.values()),
                                 table_names=[v.replace("6 genes, ", "") for v in SWEEP.values()],
-                                load=lambda r, c: read("six_gene_random_networks", f"{c}_rep{r}")))]
+                                load=lambda r, c: read("six_gene_random_networks", f"{c}_network{r}")))]
     types = mixed_types(inp / "cycle_chain_autoreg_networks")
     for prefix, label in BLOCKS:
         keys = sorted((k for k in types if types[k].startswith(prefix + "_")), key=lambda k: (k[2], k[3]))
         names = [f"{label}\n{k[2]}-gene cycle\n" + ("Autoregulation" if k[3] else "No autoregulation") for k in keys]
-        blocks.append((prefix, dict(group=label, reps=reps, rep_names=rep_names, types=keys, type_names=names, table_names=[n.split("\n", 1)[1] for n in names],
-                                    load=lambda r, c: read("cycle_chain_autoreg_networks", f"{types[c]}_rep{r}"))))
-    blocks.append(("cycles", dict(group="Single cycles", reps=[0], rep_names=None, types=[3, 4, 5, 6], type_names=[f"{g}-gene cycle" for g in (3, 4, 5, 6)],
+        blocks.append((prefix, dict(group=label, networks=networks, network_names=network_names, types=keys, type_names=names, table_names=[n.split("\n", 1)[1] for n in names],
+                                    load=lambda r, c: read("cycle_chain_autoreg_networks", f"{types[c]}_network{r}"))))
+    blocks.append(("cycles", dict(group="Single cycles", networks=[0], network_names=None, types=[3, 4, 5, 6], type_names=[f"{g}-gene cycle" for g in (3, 4, 5, 6)],
                                   table_names=[f"{g}-gene cycle" for g in (3, 4, 5, 6)],
                                   load=lambda r, c: read("cycle_networks", f"cycle_g{c}"))))
     with PdfPages(out / "synthetic_ground_truth_50pt_all_networks.pdf") as pdf:
-        for name, block in blocks:
+        for _, block in blocks:
             page(pdf, block, args)
     with PdfPages(out / "synthetic_ground_truth_50pt_all_networks_A4.pdf") as pdf:
         a4_tables(pdf, [b for _, b in blocks], args)

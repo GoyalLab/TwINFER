@@ -2,17 +2,17 @@
 """TF enrichment of the top-1000 melanoma TF-target pair lists: butterfly (unshared | TF | shared) and co-expression bars (Figure 4).
 
 Figure   : real_data_analysis_and_melanoma (Figure 4).
-Produces : tf_enrichment_butterfly_unshared_shared_genefilter_nocap.pdf (+ .png), 370 pt wide: per dataset (vemurafenib-treated,
+Produces : melanoma_tf_enrichment_shared_unshared.pdf (+ .png), 370 pt wide: per dataset (vemurafenib-treated,
            untreated) the unshared enrichment to the left of the TF names and the shared enrichment to the right; one x axis for all
            four panels (up to 1.25 x the largest value), value printed next to each bar, dashed line at 1 (= as expected).
-           tf_enrichment_coexpression_genefilter_nocap.pdf (+ .png), 0.62 x 7.5 in wide: per dataset the 10 TFs with the largest
+           melanoma_tf_enrichment_coexpression.pdf (+ .png), 0.62 x 7.5 in wide: per dataset the 10 TFs with the largest
            co-expression enrichment.
-           Enrichment = observed / detection-matched expected pairs of the TF in the list (see build_pair_lists.py).
+           Enrichment = observed / detection-matched expected pairs of the TF in the list (see select_top_pairs_and_tf_enrichment.py).
 Input    : plot_data/melanoma_tf_butterfly.csv     columns dataset, row, TF, unshared, shared
            plot_data/melanoma_tf_coexpression.csv  columns dataset, row, TF, coexpression
-           (analysis_code/melanoma_tf_enrichment_gsea/build_pair_lists.py). No analysis is done here; rows are drawn in the given order.
+           (analysis_code/melanoma_tf_gene_pairs/select_top_pairs_and_tf_enrichment.py). No analysis is done here; rows are drawn in the given order.
 Style    : Illustrator-editable (Arial + Computer Modern math, fonttype 42, no clips/masks, transparent PDF), 0.5 pt lines.
-Usage    : python plot_melanoma_tf_enrichment.py [--plot-data-dir DIR] [--out-dir DIR]
+Usage    : python3 plot_melanoma_tf_enrichment.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, numpy, pandas.
 """
 # %% Imports
@@ -36,7 +36,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "xtick.major.pad": 1.5})
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
-PANELS = (("FM01", "vemurafenib-treated"), ("FM06", "untreated"))
+PANELS = (("treated", "vemurafenib-treated"), ("untreated", "untreated"))
 PAL = {"unshared": "#ffffbf", "shared": "#fdae61", "coexpression": "#2b83ba"}
 EDGE = "#666666"
 W = 7.5                                                   # inches (540 pt row)
@@ -76,7 +76,7 @@ LOG_MIN, LOG_MAX = 0.1, 400  # log axis of the butterfly (enrichment 0.2-127 in 
 
 
 def bars_log(ax, y, values, kind, left):
-    """"log-scale so that both remain the same scale" Bars on a log axis starting at 1 (= as expected): enrichment > 1
+    """Bars on a log axis starting at 1 (= as expected): enrichment > 1
     grows outward, < 1 inward; 0 (TF absent from the list) has no bar. The value is printed beyond the bar end (or beyond 1 for < 1)."""
     v = np.asarray(values, float)
     has = v > 0
@@ -117,7 +117,7 @@ def butterfly(d, out_dir):
         au.set_xlabel("pair enrichment")
         as_.set_xlabel("pair enrichment")
         fig.text((au.get_position().x0 + as_.get_position().x1) / 2, 1 - 0.02 / fig.get_figheight(), label, ha="center", va="top", fontsize=8, fontweight="bold")
-    save(fig, out_dir, "tf_enrichment_butterfly_unshared_shared_genefilter_nocap")
+    save(fig, out_dir, "melanoma_tf_enrichment_shared_unshared")
 
 
 def coexpression(d, out_dir):
@@ -140,7 +140,7 @@ def coexpression(d, out_dir):
         ac.set_title(TITLE["coexpression"], fontsize=MS)
         ac.set_xlabel("pair enrichment")
         fig.text((al.get_position().x0 + ac.get_position().x1) / 2, 1 - 0.02 / fig.get_figheight(), label, ha="center", va="top", fontsize=8, fontweight="bold")
-    save(fig, out_dir, "tf_enrichment_coexpression_genefilter_nocap")
+    save(fig, out_dir, "melanoma_tf_enrichment_coexpression")
 
 
 # %% Main
@@ -148,7 +148,7 @@ if __name__ == "__main__":
     figure_data = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
     ap = argparse.ArgumentParser()
     ap.add_argument("--plot-data-dir", default=os.path.join(figure_data, "plot_data"))
-    ap.add_argument("--out-dir", default=os.path.join(ROOT, "final_plots", "real_data_analysis_and_melanoma", "tf_enrichment_fm01_fm06"))
+    ap.add_argument("--out-dir", default=os.path.join(ROOT, "final_plots", "real_data_analysis_and_melanoma", "melanoma_top_pairs"))
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     butterfly(pd.read_csv(os.path.join(args.plot_data_dir, "melanoma_tf_butterfly.csv")), args.out_dir)

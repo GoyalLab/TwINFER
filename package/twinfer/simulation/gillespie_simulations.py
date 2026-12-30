@@ -282,8 +282,6 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray,
                             "species2": "-", "change2": "-",
                             "propensity": expr, "time": "-"})
 
-        #     # no regulation -- k_on alone is always > 0, no floor needed
-
         regulators_index = np.where(connectivity_matrix[:, j] != 0)[0]
         k_on_eff = _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_interaction_type)
         expr = f"{k_on_eff}*{curr_gene}_I" if len(regulators_index) == 0 else f"{k_on_eff} * {curr_gene}_I"
@@ -394,7 +392,6 @@ def assign_k_values_matrix(param_dict, connectivity_matrix, gene_list, K_to_use)
                 param_dict[key] = float(K_to_use[i, j])
                 protein_levels.append(float(K_to_use[i, j]))
     print("Assigned K from input matrix.")
-    print(param_dict)
     return np.array(protein_levels), param_dict
 
 def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list,
@@ -1050,8 +1047,7 @@ def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01,
         }
 
 
-def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
-                    window_frac=0.1, param_dict=None, interaction_matrix=None,
+def is_steady_state(samples, time_points, param_dict=None, interaction_matrix=None,
                     gene_list=None, verbose=True, combinatorial_interaction_type="additive",
                     flat_tol=0.01, steady_tol=0.01, min_r2=0.80):
     """
@@ -1077,9 +1073,6 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     Args:
         samples (np.ndarray): Shape (n_cells, n_time, n_species)
         time_points (np.ndarray): Time values
-        mean_tol (float): Tolerance for relative mean change over last window
-        std_tol (float): Tolerance for relative std change over last window
-        window_frac (float): Fraction of final time used to assess steady state
         param_dict (dict): All kinetic + interaction parameters
         interaction_matrix (np.ndarray): (n_genes, n_genes) connectivity matrix
         gene_list (list): Ordered list of gene names
@@ -1096,27 +1089,16 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
         bool: True if steady state is reached
     """
     _, n_time, n_species = samples.shape
-    window = int(n_time * window_frac)
-    if window < 2:
-        raise ValueError("Window too small for steady state check.")
 
     protein_species_idx = np.arange(3, n_species, 4)
     n_genes = len(gene_list)
-
-    # --- Step 1: mean/std stability check ---
-    data = samples[:, -window:, :]
-    mean_traj = data.mean(axis=0)
-    std_traj  = data.std(axis=0)
-    rel_mean_change = np.abs(mean_traj[-1] - mean_traj[0]) / (mean_traj[0] + 1e-6)
-    rel_std_change  = np.abs(std_traj[-1] - std_traj[0])  / (std_traj[0]  + 1e-6)
-    steady_mean_std = (rel_mean_change.max() < mean_tol) and (rel_std_change.max() < std_tol)
 
     # Full-trajectory population-mean protein level per gene, for the
     # relaxation-curve check below (needs to see the actual relaxation from
     # P0, not just the tail window used by the param-based check).
     full_mean_protein_traj = samples[:, :, protein_species_idx].mean(axis=0)  # (n_time, n_genes)
 
-    # --- Step 2: compare expected vs simulated proteins ---
+    # --- Step 1: compare expected vs simulated proteins ---
     last_n = min(100, n_time)
     rel_error_tp = []
     k_on_eff_per_gene = [
@@ -1153,11 +1135,11 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
 
     rel_error_tp = np.vstack(rel_error_tp)  # (last_n, n_genes)
 
-    # --- Step 3: per-gene success fraction (param-based match) ---
+    # --- Step 2: per-gene success fraction (param-based match) ---
     frac_within_tol   = np.mean(rel_error_tp < 0.01, axis=0)
     match_per_gene    = frac_within_tol >= 0.8
 
-    # --- Step 4: per-gene relaxation-curve check on the full trajectory (_relaxation_steady_state_fit) ---
+    # --- Step 3: per-gene relaxation-curve check on the full trajectory (_relaxation_steady_state_fit) ---
     relaxation_results = [
         _relaxation_steady_state_fit(
             full_mean_protein_traj[:, i], time_points,
@@ -1174,12 +1156,9 @@ def is_steady_state(samples, time_points, mean_tol=0.05, std_tol=0.05,
     # --- Verbose output ---
     if verbose:
         print("\n Steady-state check:")
-        print(f"  Max rel mean change over last {window} steps: {rel_mean_change.max():.4e}")
-        print(f"  Max rel std  change over last {window} steps: {rel_std_change.max():.4e}")
-        print(f"  Steady by mean/std stability:                 {steady_mean_std}")
         print(f"  Steady by param-based match OR relaxation fit: {steady_match}")
-        print(f"  Per-gene fraction of time points within 1% of expected protein,"
-              f" plus relaxation-curve fit over the full trajectory:")
+        print("  Per-gene fraction of time points within 1% of expected protein,"
+              " plus relaxation-curve fit over the full trajectory:")
         for gene, frac, matched, rel_res in zip(
             gene_list, frac_within_tol, match_per_gene, relaxation_results
         ):
@@ -1656,7 +1635,7 @@ if __name__ == "__main__":
         # "row_to_start":      0,
         # "output_folder":      "/path/to/output/folder/",
         # "log_file":      "/path/to/log.jsonl",
-        # "type":      "A_to_B",
+        # "type":      "X_to_Y",
         
     }
 
@@ -1703,7 +1682,7 @@ if __name__ == "__main__":
                         help="Do not save the simulation_before_division_* file (the time course of the cells until division; large). Default: saved.")
     args = parser.parse_args()
 
-    # # Update base configuration with parsed arguments
+    # Update base configuration with parsed arguments
     base_config["path_to_connectivity_matrix"] = args.path_to_connectivity_matrix
     base_config["param_csv"] = args.param_csv
     base_config["row_to_start"] = int(args.row_to_start)
@@ -1819,7 +1798,6 @@ if __name__ == "__main__":
             break
         
     param_sets = list(zip(row_list, labels))
-    print("length of param_sets", len(param_sets))
     # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):
         """

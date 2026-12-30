@@ -3,7 +3,7 @@
 The factor on k_on rises linearly from 1 to pulse_factor during the first half of the pulse and falls back to 1 during the second half.
 Everything else is the simulation of `gillespie_simulations`.
 
-Run : python -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_pulse settings.json
+Run : python3 -m twinfer.simulation.pulse_and_oscillation_variants.gillespie_pulse settings.json
 """
 import numpy as np
 

@@ -13,7 +13,7 @@ from twinfer.simulation.pulse_and_oscillation_variants import gillespie_oscillat
 from .common import INPUTS
 
 
-def simulate(simulator, network="A_to_B", **options):
+def simulate(simulator, network="X_to_Y", **options):
     """Run a short simulation and return its twin table."""
     with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
         settings = dict(path_to_connectivity_matrix=str(INPUTS / f"connectivity_matrix_{network}.txt"), param_csv=str(INPUTS / "median_parameter.csv"),
@@ -59,14 +59,14 @@ class TestDriftSimulator(unittest.TestCase):
         self.assertEqual(sorted(table.time_step.unique()), [0, 2, 4, 6])
 
     def test_the_two_halves_drift_apart(self):
-        for network in ("A_B", "A_to_B", "A_rep_B"):
+        for network in ("X_Y", "X_to_Y", "X_rep_Y"):
             table = simulate(gillespie_drift, network, n_cells=200, twin_simulation_time_after_division=24)
             late = table[table.time_step == 24].groupby("state").gene_1_mRNA.mean()
             self.assertGreater(late["high"], 3 * late["low"], network)
 
     def test_other_networks_are_refused(self):
         with self.assertRaisesRegex(ValueError, "gene_1 -> gene_2"):
-            simulate(gillespie_drift, "A_and_B")
+            simulate(gillespie_drift, "X_and_Y")
 
     def test_default_regulation_strength_follows_the_sign(self):
         _, _, parameters, _ = drift_model(np.array([[0, 1], [-1, 0]]))

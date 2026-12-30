@@ -3,7 +3,7 @@
 
 QC      : cellranger filtered_feature_bc_matrix.h5 of each sample; cells with < 20 % mitochondrial counts (genes MT-*) and >= 200 detected genes.
           X = raw UMI counts; obs names = <timepoint>_<Cell Ranger barcode>.
-Source  : port of the count part of original_scripts/build_endo_dataset.py. Clone labels are made separately (call_clones.py).
+Note    : makes the count matrix only. Clone labels are made separately (call_clones.py).
 Inputs  : settings.json: cellranger_dir/<sample>/outs/filtered_feature_bc_matrix.h5.
 Output  : final_figure_data/hesc_data_analysis/preprocessing/endo2_counts_mito20_min200genes.h5ad
 Usage   : python build_h5ad.py      Requires: anndata, scanpy.      Runtime: a few minutes."""

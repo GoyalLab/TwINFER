@@ -14,7 +14,7 @@
 #      externally-generated starcode outputs; that cannot work for pooling because the
 #      cluster indices must line up with the pooled read order. Running it here keeps the
 #      indices aligned by construction.
-#   3. BC50 now has d2, d4, d6 AND d8 (a distance sweep). BC40/BC30 columns are preserved.
+#   3. BC50 now has d2, d4, d6, d7 AND d8 (a distance sweep). BC40/BC30 columns are preserved.
 #
 # Requires starcode built once:
 #     git clone https://github.com/gui11aume/starcode && make -C starcode
@@ -25,10 +25,10 @@
 #         <output_base>/pooled/stepThreeStarcodeShavedReads_POOLED.txt (all samples, one table)
 #
 # Usage:
-#   python stepThree_pooled.py <stepTwo_base> <output_base> <starcode_bin> <sample1> [sample2 ...]
+#   python3 stepThree.py <stepTwo_base> <output_base> <starcode_bin> <sample1> [sample2 ...]
 #
 # Example:
-#   python stepThree_pooled.py \
+#   python3 stepThree.py \
 #       /projects/.../stepTwo \
 #       /projects/.../stepThree \
 #       /projects/.../starcode/starcode \
@@ -53,7 +53,7 @@ THREADS = 8
 # %% CLI
 # ---- CLI -----------------------------------------------------------------------------------------
 if len(sys.argv) < 5:
-    sys.exit("Usage: python stepThree_pooled.py <stepTwo_base> <output_base> "
+    sys.exit("Usage: python3 stepThree.py <stepTwo_base> <output_base> "
              "<starcode_bin> <sample1> [sample2 ...]")
 
 stepTwoBase = sys.argv[1]
@@ -65,11 +65,12 @@ if not (os.path.isfile(starcodeBin) and os.access(starcodeBin, os.X_OK)):
     sys.exit("Error: starcode binary not found or not executable: " + starcodeBin)
 
 # ---- What to compute: (column name, truncation length, starcode distance) ------------------------
-# BC50 gets the full distance sweep d2/d4/d6/d8; BC40 and BC30 preserved from the original.
+# BC50 gets the full distance sweep d2/d4/d6/d7/d8 (d7 = barcodes of the clone calling, d8 = barcodes of the h5ad file); BC40 and BC30 preserved from the original.
 configs = [
     ("BC50StarcodeD2", 50, 2),
     ("BC50StarcodeD4", 50, 4),
     ("BC50StarcodeD6", 50, 6),
+    ("BC50StarcodeD7", 50, 7),
     ("BC50StarcodeD8", 50, 8),
     ("BC40StarcodeD8", 40, 8),
     ("BC30StarcodeD8", 30, 8),
@@ -77,7 +78,7 @@ configs = [
 ]
 
 col_order = ["cellID", "UMI", "BC",
-             "BC50StarcodeD2", "BC50StarcodeD4", "BC50StarcodeD6", "BC50StarcodeD8",
+             "BC50StarcodeD2", "BC50StarcodeD4", "BC50StarcodeD6", "BC50StarcodeD7", "BC50StarcodeD8",
              "BC40StarcodeD8", "BC30StarcodeD8", "BC30StarcodeD6"]
 
 

@@ -15,7 +15,7 @@
 #   added processing for Vpx barcode (Catch*ReSeq)
 #
 # Usage:
-#   python stepOne.py \
+#   python3 stepOne.py \
 #       --r1 /path/to/R1.fastq.gz \
 #       --r2 /path/to/R2.fastq.gz \
 #       --staggers /path/to/staggers.txt \
@@ -232,7 +232,7 @@ def build_index_lookup(all_states):
 def match_index(read_indices, index_lookup, index_lengths, max_mismatches):
     """Match a read's index to a sample, allowing up to max_mismatches.
 
-    The read's index field may be dual-indexed (i7+i5). Since the user provides only
+    The read's index field may be dual-indexed (i7+i5). Since the stagger file gives only
     one index, we check each component of the read's index against all sample indices.
 
     Uses exact lookup first (O(1)), falls back to hamming distance scan only if needed.
@@ -295,7 +295,7 @@ def main():
     index_lookup, index_lengths = build_index_lookup(all_states)
 
     # --- Auto-detect which index component (i7 vs i5) matches ---
-    # Peek at the first read to show the user what indices are in the FASTQ
+    # Peek at the first read to report which indices are in the FASTQ
     detected_format = None
     with gzopen(args.r1, "rt") as peek_handle:
         first_record = next(SeqIO.parse(peek_handle, format="fastq"))

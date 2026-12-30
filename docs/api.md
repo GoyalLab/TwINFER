@@ -39,12 +39,12 @@
    :nosignatures:
 
    exact_shuffle_p_rho_Delta
-   cross_jackknife_any_size
-   corrected_cross_jackknife
+   twin_cross_correlation_jackknife
+   twin_cross_correlation_jackknife_twin_pairs
    bootstrap_rho_s
    bootstrap_null_rho_s
    shuffle_nulls
-   shuffle_cross_time_null
+   shuffle_twin_cross_correlation_null
 ```
 
 ```{eval-rst}

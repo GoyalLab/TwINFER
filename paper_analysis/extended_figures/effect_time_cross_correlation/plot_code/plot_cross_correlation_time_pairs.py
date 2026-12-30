@@ -5,13 +5,13 @@ Figure   : extended_figures / effect_time_cross_correlation. Left repression (x 
 Produces : final_plots/extended_figures/effect_time_cross_correlation/cross_correlation_time_pairs.pdf
 Input    : final_figure_data/extended_figures/effect_time_cross_correlation/analysis_data/cross_correlation_time_pairs.csv
            (analysis_code/cross_correlation_time_pairs.py). No analysis is done here.
-Significance: |z| >= 1.96 (z = rho_dag sqrt(N_cross - 1), the package's z_dag).
+Significance: |z| >= 1.96 (z = rho_dag sqrt(N_cross - 1), the package's z_rho_dag).
 Plot data: final_figure_data/extended_figures/effect_time_cross_correlation/plot_data/cross_correlation_time_pairs_plot_data.csv
-           (panel, scenario, t1, t2, rho_dag_xy, z_dag_xy, significant, colour): every drawn cell.
+           (panel, scenario, t1, t2, rho_dag_xy, z_rho_dag_xy, significant, colour): every drawn cell.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 0.5 pt lines; every cell is a vector
            rectangle (one collection per panel) with a thin white edge.
 Notation : twin cross-correlation rho-hat-dagger with the subscript x(t1) -> y(t2), lowercase italic x, y as in the paper.
-Usage    : python plot_cross_correlation_time_pairs.py
+Usage    : python3 plot_cross_correlation_time_pairs.py
 """
 import os
 import pathlib
@@ -40,9 +40,9 @@ IN_CSV = os.path.join(DATA_DIR, "analysis_data", "cross_correlation_time_pairs.c
 PLOT_DATA = os.path.join(DATA_DIR, "plot_data", "cross_correlation_time_pairs_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "effect_time_cross_correlation")
 
-PANELS = [("A_rep_B", "repression"), ("A_to_B", "activation")]
+PANELS = [("X_rep_Y", "repression"), ("X_to_Y", "activation")]
 Z_THRESHOLD = 1.96                                   # grey when |z| < 1.96
-VALUE = "z_dag_xy"  # the coloured value: z of rho_dag x(t1) -> y(t2)
+VALUE = "z_rho_dag_xy"  # the coloured value: z of rho_dag x(t1) -> y(t2)
 VMIN, VMAX = -12.0, 12.0                             # symmetric z range (data: -10.0 ... 12.3; beyond +-12 the end colour)
 BAR_TICKS = np.arange(-12, 13, 4)
 CMAP = plt.cm.RdBu
@@ -62,7 +62,7 @@ FIG_H = BOTTOM + PANEL + TITLE + BAR_GAP + BAR_H + TOP
 
 
 def main():
-    """Colour every (t1, t2) cell by its cross-time value (grey when |z| is below the threshold), save the plot data and draw the heat-map panels and the colour bar."""
+    """Colour every (t1, t2) cell by its twin cross-correlation value (grey when |z| is below the threshold), save the plot data and draw the heat-map panels and the colour bar."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     data = pd.read_csv(IN_CSV)
@@ -70,10 +70,10 @@ def main():
     cells = []
     for scenario, panel in PANELS:
         d = data[data.scenario == scenario].copy()
-        d["significant"] = d.z_dag_xy.abs() >= Z_THRESHOLD
+        d["significant"] = d.z_rho_dag_xy.abs() >= Z_THRESHOLD
         d["colour"] = [to_hex(CMAP(norm(v))) if s else GREY for v, s in zip(d[VALUE], d.significant)]
         d.insert(0, "panel", panel)
-        cells.append(d[["panel", "scenario", "t1", "t2", "rho_dag_xy", "z_dag_xy", "significant", "colour"]])
+        cells.append(d[["panel", "scenario", "t1", "t2", "rho_dag_xy", "z_rho_dag_xy", "significant", "colour"]])
     cells = pd.concat(cells, ignore_index=True)
     cells.to_csv(PLOT_DATA, index=False)                           # exactly what is drawn
 

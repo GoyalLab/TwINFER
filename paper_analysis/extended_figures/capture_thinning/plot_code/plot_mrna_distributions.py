@@ -1,17 +1,17 @@
 """Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py.
 
 The observed counts are made with score_capture_thinning.measure and the same seeds as the scoring ([figure, condition index, configuration
-index, system]), so these are the counts that were scored. Only count conditions are shown (no normalised ones):
+index, replicate]), so these are the counts that were scored. Only count conditions are shown (no normalised ones):
   uniform series : none, uniform p 0.9 / 0.8 / 0.5
   cell series    : none, cell factor CV 0.3, cell factor + p 0.9 / 0.8 / 0.5
-Cells    : every measured cell of systems 0 .. n_systems-1 (default 1: system 0 only). heterogeneity_vs_regulation: both sisters of every clone at 20 h, per stored
+Cells    : every measured cell of replicates 0 .. n_replicates-1 (default 1: replicate 0 only). heterogeneity_vs_regulation: both sisters of every clone at 20 h, per stored
            configuration (the two-state scenarios combine a low and a high k_on configuration; both shown). causal_direction_inference, identifying_motifs: all cells at the
            two scored time points (1 h and 20 h) pooled.
 Plot     : one PDF (+ PNG preview) per figure; rows = configuration, columns = gene x series; probability distribution (PDF, one
            line per condition): fraction of cells with each count (linear y), the last
            point = the pooled tail (>= x max, x max = 99.9th percentile of condition none, at least 5).
 Tables   : <out-dir>/plot_data/mrna_distribution_fig<F>_plot_data.csv (configuration, gene, condition, count, n_cells, fraction, cumulative_fraction, mean).
-Usage    : python plot_mrna_distributions.py [--n-systems 1] [--out-dir DIR]   (single process, login node is fine)
+Usage    : python3 plot_mrna_distributions.py [--n-replicates 1] [--out-dir DIR]   (single process, login node is fine)
 Requires : numpy, pandas, matplotlib, the twinfer-code environment (imports the final analysis code via score_capture_thinning).
 """
 import argparse
@@ -51,15 +51,15 @@ def observed(counts, cname, seed):
 
 
 def load(figure, n):
-    """{configuration: (genes, [(configuration index, system, counts (cells, genes))])} with the scoring's configuration index."""
-    systems = set(range(n))
+    """{configuration: (genes, [(configuration index, replicate, counts (cells, genes))])} with the scoring's configuration index."""
+    replicates = set(range(n))
     if figure == 2:
         f2 = sct.fig2
         archives = sorted({c for _, _, source in f2.SCENARIOS for c in source})
-        sim = os.path.join(sct.FFD, "heterogeneity_vs_regulation", "simulation_data", f2.MERGED_FOLDER)
+        sim = os.path.join(sct.FFD, "heterogeneity_vs_regulation", "simulation_data")
         out = {}
         for ai, a in enumerate(archives):
-            _, raw = f2.load_merged_archive((os.path.join(sim, f"{a}.tar.gz"), systems))
+            _, raw = f2.load_archive((os.path.join(sim, f"{a}.tar.gz"), replicates))
             out[a] = (f2.GENES, [(ai, k, np.stack([raw[k][g].reshape(-1) for g in f2.GENES], axis=1)) for k in sorted(raw)])
         return out
     if figure == 3:
@@ -67,19 +67,13 @@ def load(figure, n):
         sim = os.path.join(sct.FFD, "causal_direction_inference", "simulation_data")
         out = {}
         for si, s in enumerate(f3.SCENARIOS):
-            _, raw = f3.load_merged_systems((sim, s, systems, [1, 20]))
+            _, raw = f3.load_replicates((sim, s, replicates, [1, 20]))
             out[s] = (f3.GENES, [(si, k, raw[k][f3.GENES].to_numpy()) for k in sorted(raw)])
         return out
     f4 = sct.fig4
     out = {}
     for mi, m in enumerate(f4.MOTIFS):
-        jobs = [j for j in f4.system_jobs(sct.PROJECT, m, 100, [1, 20], [1, 1, 2]) if j[3] in systems]
-        merged = {j[3] for j in jobs if j[0] == "merged_6k"}
-        raw = dict(f4.load_merged_systems((sct.PROJECT, m, merged, (1, 20), merged))[1]) if merged else {}
-        for j in jobs:
-            if j[0] == "simulated_12k":
-                t = pd.read_csv(f4.find_file_12k(sct.PROJECT, m, j[4]), usecols=f4.COLUMNS)
-                raw[j[3]] = t[t["time_step"].isin([1, 20])]
+        _, raw = f4.load_replicates((os.path.join(sct.FFD, "identifying_motifs", "simulation_data"), m, replicates, (1, 20)))
         out[m] = (f4.GENES, [(mi, k, raw[k][f4.GENES].to_numpy()) for k in sorted(raw)])
     return out
 
@@ -87,8 +81,8 @@ def load(figure, n):
 def distributions(figure, data):
     """Distribution of the measured counts of every gene and condition: fraction of cells with each count (the last point pools the tail) as a long table."""
     rows = []
-    for conf, (genes, systems) in data.items():
-        obs = {c: np.concatenate([observed(x, c, [figure, INDEX[c], ci, k]) for ci, k, x in systems]) for c in COUNT_CONDS}
+    for conf, (genes, replicates) in data.items():
+        obs = {c: np.concatenate([observed(x, c, [figure, INDEX[c], ci, k]) for ci, k, x in replicates]) for c in COUNT_CONDS}
         for gi, g in enumerate(genes):
             xmax = max(5, int(np.ceil(np.percentile(obs["none"][:, gi], 99.9))))
             for c in COUNT_CONDS:
@@ -144,12 +138,12 @@ def plot(figure, d, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n-systems", type=int, default=1)
+    ap.add_argument("--n-replicates", type=int, default=1)
     ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "analysis_data", "capture_thinning_20261129", "plots"))
     a = ap.parse_args()
     os.makedirs(os.path.join(a.out_dir, "plot_data"), exist_ok=True)
     for figure in (2, 3, 4):
-        d = distributions(figure, load(figure, a.n_systems))
+        d = distributions(figure, load(figure, a.n_replicates))
         d.to_csv(os.path.join(a.out_dir, "plot_data", f"mrna_distribution_fig{figure}_plot_data.csv"), index=False)
         plot(figure, d, a.out_dir)
         print(f"figure {figure}: {d.configuration.nunique()} configurations, {int(d.n_cells.iloc[0])} cells per configuration", flush=True)

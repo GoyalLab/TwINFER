@@ -1,6 +1,6 @@
 #!/bin/bash
-# Two-state systems of the drift extended figure: z_rho, z_rho_Delta, z_dag and the persistence-adjusted cross-correlation z (z_L columns, 10,000 re-pairing shuffles) of 100 systems per network (two_state_zL_analysis.py, settings two_state_settings.json + drift_settings.json).
-# Array task 0 = A_B (two states), 1 = A_to_B (two states). Compute: two sequential passes over ~1.1 GB archives + ~5 s per system, one core, < 2 GB.
+# Two-state replicates of the drift extended figure: z_rho, z_rho_Delta, z_rho_dag and the persistence-adjusted twin cross-correlation z (z_L columns, 10,000 re-pairing shuffles) of 100 replicates per network (two_state_zL_analysis.py, settings two_state_settings.json + drift_settings.json).
+# Array task 0 = X_Y (two states), 1 = X_to_Y (two states). Compute: two sequential passes over ~1.1 GB archives + ~5 s per replicate, one core, < 2 GB.
 # Output   : final_figure_data/extended_figures/drift_simulation/analysis_data/z_scores_two_states_<network>.csv
 #SBATCH --account=your_account
 #SBATCH --partition=your_partition

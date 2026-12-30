@@ -9,8 +9,8 @@ Existing datasets are skipped.
 Input     <simulation_folder>/<set>/df_*.csv, <cycle_simulation_folder>/cyclic_g<n>/df_*.csv
           <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
 Output    <input_root>/<scheme>/<set>/<network>/GroundTruthNetwork.csv
-          <input_root>/<scheme>/<set>/<network>/simrep<k>/{ExpressionData.csv,PseudoTime.csv}
-Example   python run_analysis.py beeline_inputs    (calls this script with the folders of the settings file)
+          <input_root>/<scheme>/<set>/<network>/replicate<k>/{ExpressionData.csv,PseudoTime.csv}
+Example   python3 run_analysis.py beeline_inputs    (calls this script with the folders of the settings file)
 """
 # %% Imports
 import argparse
@@ -28,7 +28,7 @@ ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 SCHEMES = ("t20_all", "t1_t20")
 SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
-FILE = re.compile(r"^df_(grn_.+?_rep\d+)_rep(\d+)_\d{8}_\d{6}_ncells_\d+_\1_rep\2_[0-9a-fA-F]+\.csv$")
+FILE = re.compile(r"^df_(grn_.+?_network\d+)_replicate(\d+)_\d{8}_\d{6}_ncells_\d+_\1_replicate\2_[0-9a-fA-F]+\.csv$")
 
 
 # %% Functions
@@ -61,7 +61,7 @@ def simulations_of_set(args, name):
         for n in (3, 4, 5, 6):
             matrix = Path(args.input_folder) / name / f"cycle_g{n}.txt"
             for path in sorted((Path(args.cycle_simulation_folder) / f"cyclic_g{n}").glob("df_*.csv")):
-                m = re.search(rf"_cyclic_g{n}_rep_(\d+)_[0-9a-fA-F]+\.csv$", path.name)
+                m = re.search(rf"_cyclic_g{n}_replicate_(\d+)_[0-9a-fA-F]+\.csv$", path.name)
                 if m and matrix.exists():
                     out.append((f"cycle_g{n}", int(m.group(1)), path, matrix))
         return out
@@ -79,7 +79,7 @@ def write_inputs(args):
         for name in args.sets:
             for network, replicate, path, matrix in simulations_of_set(args, name):
                 net_dir = Path(args.input_root) / scheme / name / network
-                run_dir = net_dir / f"simrep{replicate}"
+                run_dir = net_dir / f"replicate{replicate}"
                 if (run_dir / "ExpressionData.csv").exists() and (run_dir / "PseudoTime.csv").exists():
                     continue
                 net_dir.mkdir(parents=True, exist_ok=True)
@@ -102,8 +102,8 @@ def main():
     """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
-    parser.add_argument("--cycle_simulation_folder", default=str(FIGURE / "simulation_data"), help="folder with cyclic_g3 ... cyclic_g6 (set cycle_networks)")
-    parser.add_argument("--simulation_folder", default=str(FIGURE / "simulation_data" / "network_configurations_6k_clones"))
+    parser.add_argument("--cycle_simulation_folder", default=str(FIGURE / "simulation_data" / "network_configurations"), help="folder with cyclic_g3 ... cyclic_g6 (set cycle_networks)")
+    parser.add_argument("--simulation_folder", default=str(FIGURE / "simulation_data" / "network_configurations"))
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
     parser.add_argument("--input_root", default=str(FIGURE / "simulation_data" / "beeline_input"), help="where the BEELINE inputs are written")
     parser.add_argument("--schemes", nargs="+", default=list(SCHEMES), choices=SCHEMES)

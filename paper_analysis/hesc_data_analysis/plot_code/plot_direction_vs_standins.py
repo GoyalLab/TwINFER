@@ -3,7 +3,7 @@
 
 Figure   : final_plots/hesc_data_analysis/direction_vs_standins.pdf and .png (Illustrator-editable: Arial, fonttype 42, no clips, transparent).
 Input    : plot data csv written by analysis_code/direction_vs_standins.py; no analysis happens here.
-Usage    : python plot_direction_vs_standins.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage    : python3 plot_direction_vs_standins.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : pandas, matplotlib.      Runtime: seconds."""
 # %% Imports
 import glob, os, sys

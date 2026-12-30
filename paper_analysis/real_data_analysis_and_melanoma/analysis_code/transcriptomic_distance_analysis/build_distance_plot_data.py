@@ -3,20 +3,20 @@
 
 Figure   : real_data_analysis_and_melanoma (Figure 4), clonal-pair vs random-pair transcriptomic distance, one panel per dataset.
 Purpose  : no plotting and no new statistics beyond what the plot shows. For each panel it takes the clonal and the random pairs (with the pair
-           cap and sampling seed of pair_distance.py), divides every distance by the median clonal-pair distance of that panel
+           cap and sampling seed of distance_of_clonal_and_random_pairs.py), divides every distance by the median clonal-pair distance of that panel
            (so the median clonal pair = 1, column dist_norm) and writes two tables that plot_code/plot_transcriptomic_distance.py reads.
 Input    : analysis_data/transcriptomic_distance_analysis/{pca5k/<dataset>_pca5k.npz, pair_distance/<dataset>_pair_distances.csv.gz,
-           <dataset>_pair_distance_summary.csv} (made by pca5k.py and pair_distance.py).
+           <dataset>_pair_distance_summary.csv} (made by pca_on_top_5000_variable_genes.py and distance_of_clonal_and_random_pairs.py).
            The Watermelon naive panel merges both replicates into ONE sample, so its pairs are recomputed here from the saved PCA (clonal pairs
            are then also counted across replicates when they share a clone barcode).
 Output   : plot_data/transcriptomic_distance_pairs.csv.gz    columns panel, pair_type (clonal / random), dist_K (Euclidean distance over all 50 PCs), dist_norm
            plot_data/transcriptomic_distance_panels.csv      one row per panel: dataset, sample, x-axis label, lineage tracing technology, pairs used / available / plotted,
                                                               median clonal distance, two-sided Mann-Whitney p-value (clonal vs random)
-Panels   : FM01, FM06, Watermelon naive, hESC endoderm biased (hPSC_2timepoint_endo_20261024, T0 = 10 h), LARRY day 2, CellTag3 day 2, DTT exp1 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
+Panels   : melanoma treated / untreated, Watermelon naive, hESC endoderm biased (hESC_endoderm, first time point, 0 h), LARRY day 2, CellTag3 day 2, DTT E13.5 (sister pairs), PeTrace E9.5 (sister pairs from the tree),
            Michaels T1, SpaceBar section 2 (PANELS below). Pair definitions: clonal pair = two cells of one clone in one sample; DTT and PeTrace have no clone ids
-           and use sister cells; random pair = two cells of different clones of the same sample.
-Usage    : python build_distance_plot_data.py [--analysis-dir DIR] [--plot-data-dir DIR]
-Requires : numpy, pandas, scipy (twinfer-code environment); pair_distance.py and qc_common.py from this folder.
+           and use sister pairs of the lineage tree; random pair = two cells of different clones of the same sample (DTT and PeTrace: of different sister pairs of the same embryo). The definitions are in distance_of_clonal_and_random_pairs.py.
+Usage    : python3 build_distance_plot_data.py [--analysis-dir DIR] [--plot-data-dir DIR]
+Requires : numpy, pandas, scipy (twinfer-code environment); distance_of_clonal_and_random_pairs.py and load_final_datasets.py from this folder.
 """
 # %% Imports
 import argparse
@@ -28,47 +28,46 @@ import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # pair_distance.py and qc_common.py live next to this script
-import pair_distance as pdist       # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # distance_of_clonal_and_random_pairs.py and load_final_datasets.py live next to this script
+import distance_of_clonal_and_random_pairs as pdist
 
 # %% Settings
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 
-PANELS = [  # (panel title, dataset key of pair_distance.py, sample; "MERGE" = both replicates as one sample); order = order in the figure
+PANELS = [  # (panel title, dataset key (FM01 / FM06 = names of the melanoma samples in GEO) of distance_of_clonal_and_random_pairs.py, sample; "MERGE" = both replicates as one sample); order = order in the figure
     ("LARRY day 2", "LARRY", "day2"),
-    ("FM01", "FM01", "FM01"),
-    ("FM06", "FM06", "FM06"),
+    ("melanoma treated", "FM01", "FM01"),
+    ("melanoma untreated", "FM06", "FM06"),
     ("CellTag3 day 2", "CellTag3", "day2"),
     ("Watermelon naive", "Watermelon_naive", "MERGE"),
     ("Michaels T1", "Michaels_T1T2", "T1"),
     ("SpaceBar section 2", "SpaceBar", "Section2"),
     ("PeTrace E9.5", "PeTrace_E9.5", "E9.5"),
-    ("DTT mouse exp1", "DTT_mouse", "exp1"),
-    ("hESC endoderm biased 10h", "hPSC_2timepoint_endo_20261024", "0 h"),
+    ("DTT E13.5", "DTT_mouse", "E13.5"),
+    ("hESC endoderm biased 0h", "hESC_endoderm", "0 h"),
 ]
-# hPSC_2timepoint_endo_20261024: twin and random pairs of the hESC figure, written by hesc_data_analysis/analysis_code/pca_distance_twins_vs_random.py
-# (same recipe: 5k HVG, 50 PCs fit on the 0 h and 15 h cells together, Euclidean; clone-balanced pairs from pair_distance.py). Columns timepoint, pair_type (twin/random).
+# hESC_endoderm: twin and random pairs of the hESC figure, written by hesc_data_analysis/analysis_code/pca_distance_twins_vs_random.py
+# (same recipe: 5k HVG, 50 PCs fit on the 0 h and 15 h cells together, Euclidean; clone-balanced pairs from distance_of_clonal_and_random_pairs.py). Columns timepoint, pair_type (twin/random).
 ENDO2_PAIRS = os.path.join(ROOT, "final_figure_data", "hesc_data_analysis", "plot_data", "endo2_pca_distance_pairs.csv.gz")
 # x-axis label of every panel ("\n" = line break; the citations go in the figure legend)
 LABELS = {
-    "FM01": "Melanoma\n(vemura-\nfenib-\ntreated)",
-    "FM06": "Melanoma\n(untreated)",
+    "melanoma treated": "Melanoma\n(vemura-\nfenib-\ntreated)",
+    "melanoma untreated": "Melanoma\n(untreated)",
     "Watermelon naive": "Breast\ncancer\ncell line",
-    "hESC T0": "hESC\n(day 0)",
-    "hESC endoderm biased 10h": "hESC\nEndoderm\nbiased\n(10 h)",
+    "hESC endoderm biased 0h": "hESC\nEndoderm\nbiased\n(0 h)",
     "LARRY day 2": "Mouse\nLSK+\n(day 2)",
     "CellTag3 day 2": "Mouse\nLSK+\n(day 2.5)",
-    "DTT mouse exp1": "Mouse\nembryo\n(E13.5)",
+    "DTT E13.5": "Mouse\nembryo\n(E13.5)",
     "PeTrace E9.5": "Mouse\nembryo\n(E9.5)",
     "Michaels T1": "T-cell\nprogeni-\ntors",
     "SpaceBar section 2": "Melanoma\nxenograft",
 }
 
 # lineage tracing technology of each dataset (shown below the dataset label)
-TECHNOLOGY = {"FM01": "FateMap", "FM06": "FateMap", "Watermelon naive": "Watermelon", "hESC T0": "FateMap", "LARRY day 2": "LARRY",
-              "hESC endoderm biased 10h": "FateMap",
-              "CellTag3 day 2": "CellTag", "DTT mouse exp1": "DTT", "PeTrace E9.5": "PeTrace", "Michaels T1": "LARRY", "SpaceBar section 2": "SpaceBar"}
+TECHNOLOGY = {"melanoma treated": "FateMap", "melanoma untreated": "FateMap", "Watermelon naive": "Watermelon", "LARRY day 2": "LARRY",
+              "hESC endoderm biased 0h": "FateMap",
+              "CellTag3 day 2": "CellTag", "DTT E13.5": "DTT", "PeTrace E9.5": "PEtracer", "Michaels T1": "LARRY", "SpaceBar section 2": "SpaceBar"}
 
 # %% Functions
 def merged_watermelon(pca_dir):
@@ -91,7 +90,7 @@ if __name__ == "__main__":
 
     pair_rows, panel_rows = [], []
     for title, dataset, sample in PANELS:
-        if dataset == "hPSC_2timepoint_endo_20261024":   # all clonal pairs used (below the 20,000-pair cap)
+        if dataset == "hESC_endoderm":   # all clonal pairs used (below the 20,000-pair cap)
             pairs = pd.read_csv(ENDO2_PAIRS)
             pairs = pairs[pairs["timepoint"] == sample].copy()
             pairs["pair_type"] = pairs["pair_type"].replace({"twin": "clonal"})     # twin pair = clonal pair of this figure

@@ -2,7 +2,6 @@
 
 Always used by `infer_with_twinfer`
     p-value of rho_Delta when few clones contribute    shuffle one gene among the cells of each clone
-    p-value of the direction (delta)                   shuffle which late clone belongs to which early clone
     z-score of |rho_dag| - |rho_s|                     jackknife: leave out one clone at a time (direction test, below)
 
 Used with method="numerical", instead of the formulas in `analytical_z_scores`. Each makes many data sets without the effect, and
@@ -10,12 +9,12 @@ z = (measured value - their mean) / their standard deviation
     z_rho          shuffle gene Y between clones of the same size. The cells of a clone stay together, so h_x and h_y do not change
     z_rho_s        bootstrap: draw the clones again with weights that make rho_s 0 and keep rho, h_x and h_y
     z_rho_Delta    shuffle gene Y among the cells of each clone
-    z_dag          shuffle which late clone belongs to which early clone
+    z_rho_dag      shuffle which clone at the second time belongs to which clone at the first time
 The bootstrap is unreliable for genes detected in few cells: few clones carry the information, and its standard deviation can be too small.
 
-Direction test: does gene X early predict gene Y late better than the state shared by the clone explains?
+Direction test: does gene X at the first time predict gene Y at the second time better than the state shared by the clone explains?
 
-The cross-time correlation rho_dag compares X in cells at the first time with Y in cells of the same clone at the second time. A shared
+The twin cross-correlation rho_dag compares X in cells at the first time with Y in cells of the same clone at the second time. A shared
 state alone also makes the two correlate, about as much as rho_s at the second time. The test therefore uses the difference
 
     D = |rho_dag| - |rho_s|        z = D / standard error of D
@@ -143,34 +142,6 @@ def exact_shuffle_p_rho_Delta(structure, rx, ry, seed=0, key=(0, 0), max_shuffle
     return (1 + events) / (n_shuffles + 1), n_shuffles
 
 
-def shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, rng):
-    """Test the difference of the two cross-time correlations, |rho_dag_xy| - |rho_dag_yx|, for one gene pair.
-
-    Which late clone belongs to which early clone is shuffled: this breaks the pairs and keeps everything else.
-
-    Parameters
-    ----------
-    xa, ya, xb, yb : arrays
-        Mean rank of every clone for genes X and Y at the first (a) and second (b) time.
-    norm_xy, norm_yx : float
-        Sums of products are divided by these to give the correlations.
-    n_permutations : int
-    rng : numpy RandomState
-
-    Returns
-    -------
-    delta (the difference), p_delta (two-sided p-value)
-    """
-    n_cross = len(xa)
-    delta = abs((xa * yb).sum() / norm_xy) - abs((ya * xb).sum() / norm_yx)
-    null = np.empty(n_permutations)
-    for k in range(n_permutations):
-        perm = rng.permutation(n_cross)
-        null[k] = abs((xa * yb[perm]).sum() / norm_xy) - abs((ya * xb[perm]).sum() / norm_yx)
-    p_delta = (1 + np.sum(np.abs(null) >= abs(delta))) / (n_permutations + 1)
-    return delta, p_delta
-
-
 # --------------------------------------------------------------------------------------------------
 # Numerical z-scores (method="numerical")
 # --------------------------------------------------------------------------------------------------
@@ -241,18 +212,19 @@ def shuffle_nulls(structure, block_x, block_y, n_draws, seed=0):
         return {"rho": rho.result(), "rho_Delta": rho_Delta.result()}
 
 
-def shuffle_cross_time_null(early, late, spread_early, spread_late, n_draws, seed=0):
-    """rho_dag of every early gene with every late gene when the clones are unrelated: shuffle which late clone belongs to which early clone.
+def shuffle_twin_cross_correlation_null(ranks_t1, ranks_t2, spread_t1, spread_t2, n_draws, seed=0):
+    """rho_dag of every gene at the first time (t1) with every gene at the second time (t2) when the clones are unrelated: shuffle which clone
+    at t2 belongs to which clone at t1.
 
-    early, late: mean rank of every clone (clones x genes); spread_early, spread_late: the values returned with them by `_clone_mean_ranks`.
-    Returns (mean, standard deviation), each an array early genes x late genes.
+    ranks_t1, ranks_t2: mean rank of every clone (clones x genes); spread_t1, spread_t2: the values returned with them by `_clone_mean_ranks`.
+    Returns (mean, standard deviation), each an array of genes at t1 x genes at t2.
     """
     rng = np.random.default_rng([seed, 2])
     draws = _RunningSpread()
     with np.errstate(all="ignore"):
-        scale = np.sqrt(np.outer(spread_early, spread_late))
+        scale = np.sqrt(np.outer(spread_t1, spread_t2))
         for _ in range(n_draws):
-            draws.add(early.T @ late[rng.permutation(len(late))] / scale)
+            draws.add(ranks_t1.T @ ranks_t2[rng.permutation(len(ranks_t2))] / scale)
         return draws.result()
 
 
@@ -433,33 +405,33 @@ def _align(values, positions, n):
     return out
 
 
-def _direction_scores(dag, shared, position_dag, position_shared, n):
+def _rho_dag_minus_rho_s_scores(dag, shared, position_dag, position_shared, n):
     """z-score of D in both directions, from the leave-one-out values of rho_dag (one array per direction) and rho_s."""
     out = {}
     shared_loo = _align(shared, position_shared, n)
     for direction in ("xy", "yx"):
         # D with all clones, then without each clone.
-        delta = abs(dag[direction][0]) - abs(shared[0])
+        difference = abs(dag[direction][0]) - abs(shared[0])
         leave = np.abs(_align(dag[direction], position_dag, n)) - np.abs(shared_loo)
         se = z = np.nan
-        if n >= 2 and np.isfinite(delta) and np.isfinite(leave).all():
+        if n >= 2 and np.isfinite(difference) and np.isfinite(leave).all():
             # Jackknife standard error. A spread at rounding level counts as zero.
             se = np.sqrt((n - 1) / n * np.sum((leave - leave.mean()) ** 2)) if np.ptp(leave) > 1e-13 else 0.
             if se > 0:
-                z = delta / se
-        out[f"sigma_dir_{direction}"] = se
+                z = difference / se
+        out[f"sigma_rho_dag_minus_rho_s_{direction}"] = se
         out[f"z_rho_dag_minus_rho_s_{direction}"] = z
     return out
 
 
-def cross_jackknife_any_size(early, early_clone, late, late_clone, include_singletons=False):
+def twin_cross_correlation_jackknife(cells_t1, clone_t1, cells_t2, clone_t2, include_singletons=False):
     """Test the direction of one gene pair, both ways, for clones of any size.
 
     Parameters
     ----------
-    early, late : arrays, cells x 2
+    cells_t1, cells_t2 : arrays, cells x 2
         Genes X and Y (columns) in the cells measured at the first and at the second time.
-    early_clone, late_clone : arrays
+    clone_t1, clone_t2 : arrays
         The clone of each cell. Clones with cells at both times give rho_dag; clones with at least two cells at the second time give rho_s.
     include_singletons : bool
         True: cells that are alone in their clone at the second time also take part in the ranking for rho_s.
@@ -467,35 +439,35 @@ def cross_jackknife_any_size(early, early_clone, late, late_clone, include_singl
     Returns
     -------
     dict
-        sigma_dir_xy, sigma_dir_yx                              standard error of D for X to Y and for Y to X
+        sigma_rho_dag_minus_rho_s_xy, sigma_rho_dag_minus_rho_s_yx                              standard error of D for X to Y and for Y to X
         z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx      z-score of D; a large positive value supports that direction
         NaN if the correlation is undefined without one of the clones, or if D never changes.
     """
-    early, late = np.asarray(early, float), np.asarray(late, float)
-    early_clone, late_clone = pd.Index(early_clone), pd.Index(late_clone)
-    if early.shape != (len(early_clone), 2) or late.shape != (len(late_clone), 2):
-        raise ValueError("early and late must have one row per cell and two columns (the two genes)")
-    if early_clone.hasnans or late_clone.hasnans:
+    cells_t1, cells_t2 = np.asarray(cells_t1, float), np.asarray(cells_t2, float)
+    clone_t1, clone_t2 = pd.Index(clone_t1), pd.Index(clone_t2)
+    if cells_t1.shape != (len(clone_t1), 2) or cells_t2.shape != (len(clone_t2), 2):
+        raise ValueError("cells_t1 and cells_t2 must have one row per cell and two columns (the two genes)")
+    if clone_t1.hasnans or clone_t2.hasnans:
         raise ValueError("every cell needs a clone id")
-    if not (np.isfinite(early).all() and np.isfinite(late).all()):
+    if not (np.isfinite(cells_t1).all() and np.isfinite(cells_t2).all()):
         raise ValueError("the expression values contain missing (NaN) or infinite values")
-    cross = early_clone.unique().intersection(late_clone.unique(), sort=False)
-    sizes = pd.Series(late_clone).value_counts(sort=False)
+    cross = clone_t1.unique().intersection(clone_t2.unique(), sort=False)
+    sizes = pd.Series(clone_t2).value_counts(sort=False)
     twin, single = sizes.index[sizes >= 2], sizes.index[sizes == 1]
     if len(cross) == 0 or len(twin) == 0:
         raise ValueError("the test needs clones with cells at both times and clones with at least two cells at the second time")
     # rho_dag: the cells of the clones that were measured at both times.
-    a, b = cross.get_indexer(early_clone), cross.get_indexer(late_clone)
+    a, b = cross.get_indexer(clone_t1), cross.get_indexer(clone_t2)
     drop = np.arange(len(cross))[:, None]
-    dag = {name: _leave_out(early[a >= 0, i], a[a >= 0], late[b >= 0, j], b[b >= 0], drop, len(cross), len(cross), within_time=False)
+    dag = {name: _leave_out(cells_t1[a >= 0, i], a[a >= 0], cells_t2[b >= 0, j], b[b >= 0], drop, len(cross), len(cross), within_time=False)
            for name, i, j in (("xy", 0, 1), ("yx", 1, 0))}
     # rho_s: the clones with at least two cells at the second time. Single cells come last, because they are only ranked.
     ranked = twin.append(single) if include_singletons else twin
-    c = ranked.get_indexer(late_clone)
-    shared = _leave_out(late[c >= 0, 0], c[c >= 0], late[c >= 0, 1], c[c >= 0], np.arange(len(ranked))[:, None], len(twin), len(ranked), within_time=True)
+    c = ranked.get_indexer(clone_t2)
+    shared = _leave_out(cells_t2[c >= 0, 0], c[c >= 0], cells_t2[c >= 0, 1], c[c >= 0], np.arange(len(ranked))[:, None], len(twin), len(ranked), within_time=True)
     # All clones used in either correlation.
     union = cross.union(ranked, sort=False)
-    return _direction_scores(dag, shared, union.get_indexer(cross), union.get_indexer(ranked), len(union))
+    return _rho_dag_minus_rho_s_scores(dag, shared, union.get_indexer(cross), union.get_indexer(ranked), len(union))
 
 
 def _groups(n, partner):
@@ -514,72 +486,71 @@ def _groups(n, partner):
     return np.column_stack((rows, np.where(partner == rows, -1, np.argsort(partner))))
 
 
-def corrected_cross_jackknife(cross_ids, early, late, twin_ids, twins, *,
+def twin_cross_correlation_jackknife_twin_pairs(cross_ids, cells_t1, cells_t2, twin_ids, twins, *,
                               include_singletons=False, cross_partner=None, twin_partner=None):
-    """Test the direction of one gene pair, both ways, for twin pairs. The same test as `cross_jackknife_any_size`, from arrays of pairs.
+    """Test the direction of one gene pair, both ways, for twin pairs. The same test as `twin_cross_correlation_jackknife`, from arrays of pairs.
 
     Parameters
     ----------
-    cross_ids, early, late : array of M ids, arrays of shape (M, 2)
-        Cross-time pairs: the clones, and genes X and Y (columns) in the sister measured first and in the sister measured second.
+    cross_ids, cells_t1, cells_t2 : array of M ids, arrays of shape (M, 2)
+        Cross pairs: the clones, and genes X and Y (columns) in the sister measured first and in the sister measured second.
     twin_ids, twins : array of N ids, array of shape (N, 2, 2)
         Twin pairs at the second time, ordered as clone, sister, gene.
     include_singletons : bool
-        True: the late cells of the cross-time pairs also take part in the ranking for rho_s.
+        True: the cells at the second time of the cross pairs also take part in the ranking for rho_s.
     cross_partner, twin_partner : arrays, optional
         Only for shuffled controls: which clone the second cell of each pair came from.
 
     Returns
     -------
     dict
-        sigma_dir_xy, sigma_dir_yx, z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx, as in `cross_jackknife_any_size`.
+        sigma_rho_dag_minus_rho_s_xy, sigma_rho_dag_minus_rho_s_yx, z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx, as in `twin_cross_correlation_jackknife`.
     """
     cross, twin = pd.Index(cross_ids), pd.Index(twin_ids)
     m, k = len(cross), len(twin)
-    early, late, twins = (np.asarray(v, float) for v in (early, late, twins))
-    if early.shape != (m, 2) or late.shape != (m, 2) or twins.shape != (k, 2, 2):
+    cells_t1, cells_t2, twins = (np.asarray(v, float) for v in (cells_t1, cells_t2, twins))
+    if cells_t1.shape != (m, 2) or cells_t2.shape != (m, 2) or twins.shape != (k, 2, 2):
         raise ValueError("Expected two (M, 2) cross arrays and one (N, 2, 2) twin array")
     if any(not ids.is_unique or ids.hasnans for ids in (cross, twin)):
         raise ValueError("Clone IDs must be unique and present within each group")
     if include_singletons and (not cross.intersection(twin).empty or cross_partner is not None):
         raise ValueError("Singletons require disjoint groups and intact cross pairs")
-    if not (np.isfinite(early).all() and np.isfinite(late).all() and np.isfinite(twins).all()):
-        return {f"{name}_{direction}": np.nan for direction in ("xy", "yx") for name in ("sigma_dir", "z_rho_dag_minus_rho_s")}
+    if not (np.isfinite(cells_t1).all() and np.isfinite(cells_t2).all() and np.isfinite(twins).all()):
+        return {f"{name}_{direction}": np.nan for direction in ("xy", "yx") for name in ("sigma_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s")}
     # All clones used in either correlation.
     union = cross.union(twin, sort=False)
     position_cross, position_twin = union.get_indexer(cross), union.get_indexer(twin)
     pairs = np.arange(m)
     cross_drop, twin_drop = _groups(m, cross_partner), _groups(k, twin_partner)
-    dag = {name: _leave_out(early[:, i], pairs, late[:, j], pairs, cross_drop, m, m, within_time=False) for name, i, j in (("xy", 0, 1), ("yx", 1, 0))}
+    dag = {name: _leave_out(cells_t1[:, i], pairs, cells_t2[:, j], pairs, cross_drop, m, m, within_time=False) for name, i, j in (("xy", 0, 1), ("yx", 1, 0))}
     cells, pair_of_cell, n_ranked = twins.reshape(2 * k, 2), np.repeat(np.arange(k), 2), k
-    # Late cells of the cross-time pairs, added to the ranking only.
+    # Cells at the second time of the cross pairs, added to the ranking only.
     if include_singletons:
-        cells, pair_of_cell, n_ranked = np.vstack((cells, late)), np.append(pair_of_cell, k + pairs), k + m
+        cells, pair_of_cell, n_ranked = np.vstack((cells, cells_t2)), np.append(pair_of_cell, k + pairs), k + m
         extra = np.full((m, twin_drop.shape[1]), -1)
         extra[:, 0] = k + pairs
         twin_drop, position_twin = np.vstack((twin_drop, extra)), np.append(position_twin, position_cross)
     shared = _leave_out(cells[:, 0], pair_of_cell, cells[:, 1], pair_of_cell, twin_drop, k, n_ranked, within_time=True)
-    return _direction_scores(dag, shared, position_cross, position_twin, len(union))
+    return _rho_dag_minus_rho_s_scores(dag, shared, position_cross, position_twin, len(union))
 
 
-def benchmark_direction_scores(early, late, twins, stats, pairs, cross_ids, twin_ids):
-    """Direction scores of the gene pairs of a benchmark network.
+def benchmark_twin_cross_correlation_scores(cells_t1, cells_t2, twins, stats, pairs, cross_ids, twin_ids):
+    """Twin cross-correlation scores of the gene pairs of a benchmark network.
 
-    early, late: cells x genes, for the cross-time pairs; expression or its ranks give the same result. twins: clones x 2 x genes at the second
+    cells_t1, cells_t2: cells x genes, for the cross pairs; expression or its ranks give the same result. twins: clones x 2 x genes at the second
     time. stats: results of `twin_stats` for each pair. pairs: the two gene columns of each pair.
-    Returns one list per score, in the order of `pairs`; _12 is the first gene to the second, _21 the reverse.
+    Returns one list per score, in the order of `pairs`; _xy is the first gene to the second, _yx the reverse.
     """
-    # Exact standard deviation of rho_dag when the cross-time pairs are shuffled.
+    # Exact standard deviation of rho_dag when the cross pairs are shuffled.
     sd = 1 / np.sqrt(len(cross_ids) - 1)
     columns = []
     for (a, b), observed in zip(pairs, stats):
         take = [a, b]
-        result = corrected_cross_jackknife(cross_ids, early[:, take], late[:, take],
+        result = twin_cross_correlation_jackknife_twin_pairs(cross_ids, cells_t1[:, take], cells_t2[:, take],
                                            twin_ids, twins[:, :, take])
-        row = dict(sigma_cross_12=sd, sigma_cross_21=sd, sigma_rho_s=observed.get("sigma_rho_s", np.nan))
-        for key in ("sigma_dir", "z_rho_dag_minus_rho_s"):
-            row[key + "_12"] = result[key + "_xy"]
-            row[key + "_21"] = result[key + "_yx"]
+        row = dict(sigma_rho_dag_xy=sd, sigma_rho_dag_yx=sd, sigma_rho_s=observed.get("sigma_rho_s", np.nan))
+        for key in ("sigma_rho_dag_minus_rho_s", "z_rho_dag_minus_rho_s"):
+            row[key + "_xy"], row[key + "_yx"] = result[key + "_xy"], result[key + "_yx"]
         columns.append(row)
     return pd.DataFrame(columns).to_dict(orient="list")
 

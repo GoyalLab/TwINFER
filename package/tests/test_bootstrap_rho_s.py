@@ -56,7 +56,7 @@ class TestSharedNull(unittest.TestCase):
             self.assertAlmostEqual(value, reference["rho_s"], places=12)
 
     def test_figure_default_and_legacy_random_streams(self):
-        options = dict(n_shuffles=16, shuffle_seed=42, n_checked_against_package=3, twin_statistics={})
+        options = dict(n_shuffles=16, seed=42, n_checked_against_package=3, twin_statistics={})
         new, info, error = twin_draws(self.x, self.y, options)
         self.assertEqual(info["null_method"], "constrained_bootstrap")
         self.assertEqual(info["rho_fraction"], 1.)
@@ -121,7 +121,7 @@ class TestSharedNull(unittest.TestCase):
         group = 1.05 * rng.choice([-1, 1], (400, 1))
         x = group + rng.normal(size=(400, 2))
         y = group + rng.normal(size=(400, 2))
-        options = dict(n_shuffles=16, shuffle_seed=42, n_checked_against_package=3, twin_statistics={})
+        options = dict(n_shuffles=16, seed=42, n_checked_against_package=3, twin_statistics={})
         draws, fit, error = twin_draws(x, y, options)
         self.assertGreater(fit["rho_observed"]**2, (1 - fit["h_x"]) * (1 - fit["h_y"]))
         self.assertTrue(0 < fit["rho_fraction"] < 1)
@@ -137,7 +137,7 @@ class TestSharedNull(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "every tested fraction"):
             bootstrap_rho_s(perfect, perfect)
         with self.assertRaisesRegex(ValueError, "Unknown rho_s_null"):
-            twin_draws(self.x, self.y, dict(n_shuffles=2, shuffle_seed=0, n_checked_against_package=0,
+            twin_draws(self.x, self.y, dict(n_shuffles=2, seed=0, n_checked_against_package=0,
                                            twin_statistics={"rho_s_null": "typo"}))
 
     def test_observed_zero_is_not_signed_by_roundoff(self):

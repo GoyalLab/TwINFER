@@ -6,7 +6,7 @@ Values   : log1p(counts per 10,000), every cell with a clone label of both time 
 SCODE    : (--scode) time = min(diffusion pseudotime, 0.3) / 0.3, from pseudotime.py.
 Inputs   : h5ad, preprocessing/clone_labels.csv; with --scode analysis_data/inference/pseudotime.csv.
 Outputs  : analysis_data/inference/all_genes/inputs/{genes.txt, expr.npz} and, with --scode, inputs/scode/{expr.tsv, time.tsv, genes.txt}
-Usage    : python all_gene_inputs.py [--scode]      Runtime: a few minutes, < 4 GB."""
+Usage    : python3 all_gene_inputs.py [--scode]      Runtime: a few minutes, < 4 GB."""
 # %% Imports
 import argparse
 import numpy as np, pandas as pd

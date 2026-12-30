@@ -27,7 +27,7 @@ B cell gene list: PAX5 is the matrix's Pax-5 (a name containing the substring 'x
 Inputs  : <input_folder>/edge_sources/{B_cell.txt, B_cell_genes.txt, Pluripotent.txt, Pluripotent_genes.txt, EMT_with_miRNA_edges.tsv, EMT_genes.txt}
           --boolode_data: the data/ folder of the BoolODE checkout (default: code/BoolODE/data under the project root)
 Outputs : <input_folder>/rules/{mCAD,VSC,HSC,GSD,B_cell_activation,EMT,Pluripotent}_rules.txt and {GSD,HSC,mCAD}_ics.txt
-Usage   : source env.sh; python make_rule_files.py [--input_folder DIR] [--boolode_data DIR] [--output DIR] [--reference DIR]
+Usage   : source env.sh; python3 make_rule_files.py [--input_folder DIR] [--boolode_data DIR] [--output DIR] [--reference DIR]
           --reference DIR compares every written file with the file of the same name in DIR and reports identical / same regulators in another operand order /
           different.
 Requires: numpy, pandas, twinfer (for the project root only)

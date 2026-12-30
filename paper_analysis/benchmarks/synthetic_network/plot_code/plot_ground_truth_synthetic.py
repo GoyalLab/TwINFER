@@ -9,7 +9,7 @@ Blue arrowhead = activation, red bar = repression, loop = autoregulation.
 Input     <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
 Output    <plot_data>/ground_truth_synthetic_networks.csv    every edge
           <output>/ground_truth/synthetic_ground_truth_<group>.pdf
-Example   source env.sh; python plot_ground_truth_synthetic.py
+Example   source env.sh; python3 plot_ground_truth_synthetic.py
 """
 # %% Imports
 import argparse
@@ -71,9 +71,9 @@ class OnePagePerFile:
 def mixed_types(folder):
     """{(n, e, c, a): type stem} of the cycle-chain networks in a folder."""
     out = {}
-    for f in folder.glob("grn_n*_rep0.txt"):
-        m = re.match(r"grn_n(\d+)_e(\d+)_c(\d+)_a(\d+)_pos50_rep0", f.stem)
-        out[tuple(map(int, m.groups()))] = re.sub(r"_rep0$", "", f.stem)
+    for f in folder.glob("grn_n*_network0.txt"):
+        m = re.match(r"grn_n(\d+)_e(\d+)_c(\d+)_a(\d+)_pos50_network0", f.stem)
+        out[tuple(map(int, m.groups()))] = re.sub(r"_network0$", "", f.stem)
     return out
 
 
@@ -159,8 +159,8 @@ def main():
     with OnePagePerFile(out_dir, "synthetic", sheet_names) as pdf:
         # page 1: six_gene_random_networks
         def load_sweep(r, c):
-            """Matrix of the six-gene random network of replicate ``r`` and column ``c`` (also recorded for the plot data)."""
-            stem = f"{c}_rep{r}"
+            """Matrix of the six-gene random network of number ``r`` and column ``c`` (also recorded for the plot data)."""
+            stem = f"{c}_network{r}"
             m = read("six_gene_random_networks", stem); record("six_gene_random_networks", stem, m); return m
         page(pdf, [0, 1, 2], list(SWEEP), load_sweep, list(SWEEP.values()), networks)
         # pages 2-5: cycle_chain_autoreg_networks
@@ -168,8 +168,8 @@ def main():
         for prefix, block in BLOCKS:
             keys = sorted((k for k in types if types[k].startswith(prefix + "_")), key=lambda k: (k[2], k[3]))
             def load_mixed(r, c, types=types):
-                """Matrix of the mixed network of column ``c`` and replicate ``r`` (also recorded for the plot data)."""
-                stem = f"{types[c]}_rep{r}"
+                """Matrix of the mixed network of column ``c`` and number ``r`` (also recorded for the plot data)."""
+                stem = f"{types[c]}_network{r}"
                 m = read("cycle_chain_autoreg_networks", stem); record("cycle_chain_autoreg_networks", stem, m); return m
             names = [f"{block}\nCycle {k[2]}\n" + ("Autoregulation" if k[3] else "No autoregulation") for k in keys]
             page(pdf, [0, 1, 2], keys, load_mixed, names, networks)

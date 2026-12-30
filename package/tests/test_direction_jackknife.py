@@ -7,7 +7,7 @@ import pandas as pd
 from scipy.stats import rankdata
 
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
-from twinfer.inference.numerical_z_scores import corrected_cross_jackknife, benchmark_direction_scores, cross_jackknife_any_size
+from twinfer.inference.numerical_z_scores import twin_cross_correlation_jackknife_twin_pairs, benchmark_twin_cross_correlation_scores, twin_cross_correlation_jackknife
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 
 from .common import PAPER_ANALYSIS
@@ -51,32 +51,32 @@ class TestDirectionJackknife(unittest.TestCase):
 
     def verify(self, output, expected):
         for j, d in enumerate(("xy", "yx")):
-            np.testing.assert_allclose([output["sigma_dir_"+d], output["z_rho_dag_minus_rho_s_"+d]],
+            np.testing.assert_allclose([output["sigma_rho_dag_minus_rho_s_"+d], output["z_rho_dag_minus_rho_s_"+d]],
                                        [expected[0][j], expected[1][j]], atol=1e-11, rtol=1e-11)
 
     def test_disjoint_tied_ranks_and_benchmarks(self):
         args = self.c, self.a, self.b, self.t, self.tw
         ref = direct(*args)
-        self.verify(corrected_cross_jackknife(*args), ref)
-        row = benchmark_direction_scores(self.a, self.b, self.tw, [{}], [(0, 1)], self.c, self.t)
-        for j, d in enumerate(("12", "21")):
+        self.verify(twin_cross_correlation_jackknife_twin_pairs(*args), ref)
+        row = benchmark_twin_cross_correlation_scores(self.a, self.b, self.tw, [{}], [(0, 1)], self.c, self.t)
+        for j, d in enumerate(("xy", "yx")):
             self.assertAlmostEqual(row["z_rho_dag_minus_rho_s_"+d][0], ref[1][j])
 
     def test_any_size_matches_pairs(self):
         for singleton in (False, True):
             late = np.vstack((self.tw.reshape(-1, 2), self.b))
-            output = cross_jackknife_any_size(self.a, self.c, late, np.append(np.repeat(self.t, 2), self.c), singleton)
+            output = twin_cross_correlation_jackknife(self.a, self.c, late, np.append(np.repeat(self.t, 2), self.c), singleton)
             self.verify(output, direct(self.c, self.a, self.b, self.t, self.tw, singleton=singleton))
 
     def test_joint_deletion_partial_overlap_and_permutation(self):
         for offset in (0, 10):
             args = self.c, self.a, self.b, self.t[::-1] - 41 + offset, self.tw
-            self.verify(corrected_cross_jackknife(*args), direct(*args))
+            self.verify(twin_cross_correlation_jackknife_twin_pairs(*args), direct(*args))
 
     def test_continuous_and_singleton_rank_pool(self):
         rng = np.random.default_rng(8)
         args = self.c, rng.normal(size=self.a.shape), rng.normal(size=self.b.shape), self.t, rng.normal(size=self.tw.shape)
-        self.verify(corrected_cross_jackknife(*args, include_singletons=True), direct(*args, singleton=True))
+        self.verify(twin_cross_correlation_jackknife_twin_pairs(*args, include_singletons=True), direct(*args, singleton=True))
 
     def test_scan_with_and_without_broken_pairs(self):
         file = PAPER_ANALYSIS/"parameter_scan/analysis_code/twin_covariance_decomposition_z_scores.py"
@@ -114,15 +114,15 @@ class TestDirectionJackknife(unittest.TestCase):
         _, t, c = split_clones(ids, (1, 1, 2), split_rng)
         first = split_rng.randint(1, 3, len(c)) - 1
         for singleton in (False, True):
-            rows = infer_with_twinfer(sample_cells_once(table, [1, 20]), genes, [1, 20], n_permutations=3, include_singletons=singleton)
+            rows = infer_with_twinfer(sample_cells_once(table, [1, 20]), genes, [1, 20], include_singletons=singleton)
             for row in rows.to_dict("records"):
                 take = [genes.index(row[k]) for k in ("gene_x", "gene_y")]
                 a, b, tw = x[0, c, first][:, take], x[1, c, 1-first][:, take], x[1, t][:, :, take]
                 self.verify(row, direct(c, a, b, t, tw, singleton=singleton))
                 for d in ("xy", "yx"):
-                    self.assertAlmostEqual(row["z_dag_"+d], row["rho_dag_"+d]*np.sqrt(len(c)-1))
-                    self.assertAlmostEqual(row["z_rho_dag_minus_rho_s_"+d]*row["sigma_dir_"+d],
-                                           abs(row["rho_dag_"+d]) - abs(row["rho_s_tb"]))
+                    self.assertAlmostEqual(row["z_rho_dag_"+d], row["rho_dag_"+d]*np.sqrt(len(c)-1))
+                    self.assertAlmostEqual(row["z_rho_dag_minus_rho_s_"+d]*row["sigma_rho_dag_minus_rho_s_"+d],
+                                           abs(row["rho_dag_"+d]) - abs(row["rho_s_t2"]))
 
     def test_absolute_values_are_recomputed_when_a_deletion_flips_sign(self):
         # Full xy is zero. Its five leave-one-out values are -1 and four +0.2s.
@@ -130,21 +130,21 @@ class TestDirectionJackknife(unittest.TestCase):
         a = np.column_stack((c, c))
         b = np.column_stack((c, [0, 4, 3, 2, 1]))
         args = c, a, b, self.t, self.tw
-        self.verify(corrected_cross_jackknife(*args), direct(*args))
+        self.verify(twin_cross_correlation_jackknife_twin_pairs(*args), direct(*args))
 
     def test_invalid_and_undefined_deletions(self):
         with self.assertRaises(ValueError):
-            corrected_cross_jackknife(self.c*0, self.a, self.b, self.t, self.tw)
+            twin_cross_correlation_jackknife_twin_pairs(self.c*0, self.a, self.b, self.t, self.tw)
         a = self.a.copy()
         a[:, 0] = 0
         a[0, 0] = 1
-        row = corrected_cross_jackknife(self.c, a, self.b, self.t, self.tw)
+        row = twin_cross_correlation_jackknife_twin_pairs(self.c, a, self.b, self.t, self.tw)
         self.assertTrue(np.isnan(row["z_rho_dag_minus_rho_s_xy"]))
         self.assertTrue(np.isfinite(row["z_rho_dag_minus_rho_s_yx"]))
         perfect = np.stack([self.c, self.c], axis=1)
         twins = np.broadcast_to(self.t[:, None, None], self.tw.shape)
-        row = corrected_cross_jackknife(self.c, perfect, perfect, self.t, twins)
-        self.assertEqual(row["sigma_dir_xy"], 0.)
+        row = twin_cross_correlation_jackknife_twin_pairs(self.c, perfect, perfect, self.t, twins)
+        self.assertEqual(row["sigma_rho_dag_minus_rho_s_xy"], 0.)
         self.assertTrue(np.isnan(row["z_rho_dag_minus_rho_s_xy"]))
 
 

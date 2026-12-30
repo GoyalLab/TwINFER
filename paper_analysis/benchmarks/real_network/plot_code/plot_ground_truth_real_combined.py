@@ -5,7 +5,7 @@ autoregulation.
 
 Input     <simulation_folder>/<network>/{GroundTruthNetwork.csv,gene_order.txt}, <edge_sources>/EMT_with_miRNA_edges.tsv
 Output    <output>/ground_truth_combined/real_ground_truth_combined_all_networks.pdf and ..._A4.pdf
-Example   source env.sh; python plot_ground_truth_real_combined.py
+Example   source env.sh; python3 plot_ground_truth_real_combined.py
 """
 # %% Imports
 import argparse
@@ -117,7 +117,7 @@ def shelves(sizes, width, gap):
 def main():
     """Command line entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--simulation_folder", default=str(real.FIGURE / "simulation_data" / "real_networks_rule_model_ssa_or_12k"))
+    ap.add_argument("--simulation_folder", default=str(real.FIGURE / "simulation_data" / "real_networks"))
     ap.add_argument("--edge_sources", default=str(real.FIGURE / "input_folder" / "edge_sources"))
     ap.add_argument("--output", default=str(real.ROOT / "final_plots" / "benchmarks" / "real_network"))
     ap.add_argument("--page_width", type=float, default=1100, help="page width in pt (pages are always portrait: height >= page_min_aspect * width)")
@@ -191,7 +191,7 @@ def render(panels, args, path):
     with PdfPages(path) as pdf:
         compact = getattr(args, "compact", False)
         row_width = lambda r: sum(side for _, _, side in r) + args.gap_pt * (len(r) - 1)
-        for k, page_rows in enumerate(pages):
+        for page_rows in pages:
             W = 2 * pad + max(row_width(r) for pr in pages for r in pr) if compact else args.page_width
             content = sum(max(s for _, _, s in r) + title_h for r in page_rows)
             H = pad * 2 + content + args.gap_pt * (len(page_rows) - 1)

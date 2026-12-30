@@ -10,7 +10,7 @@ TwINFER score: |z_rho_Delta| (undirected), z-score of |rho_dag| - |rho_s| (direc
 Input     <plot_data>/replicates*.csv    (compute_metrics.py, compute_metrics_signed.py, compute_metrics_undirected_two_time.py)
 Output    <plot_data>/<prefix>_radar_metric_means[_two_time]*.csv    plotted values
           <final_plots>/benchmarks/<set>/radar/mean_metrics/<prefix>_radar_metric_means[_two_time].pdf and _legend.pdf
-Example   source env.sh; python plot_radar_metric_means.py --set real_network --variant two_time
+Example   source env.sh; python3 plot_radar_metric_means.py --set real_network --variant two_time
 """
 # %% Imports
 import argparse

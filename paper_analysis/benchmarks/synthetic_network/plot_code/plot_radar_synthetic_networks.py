@@ -9,7 +9,7 @@ network types. AUPRC x base rate: the dashed circle at 1.0 is a random ranking.
 Input     <plot_data>/summary_by_type.csv, summary_directed_by_type.csv or summary_signed_by_type.csv
 Output    <plot_data>/synthetic_radar[_signed]_<scheme>_<metric>.csv    plotted values
           <output>/radar/{unsigned_undirected,directed,signed}/synthetic_radar[_signed]_<scheme>_<metric>.pdf and _legend.pdf
-Example   source env.sh; python plot_radar_synthetic_networks.py --plot_data <plot_data_12k_clones> --directed_only
+Example   source env.sh; python3 plot_radar_synthetic_networks.py --plot_data <plot_data> --directed_only
 """
 # %% Imports
 import argparse

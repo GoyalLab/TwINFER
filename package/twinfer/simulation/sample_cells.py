@@ -15,7 +15,7 @@ from twinfer.inference.covariance_decomposition_z_scores import _label_sisters
 
 
 def split_clones(clones, split, rng):
-    """Divide the clones at random into three groups: twin pairs at the first time, twin pairs at the second time, and cross-time pairs.
+    """Divide the clones at random into three groups: twin pairs at the first time, twin pairs at the second time, and cross pairs.
 
     `split` gives the relative group sizes, e.g. (1, 1, 2). `rng` is a numpy RandomState.
     """
@@ -31,7 +31,7 @@ def sample_cells_once(table, time_points, split=(1, 1, 2), seed=101010):
     The clones are divided at random into three groups:
         twin pairs at the first time      both sisters measured at the first time
         twin pairs at the second time     both sisters measured at the second time
-        cross-time pairs                  one sister, chosen at random, measured at the first time and the other at the second time
+        cross pairs                  one sister, chosen at random, measured at the first time and the other at the second time
 
     Parameters
     ----------
@@ -60,7 +60,7 @@ def sample_cells_once(table, time_points, split=(1, 1, 2), seed=101010):
     rows = _label_sisters(table, time_points)
     rng = np.random.RandomState(seed)
     twins_a, twins_b, cross = split_clones(sorted(rows["clone_id"].unique()), split, rng)
-    # Which sister of each cross-time pair is measured first.
+    # Which sister of each cross pair is measured first.
     first_sister = rng.randint(1, 3, len(cross))
     measured = []
     for time_step, twins, cross_sister in ((time_points[0], twins_a, first_sister), (time_points[1], twins_b, 3 - first_sister)):

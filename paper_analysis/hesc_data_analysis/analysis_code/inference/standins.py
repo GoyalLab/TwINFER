@@ -10,7 +10,7 @@ Pairs    : s -> each Stage I target of t that passes Stage I with s.
 Draws    : 1,000 draws, one stand-in per TF (TFs with h0 > 0 that have a ChIP edge with h0 > 0 in both genes), each gene once per draw when possible.
 Inputs   : tf_pairs.py outputs, preprocessing/, h5ad.
 Outputs  : analysis_data/inference/standins/{candidates.csv, standin_pairs.csv.gz, draws.csv.gz}
-Usage    : python standins.py [--edges FILE] [--pairs FOLDER of tf_pairs.py] [--out FOLDER]      Runtime: about 30 minutes on 4 cores, < 8 GB."""
+Usage    : python3 standins.py [--edges FILE] [--pairs FOLDER of tf_pairs.py] [--out FOLDER]      Runtime: about 30 minutes on 4 cores, < 8 GB."""
 # %% Imports
 import argparse, time
 from pathlib import Path

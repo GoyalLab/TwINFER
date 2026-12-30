@@ -2,10 +2,10 @@
 """Network of TwINFER's direction calls (hESC endoderm, 15 h).
 
 Figure   : final_plots/hesc_data_analysis/twinfer_calls_network.pdf and .png (Arial, fonttype 42, no clips, transparent).
-           Edges point to the called target; colour = rho_dagger of the called direction, arrow = positive, bar = negative; dashed = shared (z_rho_s q <= 0.05
+           Edges point to the called target; colour = rho_dag of the called direction, arrow = positive, bar = negative; dashed = shared (z_rho_s q <= 0.05
            over the drawn pairs). Nodes: TFs black, targets of two TFs orange, other targets white.
 Input    : plot data csv written by analysis_code/twinfer_calls_network.py; node positions are the layout below; no analysis happens here.
-Usage    : python plot_twinfer_calls_network.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage    : python3 plot_twinfer_calls_network.py [plot_data.csv] [output folder]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, twinfer (package/).      Runtime: seconds."""
 # %% Imports
 import glob, os, sys
@@ -44,13 +44,13 @@ idx = {g: i for i, g in enumerate(G)}
 pos = {i: np.array(POS[g][:2]) for g, i in idx.items()}
 m = np.zeros((len(G), len(G))); edge_style = {}
 for r in A.itertuples():
-    m[idx[r.regulator], idx[r.target]] = r.rho_dagger
+    m[idx[r.regulator], idx[r.target]] = r.rho_dag
     if r.shared: edge_style[(idx[r.regulator], idx[r.target])] = "--"
 tfs = set(A.x)                                                             # x of every pair is the TF
 n_tfs = A.assign(other=np.where(A.dir == "fw", A.y, A.x)).groupby("y").x.nunique()
 two = set(n_tfs[n_tfs > 1].index)
 node_style = {idx[g]: dict(facecolor="#1a1a1a" if g in tfs else ("#f1a340" if g in two else "white"), edgecolor="#1a1a1a", linewidth=.6) for g in G}
-vmax = float(np.ceil(A.rho_dagger.abs().max() * 10) / 10)
+vmax = float(np.ceil(A.rho_dag.abs().max() * 10) / 10)
 
 W, H, XL, YL, NR = 7.9, 4.7, (-.08, 2.22), (0.0, 1.05), .022
 fig = plt.figure(figsize=(W, H)); axh = W * (YL[1] - YL[0]) / (XL[1] - XL[0]); ax = fig.add_axes([0, (H - axh) / H, 1, axh / H])

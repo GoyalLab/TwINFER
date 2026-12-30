@@ -1,15 +1,15 @@
 #!/bin/bash
-# Figure 2 (identifying_motifs): all simulations of the figure, 3 motifs x 100 systems of 12,000 clones, stored as <output_dir>/<motif>.tar.gz
+# Figure 2 (identifying_motifs): all simulations of the figure, 3 motifs x 100 replicates of 12,000 clones, stored as <output_dir>/<motif>.tar.gz
 # (simulate_systems.py; settings in simulation_settings.json, models in simulation_configs.py).
 #
-# Tasks    : 102 = 3 motifs x 34 blocks of 3 systems (the last block of each motif has 1); task t = motif t // 34. The 3 systems of a task run
-#            at the same time with 16 numba threads each. If you change n_systems or systems_per_task, change --array to
-#            0-(3 x ceil(n_systems / systems_per_task) - 1).
-# Compute  : measured for the feed-forward and mutual motifs: about 2.2 h per system on 12 threads (6,000 h burn-in); about
-#            2-2.5 h per task here. All 300 systems: about 8,000 CPU-hours. Memory: 46 GB peak with 3 systems at once.
-# Disk     : about 62 MB per system file (staging, kept) + the archives: about 25 GB in total.
+# Tasks    : 102 = 3 motifs x 34 blocks of 3 replicates (the last block of each motif has 1); task t = motif t // 34. The 3 replicates of a task run
+#            at the same time with 16 numba threads each. If you change n_replicates or replicates_per_task, change --array to
+#            0-(3 x ceil(n_replicates / replicates_per_task) - 1).
+# Compute  : measured for the feed-forward and mutual motifs: about 2.2 h per replicate on 12 threads (6,000 h burn-in); about
+#            2-2.5 h per task here. All 300 replicates: about 8,000 CPU-hours. Memory: 46 GB peak with 3 replicates at once.
+# Disk     : about 62 MB per replicate file (staging, kept) + the archives: about 25 GB in total.
 # Usage    : source env.sh (repository root), edit simulation_settings.json, then  sbatch run_simulate_systems.sbatch
-#            A resubmitted task skips the systems it already finished.
+#            A resubmitted task skips the replicates it already finished.
 #
 #SBATCH --account=your_account
 #SBATCH --partition=your_partition

@@ -7,8 +7,8 @@ Purpose  : z_rho_s = sign(rho-hat) rho_s / sigma_rho_s with sigma_rho_s^2 = (1 +
            holds by construction and h_x, h_y > 0 (and rho-hat > 0 with the cell factor), and checks that z_rho_s has mean 0 and SD 1
            across the replicates.
 
-Construction (per replicate r, from the heterogeneity_vs_regulation systems A_B_low_k_on and A_B_high_k_on, replicate r = clones 0-5999 of system r, 20 h)
-  A_B has no regulation, so X (gene_1) and Y (gene_2) of a cell are independent once the cell's k_on is fixed.
+Construction (per replicate r, from the heterogeneity_vs_regulation replicates X_Y_low_k_on and X_Y_high_k_on, its first 6,000 clones, 20 h)
+  X_Y has no regulation, so X (gene_1) and Y (gene_2) of a cell are independent once the cell's k_on is fixed.
   1. The 6,000 clones of each configuration are split at random into two halves: X is drawn from the first half, Y from the second,
      so X and Y never come from the same cell.
   2. Each of n_twins pseudo-clones gets an independent coin for X (low or high k_on) and for Y (low or high k_on). X's twin pair is
@@ -22,13 +22,13 @@ Construction (per replicate r, from the heterogeneity_vs_regulation systems A_B_
   The same pseudo-clones are used for every cv of a replicate (only the cell factor changes).
 
 Inputs   : independent_states_settings.json (next to this script, or the path given as the only argument).
-Outputs  : <out_dir>/independent_states_null_z_scores.csv  one row per replicate x cv: rep, cell_factor_cv, N, n_x_high, n_y_high, rho, rho_s,
-                                                           h_x, h_y, sigma_rho, sigma_rho_s, sigma_D, z_rho, z_rho_s, z_rho_Delta
+Outputs  : <out_dir>/independent_states_null_z_scores.csv  one row per replicate x cv: replicate, cell_factor_cv, N, n_x_high, n_y_high, rho, rho_s,
+                                                           h_x, h_y, sigma_rho, sigma_rho_s, sigma_rho_Delta, z_rho, z_rho_s, z_rho_Delta
            <out_dir>/independent_states_null_summary.csv     one row per cv: mean rho-hat, h_x, h_y; mean and SD of rho_s across replicates,
                                                            mean sigma_rho_s, SD ratio; mean and SD of z_rho_s; fraction |z_rho_s| > 1.96 and > 2.326
 Requires : numpy, pandas, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
-Runtime  : one sequential pass over each ~1 GB archive up to the last system needed (the two archives in parallel) + < 1 s per replicate.
-Usage    : python independent_states_null.py [settings.json]      (SLURM: run_independent_states_null.sbatch)
+Runtime  : one sequential pass over each ~1 GB archive up to the last replicate needed (the two archives in parallel) + < 1 s per replicate.
+Usage    : python3 independent_states_null.py [settings.json]      (SLURM: run_independent_states_null.sbatch)
 """
 import multiprocessing as mp
 import os
@@ -46,9 +46,9 @@ sys.path.append(str(HERE.parents[2]))                                  # paper_a
 from simulate_and_compress import read_settings
 import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation archive reader
 
-CONFIGS = ("A_B_low_k_on", "A_B_high_k_on")
+CONFIGS = ("X_Y_low_k_on", "X_Y_high_k_on")
 GENE_X, GENE_Y = fig2.GENES                                                               # gene_1_mRNA, gene_2_mRNA
-COLUMNS = ["rho", "rho_s", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_D", "z_rho", "z_rho_s", "z_rho_Delta"]
+COLUMNS = ["rho", "rho_s", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_rho_Delta", "z_rho", "z_rho_s", "z_rho_Delta"]
 
 
 def cell_factor(x, y, cv, rng):
@@ -69,12 +69,12 @@ def pseudo_clones(low, high, n_twins, rng):
     """X and Y twin pairs with independent low / high states, from disjoint clones. low, high: {gene: (6000, 2)}. Returns x, y, n_x_high, n_y_high."""
     n_clones = fig2.N_CLONES
     halves = {c: np.split(rng.permutation(n_clones), 2) for c in CONFIGS}                 # [X half, Y half] of each configuration
-    arrays = {"A_B_low_k_on": low, "A_B_high_k_on": high}
+    arrays = {"X_Y_low_k_on": low, "X_Y_high_k_on": high}
     picked = {}
     for gene, half in ((GENE_X, 0), (GENE_Y, 1)):
         high_state = rng.random(n_twins) < 0.5                                             # this gene's coin, independent of the other gene's
         x = np.empty((n_twins, 2), dtype=np.int64)
-        for config, mask in (("A_B_low_k_on", ~high_state), ("A_B_high_k_on", high_state)):
+        for config, mask in (("X_Y_low_k_on", ~high_state), ("X_Y_high_k_on", high_state)):
             clones = rng.choice(halves[config][half], mask.sum(), replace=False)
             x[mask] = arrays[config][gene][clones]
         picked[gene] = (x, int(high_state.sum()))
@@ -82,16 +82,16 @@ def pseudo_clones(low, high, n_twins, rng):
     return x, y, nx, ny
 
 
-def score_replicate(rep, systems, settings):
+def score_replicate(replicate, tables, settings):
     """Rows (one per cv) of one replicate."""
-    low = {g: systems["A_B_low_k_on"][rep][g][: fig2.N_CLONES] for g in fig2.GENES}       # replicate rep = clones 0-5999 of system rep
-    high = {g: systems["A_B_high_k_on"][rep][g][: fig2.N_CLONES] for g in fig2.GENES}
-    x0, y0, nx, ny = pseudo_clones(low, high, settings["n_twins"], np.random.default_rng([settings["seed"], rep]))
+    low = {g: tables["X_Y_low_k_on"][replicate][g][: fig2.N_CLONES] for g in fig2.GENES}       # the first 6,000 clones
+    high = {g: tables["X_Y_high_k_on"][replicate][g][: fig2.N_CLONES] for g in fig2.GENES}
+    x0, y0, nx, ny = pseudo_clones(low, high, settings["n_twins"], np.random.default_rng([settings["seed"], replicate]))
     rows = []
     for i, cv in enumerate(settings["cell_factor_cvs"]):
-        x, y = cell_factor(x0, y0, cv, np.random.default_rng([settings["seed"], rep, i]))
+        x, y = cell_factor(x0, y0, cv, np.random.default_rng([settings["seed"], replicate, i]))
         st = twin_stats(x, y, variance="exact")
-        rows.append(dict(rep=rep, cell_factor_cv=cv, N=len(x), n_x_high=nx, n_y_high=ny, **{c: float(st[c]) for c in COLUMNS}))
+        rows.append(dict(replicate=replicate, cell_factor_cv=cv, N=len(x), n_x_high=nx, n_y_high=ny, **{c: float(st[c]) for c in COLUMNS}))
     return rows
 
 
@@ -111,21 +111,21 @@ if __name__ == "__main__":
     settings_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "independent_states_settings.json"
     settings = read_settings(settings_path, ["archives_dir", "out_dir"])
     first, last = settings["replicates"]
-    reps = list(range(first, last + 1))
-    jobs = [(os.path.join(settings["archives_dir"], f"{c}.tar.gz"), set(reps)) for c in CONFIGS]
+    replicates = list(range(first, last + 1))
+    jobs = [(os.path.join(settings["archives_dir"], f"{c}.tar.gz"), set(replicates)) for c in CONFIGS]
     if settings["workers"] > 1:
         with mp.Pool(min(settings["workers"], len(jobs))) as pool:
-            loaded = pool.map(fig2.load_merged_archive, jobs)
+            loaded = pool.map(fig2.load_archive, jobs)
     else:
-        loaded = [fig2.load_merged_archive(j) for j in jobs]
-    systems = dict(loaded)
-    print(f"read systems {first}-{last} of {', '.join(CONFIGS)}", flush=True)
+        loaded = [fig2.load_archive(j) for j in jobs]
+    tables = dict(loaded)
+    print(f"read replicates {first}-{last} of {', '.join(CONFIGS)}", flush=True)
 
-    table = pd.DataFrame([row for rep in reps for row in score_replicate(rep, systems, settings)])
+    table = pd.DataFrame([row for replicate in replicates for row in score_replicate(replicate, tables, settings)])
     summary = summarise(table)
     os.makedirs(settings["out_dir"], exist_ok=True)
     table.to_csv(os.path.join(settings["out_dir"], "independent_states_null_z_scores.csv"), index=False)
     summary.to_csv(os.path.join(settings["out_dir"], "independent_states_null_summary.csv"), index=False)
     with pd.option_context("display.width", 250, "display.max_columns", 30):
-        print(table.round(4).to_string(index=False) if len(reps) <= 3 else summary.round(4).to_string(index=False))
+        print(table.round(4).to_string(index=False) if len(replicates) <= 3 else summary.round(4).to_string(index=False))
     print(f"wrote {settings['out_dir']}/independent_states_null_z_scores.csv and independent_states_null_summary.csv")

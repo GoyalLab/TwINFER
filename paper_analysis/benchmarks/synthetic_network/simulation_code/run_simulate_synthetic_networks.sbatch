@@ -1,5 +1,5 @@
 #!/bin/bash
-# Simulate the synthetic benchmark networks, one simulation per array task (670 in total; "python simulate_synthetic_networks.py list" shows them).
+# Simulate the synthetic benchmark networks, one simulation per array task (670 in total; "python3 simulate_synthetic_networks.py list" shows them).
 # Usage: source env.sh; sbatch run_simulate_synthetic_networks.sbatch
 # About 2 h and up to 28 GB per simulation; 40 at a time. Set the account and partition to your own.
 #

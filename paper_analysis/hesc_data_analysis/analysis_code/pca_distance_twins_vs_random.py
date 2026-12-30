@@ -5,7 +5,7 @@ Figure   : final_plots/hesc_data_analysis/endo2_pca_distance_twins_vs_random_nor
 PCA      : inference/pseudotime.py (CP10k -> log1p -> 5,000 highly variable genes (seurat) -> scale(10) -> 50 PCs, fit on all cells of both time points).
            Distance = Euclidean over all 50 PCs.
 Clones   : preprocessing/clone_labels.csv (preprocessing_code/call_clones.py), no clone-size cap.
-Pairs    : sampling functions of the final Figure 4 pair_distance.py (imported, not copied):
+Pairs    : sampling functions of the final Figure 4 distance_of_clonal_and_random_pairs.py (imported, not copied):
            twin pair   = two cells of one clone at the same time point; clone-balanced, at most 20,000 pairs per time point (all pairs if fewer);
            random pair = two clone-labelled cells of the same time point from different clones; as many as twin pairs.
 Versions : not normalized = raw Euclidean distance (dist_K); normalized = distance / median twin distance of that time point (dist_norm).
@@ -13,7 +13,7 @@ Test     : two-sided Mann-Whitney, twin vs random; AUC = P(twin distance < rando
 Inputs   : <root>/final_figure_data/hesc_data_analysis/analysis_data/inference/pca_50.npz, .../preprocessing/clone_labels.csv
 Output   : <root>/final_figure_data/hesc_data_analysis/plot_data/endo2_pca_distance_pairs.csv.gz   (timepoint, pair_type, cell_i, cell_j, clone_i, clone_j, dist_K, dist_norm)
            <root>/final_figure_data/hesc_data_analysis/plot_data/endo2_pca_distance_summary.csv     (one row per time point: pairs, medians, AUC, Mann-Whitney p)
-Usage    : python pca_distance_twins_vs_random.py [OUT_DIR] [PCA_NPZ]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage    : python3 pca_distance_twins_vs_random.py [OUT_DIR] [PCA_NPZ]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, scipy (twinfer-code environment).      Runtime: about a minute.
 """
 # %% Imports
@@ -27,8 +27,8 @@ from scipy.stats import mannwhitneyu
 
 # %% Settings
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
-sys.path.insert(0, str(ROOT / "code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/analysis_code/transcriptomic_distance_analysis"))
-import pair_distance as fig5                                  # final Figure 4 code: clonal_pairs (clone-balanced), random_pairs, CAP, rng
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "real_data_analysis_and_melanoma/analysis_code/transcriptomic_distance_analysis"))
+import distance_of_clonal_and_random_pairs as fig5                                  # final Figure 4 code: clonal_pairs (clone-balanced), random_pairs, CAP, rng
 
 DATA = ROOT / "final_figure_data/hesc_data_analysis"
 PCA = Path(sys.argv[2]) if len(sys.argv) > 2 else DATA / "analysis_data/inference/pca_50.npz"

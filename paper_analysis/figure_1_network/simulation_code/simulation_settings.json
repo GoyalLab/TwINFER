@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Settings of simulate_figure_1_network_12k.py (the 14-gene network of simulation_example_input_data/connectivity_matrix_figure_1_network.txt).",
+    "Settings of simulate_figure_1_network.py (the 14-gene network of simulation_example_input_data/connectivity_matrix_figure_1_network.txt).",
     "n_replicates      : independent simulations; replicate k = SLURM array task k (--array=0-9 in the launcher).",
     "n_cells           : clones (twin pairs) per replicate.",
     "burn_in_hours / twin_hours / measurement_hours : 6,000 h burn-in, twins for 48 h after division, sampled hourly (as the identifying_motifs motifs).",
@@ -15,5 +15,5 @@
   "cores": 52,
   "connectivity_matrix": "$TWINFER_CODE_ROOT/simulation_example_input_data/connectivity_matrix_figure_1_network.txt",
   "param_csv": "$TWINFER_PROJECT_ROOT/final_figure_data/identifying_motifs/input_folder/median_parameter.csv",
-  "output_dir": "$TWINFER_PROJECT_ROOT/simulation_data/figure_1_network_12k"
+  "output_dir": "$TWINFER_PROJECT_ROOT/simulation_data/figure_1_network"
 }

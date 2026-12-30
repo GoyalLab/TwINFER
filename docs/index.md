@@ -52,7 +52,7 @@ Each gene pair is then assigned an inference scenario:
 
 The z-scores are tested in this order: `z_rho`, then `z_rho_s`, then `z_rho_Delta`. By default (`correction="bh"`), all three are corrected for testing many gene pairs with the Benjamini-Hochberg method: `z_rho` over all pairs, `z_rho_s` and `z_rho_Delta` each over the pairs whose `z_rho` is significant. Significant means q ≤ 0.05. With `correction="none"`, significant means \|z\| > 1.96 for each z-score. Both cutoffs can be changed.
 
-When twins are measured at two time points, the cross-time correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
+When twins are measured at two time points, the twin cross-correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
 
 ## Citation
 

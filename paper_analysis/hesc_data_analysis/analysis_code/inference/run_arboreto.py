@@ -4,7 +4,7 @@
 Settings : arboreto defaults (GRNBoost2: gradient boosting with early stopping; GENIE3: random forest, 1,000 trees, max_features sqrt), seed 666.
 Inputs   : analysis_data/inference/<dataset>/inputs/expr.npz; dataset = refit (refit_inputs.py, default) or all_genes (all_gene_inputs.py).
 Outputs  : analysis_data/inference/<dataset>/<method>/importance[_partIofN].npz (regulator x target); --combine N sums the N parts into importance.npz.
-Usage    : python run_arboreto.py grnboost2|genie3 [--part I N] [--combine N] [--test-targets K --out FOLDER]
+Usage    : python3 run_arboreto.py grnboost2|genie3 [--part I N] [--combine N] [--test-targets K --out FOLDER]
 Requires : arboreto, dask (the pyscenic environment); about 16 GB on 16 cores."""
 # %% Imports
 import argparse, os, time

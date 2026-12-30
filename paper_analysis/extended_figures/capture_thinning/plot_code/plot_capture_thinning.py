@@ -2,17 +2,17 @@
 
 Input    : the tables of score_capture_thinning.py in --data-dir (fig<F>_<condition>.csv).
 Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x = scenario (heterogeneity_vs_regulation, causal_direction_inference) or motif : gene pair (identifying_motifs),
-           one box per condition inside each group (100 systems per box; whiskers 1.5 IQR, no outliers drawn), dashed lines at +-1.96.
+           one box per condition inside each group (100 replicates per box; whiskers 1.5 IQR, no outliers drawn), dashed lines at +-1.96.
            Series  uniform   : none, uniform p 0.9 / 0.8 / 0.5
                    cell_raw  : none, cell factor (CV 0.3), cell factor + p 0.9 / 0.8 / 0.5 (raw counts)
                    cell_norm : the same, counts divided by the cell factor (the best library-size normalisation)
            heterogeneity_vs_regulation: N = 3,000 twin pairs (the final setting), statistics z_rho, z_rho_s, z_rho_Delta.
-           causal_direction_inference, identifying_motifs: z_rho_tb, z_rho_s_tb, z_rho_Delta_tb (twin pairs at 20 h), z_dag_xy, z_dag_yx (cross pairs);
-           identifying_motifs also z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx (direction score).
+           causal_direction_inference, identifying_motifs: z_rho_t2, z_rho_s_t2, z_rho_Delta_t2 (twin pairs at 20 h), z_rho_dag_xy, z_rho_dag_yx (cross pairs);
+           identifying_motifs also z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx.
 Tables   : <out-dir>/plot_data/<figure>_<series>_plot_data.csv (the plotted values: group, condition, statistic, value) and
            <out-dir>/summary_<figure>.csv: per group, condition and statistic the median z and the fraction with |z| > 1.96, plus the
            change of both against condition none.
-Usage    : python plot_capture_thinning.py [--data-dir DIR] [--out-dir DIR]
+Usage    : python3 plot_capture_thinning.py [--data-dir DIR] [--out-dir DIR]
 Requires : numpy, pandas, matplotlib.
 """
 import sys
@@ -52,10 +52,10 @@ for _pre, _lab in (("cell_cv0.3", "cell"), ("both_p0.5_cv0.3", "cell + p 0.5")):
 LABEL["cell_cv0.3"] = "cell CV 0.3 (raw)"
 LABEL.update({f"both_p{p}_cv0.3_norm": f"cell + p {p}, /s (ideal)" for p in ("0.9", "0.8")})
 STATS = {2: ["z_rho", "z_rho_s", "z_rho_Delta"],
-         3: ["z_rho_tb", "z_rho_s_tb", "z_rho_Delta_tb", "z_dag_xy", "z_dag_yx"]}
+         3: ["z_rho_t2", "z_rho_s_t2", "z_rho_Delta_t2", "z_rho_dag_xy", "z_rho_dag_yx"]}
 STATS[4] = STATS[3] + ["z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
-GROUP_ORDER = {2: ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"],
-               3: ["A_B", "A_to_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A", "A_and_B"]}
+GROUP_ORDER = {2: ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"],
+               3: ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]}
 
 
 def load(data_dir, figure):

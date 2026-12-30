@@ -12,7 +12,7 @@ Stand-ins: 1,000 draws (one matched non-TF gene per TF, the same draws for every
 Inputs  : final_figure_data/hesc_data_analysis/input_folder (made by link_inputs.py).
           The draws, stand-ins and direction tests come from inference/.
 Outputs : plot_data/direction_vs_standins_plot_data.csv, analysis_data/direction_vs_standins_per_draw.csv
-Usage   : python direction_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage   : python3 direction_vs_standins.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas.      Runtime: a few minutes, about 4 GB."""
 # %% Imports
 import os

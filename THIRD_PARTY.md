@@ -5,9 +5,9 @@
 | Software | Where | Version | Licence |
 |---|---|---|---|
 | [BEELINE](https://github.com/Murali-group/Beeline) | `paper_analysis/benchmarks/beeline/beeline_core/` | commit 37464085, adapted | GPL-3.0 (`beeline_core/LICENSE`) |
-| [SCODE](https://github.com/hmatsu1226/SCODE) | `beeline_core/Algorithms/SCODE/` | commit d481cd8, unchanged | none stated by the authors |
+| [SCODE](https://github.com/hmatsu1226/SCODE) | `beeline_core/Algorithms/SCODE/` | commit d481cd8, unchanged | MIT, copyright 2016 Hirotaka Matsumoto (`beeline_core/Algorithms/SCODE/LICENSE`) |
 | [scSGL](https://github.com/Single-Cell-Graph-Learning/scSGL) | `beeline_core/Algorithms/SCSGL/scSGL/` | commit 7fb2a01 | GPL-3.0 |
-| CellTag clone calling (Morris lab) | `paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/CellTag3/sf_utils_morris.py` | version not recorded | none stated by the authors |
+| CellTag clone calling (Morris lab) | `paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/mouse_LSK_celltag/celltag_authors_clone_functions.py` | version not recorded; five functions kept, plotting option removed | none stated by the authors |
 
 The files keep the terms of their authors. Our changes to BEELINE are listed in `paper_analysis/benchmarks/beeline/README.md`.
 

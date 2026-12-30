@@ -10,7 +10,7 @@ Input    : plot_data/transcriptomic_distance_pairs.csv.gz    columns panel, pair
            plot_data/transcriptomic_distance_panels.csv      columns panel, label, technology, n_pairs_plotted, p_value_mannwhitney_two_sided
            (both made by analysis_code/transcriptomic_distance_analysis/build_distance_plot_data.py). No analysis is done here; panel order = row order.
 Style    : Illustrator-editable (Arial, fonttype 42, no clips/masks, transparent PDF). Light grey = clonal pairs, grey = random pairs.
-Usage    : python plot_transcriptomic_distance.py [--plot-data-dir DIR] [--out-dir DIR]
+Usage    : python3 plot_transcriptomic_distance.py [--plot-data-dir DIR] [--out-dir DIR]
 Requires : matplotlib, seaborn, numpy, pandas (twinfer-code environment).
 """
 # %% Imports

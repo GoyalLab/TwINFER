@@ -9,7 +9,7 @@
 #SBATCH --array=0-1
 
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
-: "${HPSC_FASTQ_DIR:?export HPSC_FASTQ_DIR: the folder with the FASTQ files of the run (not stored in the project)}"
+: "${HESC_FASTQ_DIR:?export HESC_FASTQ_DIR: the folder with the FASTQ files of the run (not stored in the project)}"
 : "${CELLRANGER_REFERENCE:?export CELLRANGER_REFERENCE: path of refdata-gex-GRCh38-2024-A}"
 # --- log file in the project folder (made here, so a missing folder cannot make the job fail)
 if [ -n "${SLURM_JOB_ID:-}" ]; then
@@ -27,7 +27,7 @@ samples=(TwINFER_endoT0 TwINFER_endoT15)
 s=${samples[$SLURM_ARRAY_TASK_ID]}
 
 cellranger count --id=${s} \
-  --fastqs="$HPSC_FASTQ_DIR" \
+  --fastqs="$HESC_FASTQ_DIR" \
   --sample=${s} \
   --transcriptome="$CELLRANGER_REFERENCE" \
   --create-bam=true \

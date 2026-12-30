@@ -6,7 +6,7 @@ Values   : log1p(counts per 10,000), every cell with a clone label of both time 
 SCODE    : time = min(diffusion pseudotime, 0.3) / 0.3.
 Inputs   : tf_pairs.py output, h5ad, preprocessing/clone_labels.csv, analysis_data/inference/pseudotime.csv (from pseudotime.py).
 Outputs  : analysis_data/inference/refit/inputs/{genes.txt, expr.npz, scode/{expr.tsv, time.tsv, genes.txt}}
-Usage    : python refit_inputs.py [--pairs FOLDER] [--out FOLDER]      Runtime: about 2 minutes, < 4 GB."""
+Usage    : python3 refit_inputs.py [--pairs FOLDER] [--out FOLDER]      Runtime: about 2 minutes, < 4 GB."""
 # %% Imports
 import argparse
 from pathlib import Path

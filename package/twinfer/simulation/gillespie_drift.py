@@ -12,6 +12,8 @@ import numba
 from numba import prange, set_num_threads, get_num_threads
 import argparse
 import glob
+
+from twinfer.simulation.gillespie_simulations import _relaxation_steady_state_fit
 # %% Input utilities
 
 def read_input_matrix(path_to_matrix: str) -> (int, np.ndarray):
@@ -623,14 +625,19 @@ def gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat,
 
 # %% Steady state
 
-def is_steady_state(samples, window_frac=0.1, param_dict=None, interaction_matrix=None,
+def is_steady_state(samples, time_points, window_frac=0.1, param_dict=None, interaction_matrix=None,
                     gene_list=None, verbose=True):
     """
-    Check if simulation has reached steady state and matches
-    param-based steady_state_calc protein levels (per gene).
+    Check if the simulation has reached steady state.
+
+    The two tests of gillespie_simulations.is_steady_state: a gene is steady if its mean protein level
+      1. is within 1% of the level expected from its rate constants for >= 80% of the last 100 time points, or
+      2. is flat or has relaxed to a stable level over the full trajectory (_relaxation_steady_state_fit).
+    The simulation is steady if every gene is.
 
     Args:
         samples (np.ndarray): Shape (n_cells, n_time, n_species)
+        time_points (np.ndarray): Time values
         window_frac: Fraction of final time over which the printed mean/std changes are measured
         param_dict: dict with all kinetic + interaction params (already has k-values)
         interaction_matrix: np.ndarray (n_genes, n_genes)
@@ -710,7 +717,14 @@ def is_steady_state(samples, window_frac=0.1, param_dict=None, interaction_matri
 
     # --- Step 3: per-gene success fraction ---
     frac_within_1pct_per_gene = np.mean(rel_error_tp < 0.01, axis=0)
-    steady_match_per_gene = frac_within_1pct_per_gene >= 0.8
+    match_per_gene = frac_within_1pct_per_gene >= 0.8
+
+    # --- Step 4: per-gene relaxation-curve check on the full trajectory ---
+    full_mean_protein_traj = samples[:, :, protein_species_idx].mean(axis=0)  # (n_time, n_genes)
+    relaxation_results = [_relaxation_steady_state_fit(full_mean_protein_traj[:, i], time_points) for i in range(n_genes)]
+    relaxation_per_gene = np.array([r["Steady State?"] for r in relaxation_results])
+
+    steady_match_per_gene = match_per_gene | relaxation_per_gene
     steady_match = bool(np.all(steady_match_per_gene))
 
     # --- Verbose output ---
@@ -718,11 +732,14 @@ def is_steady_state(samples, window_frac=0.1, param_dict=None, interaction_matri
         print("\n🧪 Steady-state check:")
         print(f"  ➤ Max rel mean change over last {window} steps: {rel_mean_change.max():.4e}")
         print(f"  ➤ Max rel std change  over last {window} steps: {rel_std_change.max():.4e}")
-        print(f"  ➤ Steady by param-based protein match: {steady_match}")
-        print(f"  ➤ Per-gene fraction of time points within 1% of expected protein:")
-        for gene, frac, passed in zip(gene_list, frac_within_1pct_per_gene, steady_match_per_gene):
-            status = "✅" if passed else "❌"
-            print(f"     {gene:>15}: {frac*100:6.2f}% ({status})")
+        print(f"  ➤ Steady by param-based match OR relaxation fit: {steady_match}")
+        print("  ➤ Per-gene fraction of time points within 1% of expected protein:")
+        for gene, frac, matched, relaxation in zip(gene_list, frac_within_1pct_per_gene, match_per_gene, relaxation_results):
+            if matched:
+                status = "pass (theory match)"
+            else:
+                status = f"{'pass' if relaxation['Steady State?'] else 'fail'} ({relaxation['Method']})"
+            print(f"     {gene:>15}: {frac*100:6.2f}%  {status}")
 
     return steady_match
 
@@ -818,7 +835,7 @@ def process_param_set(rows, label, base_config):
     # ---- 1. burn-in
     print("Starting base simulation")
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells)
-    if not is_steady_state(samples=base_samples, param_dict=full_param_dict, interaction_matrix=connectivity_matrix, gene_list=gene_list):
+    if not is_steady_state(samples=base_samples, time_points=time_points, param_dict=full_param_dict, interaction_matrix=connectivity_matrix, gene_list=gene_list):
         print(f"⚠️ Base simulation for {label} may not be steady. Please check it and increase simulation_time_before_division if needed.")
 
     # ---- 2. division, 3. drift
@@ -883,7 +900,7 @@ if __name__ == "__main__":
         # "row_to_start":      0,
         # "output_folder":      "/path/to/output/folder/",
         # "log_file":      "/path/to/log.jsonl",
-        # "type":      "A_to_B",
+        # "type":      "X_to_Y",
         
     }
 
@@ -909,7 +926,7 @@ if __name__ == "__main__":
     
     args = parser.parse_args()
 
-    # # Update base configuration with parsed arguments
+    # Update base configuration with parsed arguments
     base_config["path_to_connectivity_matrix"] = args.path_to_connectivity_matrix
     base_config["param_csv"] = args.param_csv
     base_config["row_to_start"] = int(args.row_to_start)
@@ -972,7 +989,6 @@ if __name__ == "__main__":
     labels = []
 
     # Group by pair_id and collect rows for each group
-    print(start_pair, end_pair)
     for pair in range(start_pair, end_pair + 1):
         subset = df[df["pair_id"] == pair].sort_values("gene_id")
         rows = subset.index.tolist()
@@ -984,12 +1000,9 @@ if __name__ == "__main__":
                 row_list.append(rows_to_use)
                 labels.append(f"row_{'_'.join(map(str, rows_to_use))}")
         else:
-            print(rows)
-            print("Error")
+            print(f"pair {pair}: only {len(rows)} rows found, need {n_genes}. Stopping.")
             break
     param_sets = list(zip(row_list, labels))
-    print(base_config["output_folder"])
-    print("length of param_sets", len(param_sets))
     # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):
         """

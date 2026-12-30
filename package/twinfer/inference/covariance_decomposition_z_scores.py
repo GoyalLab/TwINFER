@@ -17,7 +17,7 @@ What the scores mean (column name, symbol in the paper)
                                (include_singletons=True: over all cells, which is rho without a hat in the paper)
     rho_s      rho-hat_s       twin-shared part: gene X in one cell with gene Y in another cell of the same clone
     rho_Delta  rho-hat_Delta   twin-difference part: correlation of the differences between cells of the same clone
-    rho_dag    rho-hat_dagger  cross-time part: gene X in a cell at the first time with gene Y in a cell of the same clone at the second time
+    rho_dag    rho-hat_dagger  twin cross-correlation part: gene X in a cell at the first time with gene Y in a cell of the same clone at the second time
     h_x, h_y   h-hat           how similar cells of one clone are in that gene (0 = not at all, 1 = identical); a negative value is reported as 0
     z_...                      the correlation divided by its standard deviation when there is no such effect
 
@@ -46,9 +46,9 @@ from scipy.stats import norm
 
 from twinfer.inference.analytical_z_scores import (
     DEFAULT_VARIANCE, N_EFF_MIN, CloneStructure, _check_clone_ids, _check_variance, _clone_mean_ranks, _gene_block,
-    clone_twin_stats_matrix, cross_time_correlation, drop_singletons)
+    clone_twin_stats_matrix, twin_cross_correlation, drop_singletons)
 from twinfer.inference.numerical_z_scores import (
-    SHUFFLE_MAX, bootstrap_null_rho_s, cross_jackknife_any_size, shuffle_cross_time_null, shuffle_direction, shuffle_nulls)
+    SHUFFLE_MAX, bootstrap_null_rho_s, twin_cross_correlation_jackknife, shuffle_twin_cross_correlation_null, shuffle_nulls)
 
 # Values of `setting` in infer_with_twinfer
 SETTINGS = ("single_time_point", "two_time_points")
@@ -61,8 +61,8 @@ INFERENCE_SCENARIOS = {1: "no regulation", 2: "regulation", 3: "regulation + het
 # Main function
 # --------------------------------------------------------------------------------------------------
 def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
-                       regulators=None, targets=None, chunk_x=100, chunk_y=300, z_thresholds=(1.96, 1.96, 1.96), n_permutations=1000,
-                       correction="bh", fdr=0.05, cross_correlation_pairs="all", save_to=None, variance=DEFAULT_VARIANCE,
+                       regulators=None, targets=None, chunk_x=100, chunk_y=300, z_rho_threshold=1.96, z_rho_s_threshold=1.96,
+                       z_rho_Delta_threshold=1.96, correction="bh", fdr=0.05, twin_cross_correlation_pairs="all", save_to=None, variance=DEFAULT_VARIANCE,
                        include_singletons=False, max_shuffles=SHUFFLE_MAX, method="analytical", n_draws=1000):
     """Score every gene pair for co-expression, shared state and regulation, and for direction if there are two time points.
 
@@ -87,15 +87,13 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
         scored against all genes. A pair of two genes that are in both lists is scored once, because these scores have no direction.
     chunk_x, chunk_y : int
         One time point only: number of genes handled at once. Smaller values need less memory.
-    z_thresholds : tuple of float
-        With correction="none", a z-score is significant when its size is above these values (z_rho, z_rho_s, z_rho_Delta).
-    n_permutations : int
-        Two time points: number of shuffles for p_delta.
+    z_rho_threshold, z_rho_s_threshold, z_rho_Delta_threshold : float
+        With correction="none", each z-score is significant when its size is above its threshold.
     correction : {"bh", "none"}
         "bh" (default) corrects for testing many pairs (Benjamini-Hochberg), "none" does not.
     fdr : float
         With correction="bh", a q-value up to this is significant.
-    cross_correlation_pairs : {"all", "significant_rho", "regulation"}
+    twin_cross_correlation_pairs : {"all", "significant_rho", "regulation"}
         Two time points: the pairs whose direction is tested. "significant_rho": pairs co-expressed at the second time. "regulation": pairs
         in scenario 2 or 3 at the second time.
     save_to : str, optional
@@ -104,11 +102,11 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
         How the standard deviation of rho_Delta is computed (formulas at the top of `analytical_z_scores`).
     include_singletons : bool
         False (default): only cells with another cell of their clone at that time point are used. True: cells without one also count
-        for rho and the ranks. The cross-time correlations always use every clone with cells at both times.
+        for rho and the ranks. The twin cross-correlations always use every clone with cells at both times.
     max_shuffles : int
         Largest number of shuffles for the p-value of rho_Delta when few clones contribute.
     method : {"analytical", "numerical"}
-        Where the standard deviations of z_rho, z_rho_s, z_rho_Delta and z_dag come from. "analytical" (default): from formulas, fast.
+        Where the standard deviations of z_rho, z_rho_s, z_rho_Delta and z_rho_dag come from. "analytical" (default): from formulas, fast.
         "numerical": from shuffles and a bootstrap of the data (top of `numerical_z_scores`), slow; use it to check a few gene pairs. It
         needs include_singletons=False and variance="exact", and its z_rho_s is unreliable for genes detected in few cells. The other scores are always found numerically.
     n_draws : int
@@ -117,8 +115,9 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
     Returns
     -------
     pandas.DataFrame
-        One row per gene pair (gene_x, gene_y, t_a, and t_b with two time points) and the columns below. N_clones: clones used; N_twin_clones: those with at
-        least two cells. Two time points: N_a and N_b clones with at least two cells at the first and at the second time, N_cross clones with cells at both.
+        One row per gene pair (gene_x, gene_y, t1, and t2 with two time points) and the columns below.
+        One time point: N_clones clones used, N_twin_clones those with at least two cells. Two time points: N_t1 and N_t2 clones with at least
+        two cells at the first (t1) and at the second time (t2), N_cross clones with cells at both.
 
         rho, rho_s, rho_Delta        the correlations explained at the top of this file
         z_rho                        large: the genes are co-expressed
@@ -127,14 +126,13 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
         q_rho, q_rho_s, q_rho_Delta  their p-values corrected for many pairs (correction="bh")
         inference_scenario           1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity
 
-        With two time points these columns end in _ta (first time) and _tb (second time), and the direction is added (xy = gene_x to gene_y,
+        With two time points these columns end in _t1 (first time) and _t2 (second time), and the direction is added (xy = gene_x to gene_y,
         yx = gene_y to gene_x):
 
-        rho_dag_xy, rho_dag_yx       cross-time correlations
-        z_dag_xy, z_dag_yx           their z-scores
-        z_rho_dag_minus_rho_s_xy/_yx z-score of |rho_dag| - |rho_s|: large when the early gene predicts the late gene better than the shared
+        rho_dag_xy, rho_dag_yx       twin cross-correlations
+        z_rho_dag_xy, z_rho_dag_yx           their z-scores
+        z_rho_dag_minus_rho_s_xy/_yx z-score of |rho_dag| - |rho_s|: large when the first gene at t1 predicts the second gene at t2 better than the shared
                                      state alone explains
-        delta, p_delta               |rho_dag_xy| - |rho_dag_yx| and its shuffle p-value
 
         With method="numerical", rho_kept is the fraction of rho that the bootstrap for z_rho_s could keep (1 = all). z_rho_s is NaN, with a
         warning, if the bootstrap is not possible for a pair.
@@ -145,13 +143,14 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
     if save_to is not None:
         if not str(save_to).endswith((".csv", ".csv.gz", ".tsv", ".tsv.gz", ".parquet")):
             raise ValueError("save_to must end in .csv, .csv.gz, .tsv, .tsv.gz or .parquet")
-        result = infer_with_twinfer(table, genes, time_points, setting, seed, regulators, targets, chunk_x, chunk_y, z_thresholds,
-                                    n_permutations, correction, fdr, cross_correlation_pairs, variance=variance, include_singletons=include_singletons,
+        result = infer_with_twinfer(table, genes, time_points, setting, seed, regulators, targets, chunk_x, chunk_y, z_rho_threshold,
+                                    z_rho_s_threshold, z_rho_Delta_threshold, correction, fdr, twin_cross_correlation_pairs, variance=variance, include_singletons=include_singletons,
                                     max_shuffles=max_shuffles, method=method, n_draws=n_draws)
         settings = dict(genes=list(genes), time_points=None if time_points is None else list(time_points), setting=setting, seed=seed,
                         regulators=None if regulators is None else list(regulators),
-                        targets=None if targets is None else list(targets), z_thresholds=list(z_thresholds), n_permutations=n_permutations,
-                        correction=correction, fdr=fdr, cross_correlation_pairs=cross_correlation_pairs, variance=variance,
+                        targets=None if targets is None else list(targets), z_rho_threshold=z_rho_threshold,
+                        z_rho_s_threshold=z_rho_s_threshold, z_rho_Delta_threshold=z_rho_Delta_threshold,
+                        correction=correction, fdr=fdr, twin_cross_correlation_pairs=twin_cross_correlation_pairs, variance=variance,
                         include_singletons=include_singletons, max_shuffles=max_shuffles, method=method, n_draws=n_draws, n_rows=len(result),
                         saved=datetime.now().isoformat(timespec="seconds"))
         save_result(result, save_to, settings)
@@ -199,8 +198,8 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
             raise ValueError("n_draws must be a whole number of at least 2")
     # The analytical z-scores need no draws.
     n_draws = n_draws if method == "numerical" else None
-    if cross_correlation_pairs not in ("all", "significant_rho", "regulation"):
-        raise ValueError('cross_correlation_pairs must be "all", "significant_rho" or "regulation"')
+    if twin_cross_correlation_pairs not in ("all", "significant_rho", "regulation"):
+        raise ValueError('twin_cross_correlation_pairs must be "all", "significant_rho" or "regulation"')
     # Check the gene lists.
     for label, names in (("genes", genes), ("regulators", regulators), ("targets", targets)):
         if names is not None and len(set(names)) != len(list(names)):
@@ -212,16 +211,17 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
         raise ValueError(f"at least two genes are needed to score a pair, but {len(genes)} was given")
     if setting == "two_time_points" and (regulators is not None or targets is not None):
         raise ValueError("regulators and targets are only available with one time point")
+    thresholds = (z_rho_threshold, z_rho_s_threshold, z_rho_Delta_threshold)
     if setting == "single_time_point":
-        return _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance,
+        return _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_x, chunk_y, thresholds, correction, fdr, variance,
                                      include_singletons, max_shuffles, seed, n_draws)
     if time_points is None:
         raise ValueError(f'setting="{setting}" needs time_points')
-    return _infer_two_time_points(table, genes, sorted(time_points), seed, z_thresholds, n_permutations, correction, fdr, cross_correlation_pairs,
+    return _infer_two_time_points(table, genes, sorted(time_points), seed, thresholds, correction, fdr, twin_cross_correlation_pairs,
                                   variance, include_singletons, max_shuffles, n_draws)
 
 
-def _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_x, chunk_y, z_thresholds, correction, fdr, variance,
+def _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_x, chunk_y, thresholds, correction, fdr, variance,
                           include_singletons, max_shuffles, seed, n_draws):
     """Setting "single_time_point" of `infer_with_twinfer`: clones of any size at one time point."""
     if regulators is None and targets is not None:
@@ -242,7 +242,7 @@ def _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_
         targets = list(targets if targets is not None else genes)
         pairs_wanted = "all"
     result = clone_twin_stats_matrix(cells[list(regulators)].to_numpy(float), cells[list(targets)].to_numpy(float), clone, chunk_x=chunk_x, chunk_y=chunk_y,
-                                     variance=variance, include_singletons=True, max_shuffles=max_shuffles, shuffle_seed=seed)
+                                     variance=variance, include_singletons=True, max_shuffles=max_shuffles, seed=seed)
     structure = CloneStructure(clone)
     rows_i, cols_j = np.triu_indices(len(regulators), 1) if pairs_wanted == "upper" else np.indices((len(regulators), len(targets))).reshape(2, -1)
     # A regulator that is also a target is not paired with itself.
@@ -254,18 +254,18 @@ def _infer_one_time_point(table, genes, time_points, regulators, targets, chunk_
         repeated = np.isin(regulators, targets)[rows_i] & (place[cols_j] >= 0) & (place[cols_j] < rows_i)
         rows_i, cols_j = rows_i[~repeated], cols_j[~repeated]
     frame = pd.DataFrame({"gene_x": np.asarray(regulators)[rows_i], "gene_y": np.asarray(targets)[cols_j]})
-    frame["t_a"] = time_points[0] if time_points is not None else np.nan
+    frame["t1"] = time_points[0] if time_points is not None else np.nan
     frame["N_clones"], frame["N_twin_clones"] = structure.N1, structure.Nt
     for key, matrix in result.items():
         frame[key] = matrix[rows_i, cols_j]
     if n_draws:
         _use_numerical_z_scores(frame, "", cells[list(regulators)].to_numpy(float), cells[list(targets)].to_numpy(float), clone, rows_i, cols_j,
                                 n_draws, seed)
-    _add_scenarios(frame, "", z_thresholds, correction, fdr)
-    return frame
+    _add_scenarios(frame, "", thresholds, correction, fdr)
+    return frame.drop(columns=["n_eff", "n_shuffles"], errors="ignore")
 
 
-def _infer_two_time_points(table, genes, time_points, seed, z_thresholds, n_permutations, correction, fdr, cross_correlation_pairs, variance,
+def _infer_two_time_points(table, genes, time_points, seed, thresholds, correction, fdr, twin_cross_correlation_pairs, variance,
                            include_singletons, max_shuffles, n_draws):
     """Setting "two_time_points" of `infer_with_twinfer`: clones of any size, every cell measured at one of two time points."""
     genes = list(genes)
@@ -275,25 +275,24 @@ def _infer_two_time_points(table, genes, time_points, seed, z_thresholds, n_perm
     _check_expression(table, genes)
     # The cells of each time point decide what a clone is used for: two or more cells at a time for the scores at that time, cells at both times
     # for the direction.
-    early, late = (table[table["time_step"] == t] for t in time_points)
-    clones_early, clones_late = (cells["clone_id"].to_numpy() for cells in (early, late))
-    values_early, values_late = (cells[genes].to_numpy(float) for cells in (early, late))
-    cross = pd.Index(pd.unique(clones_early))
-    cross = cross[cross.isin(clones_late)]
+    cells_t1, cells_t2 = (table[table["time_step"] == t] for t in time_points)
+    clones_t1, clones_t2 = (cells["clone_id"].to_numpy() for cells in (cells_t1, cells_t2))
+    values_t1, values_t2 = (cells[genes].to_numpy(float) for cells in (cells_t1, cells_t2))
+    cross = pd.Index(pd.unique(clones_t1))
+    cross = cross[cross.isin(clones_t2)]
     if len(cross) < 2:
         raise ValueError(f"the direction needs clones with cells at both time points, but {len(cross)} clone(s) have cells at {time_points[0]} and at "
                          f"{time_points[1]}. Check that the clone ids are the same at both time points, or score each time point on its own")
     # Step 1: score every pair at each of the two times.
-    stats, n_twin, n_used = {}, {}, {}
-    for suffix, time_step, clones, values in (("ta", time_points[0], clones_early, values_early), ("tb", time_points[1], clones_late, values_late)):
+    stats, n_twin = {}, {}
+    for suffix, time_step, clones, values in (("t1", time_points[0], clones_t1, values_t1), ("t2", time_points[1], clones_t2, values_t2)):
         has_sister = drop_singletons(clones)
         if not has_sister.any():
             raise ValueError(f"no clone has two or more cells at time point {time_step}")
         n_twin[suffix] = len(pd.unique(clones[has_sister]))
         used = np.ones(len(clones), bool) if include_singletons else has_sister
-        n_used[suffix] = len(pd.unique(clones[used]))
         with np.errstate(all="ignore"):
-            stats[suffix] = clone_twin_stats_matrix(values[used], values[used], clones[used], variance=variance, include_singletons=True, shuffle_seed=seed,
+            stats[suffix] = clone_twin_stats_matrix(values[used], values[used], clones[used], variance=variance, include_singletons=True, seed=seed,
                                                     max_shuffles=max_shuffles)
         # A gene that never varies has no correlation.
         constant = np.ptp(values[used], axis=0) == 0
@@ -301,72 +300,64 @@ def _infer_two_time_points(table, genes, time_points, seed, z_thresholds, n_perm
             stats[suffix][key] = np.where(constant[:, None] | constant[None, :], np.nan, stats[suffix][key])
     first, second = np.triu_indices(len(genes), 1)
     frame = pd.DataFrame({"gene_x": [genes[i] for i in first], "gene_y": [genes[j] for j in second]})
-    frame["t_a"], frame["t_b"] = time_points
-    frame["N_a"], frame["N_b"], frame["N_cross"] = n_twin["ta"], n_twin["tb"], len(cross)
-    frame["N_clones_ta"], frame["N_clones_tb"] = n_used["ta"], n_used["tb"]
-    for suffix in ("ta", "tb"):
+    frame["t1"], frame["t2"] = time_points
+    frame["N_t1"], frame["N_t2"], frame["N_cross"] = n_twin["t1"], n_twin["t2"], len(cross)
+    for suffix in ("t1", "t2"):
         frame = frame.assign(**{f"{name}_{suffix}": matrix[first, second] for name, matrix in stats[suffix].items()})
     if n_draws:
-        for k, (suffix, clones, values) in enumerate((("_ta", clones_early, values_early), ("_tb", clones_late, values_late))):
+        for k, (suffix, clones, values) in enumerate((("_t1", clones_t1, values_t1), ("_t2", clones_t2, values_t2))):
             used = drop_singletons(clones)
             _use_numerical_z_scores(frame, suffix, values[used], values[used], clones[used], first, second, n_draws, [seed, k])
     stat_columns = list(frame.columns)
     # Step 2: scenario of every pair at each time.
-    for suffix in ("_ta", "_tb"):
-        _add_scenarios(frame, suffix, z_thresholds, correction, fdr)
+    for suffix in ("_t1", "_t2"):
+        _add_scenarios(frame, suffix, thresholds, correction, fdr)
     # Step 3: direction of the chosen pairs.
-    if cross_correlation_pairs == "all":
+    if twin_cross_correlation_pairs == "all":
         chosen = np.ones(len(frame), dtype=bool)
-    elif cross_correlation_pairs == "significant_rho":
-        chosen = (frame["q_rho_tb"] <= fdr).to_numpy() if correction == "bh" else (np.abs(frame["z_rho_tb"]) > z_thresholds[0]).to_numpy()
+    elif twin_cross_correlation_pairs == "significant_rho":
+        chosen = (frame["q_rho_t2"] <= fdr).to_numpy() if correction == "bh" else (np.abs(frame["z_rho_t2"]) > thresholds[0]).to_numpy()
     else:
-        chosen = frame["inference_scenario_tb"].isin([2, 3]).fillna(False).to_numpy(dtype=bool)
-    cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_dag_xy", "z_dag_yx", "delta", "p_delta"]
-    if variance == "exact":
-        cross_columns += ["sigma_dag_xy", "sigma_dag_yx", "sigma_dir_xy", "sigma_dir_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
-    # Mean rank of every clone at each time: the mean product over all early-late pairs of a clone is the product of its two means.
+        chosen = frame["inference_scenario_t2"].isin([2, 3]).fillna(False).to_numpy(dtype=bool)
+    cross_columns = ["rho_dag_xy", "rho_dag_yx", "z_rho_dag_xy", "z_rho_dag_yx", "sigma_rho_dag_xy", "sigma_rho_dag_yx",
+                     "sigma_rho_dag_minus_rho_s_xy", "sigma_rho_dag_minus_rho_s_yx", "z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
+    # Mean rank of every clone at each time: the mean product over all pairs of a cell at t1 and a cell at t2 of a clone is the product of its two means.
     n_cross, clone_means, spreads = len(cross), [], []
-    for clones, values in ((clones_early, values_early), (clones_late, values_late)):
+    for clones, values in ((clones_t1, values_t1), (clones_t2, values_t2)):
         index = cross.get_indexer(clones)
         means, spread = _clone_mean_ranks(values[index >= 0], index[index >= 0], n_cross)
         clone_means.append(means); spreads.append(spread)
-    (mean_a, mean_b), (spread_a, spread_b) = clone_means, spreads
+    (mean_t1, mean_t2), (spread_t1, spread_t2) = clone_means, spreads
     if n_draws:
-        null_mean, null_sd = shuffle_cross_time_null(mean_a, mean_b, spread_a, spread_b, n_draws, seed)
-    perm_rng = np.random.RandomState(seed + 1)
+        null_mean, null_sd = shuffle_twin_cross_correlation_null(mean_t1, mean_t2, spread_t1, spread_t2, n_draws, seed)
     directions = np.full((len(frame), len(cross_columns)), np.nan)
     for row in np.flatnonzero(chosen):
         x, y = first[row], second[row]
-        xa, ya, xb, yb = mean_a[:, x], mean_a[:, y], mean_b[:, x], mean_b[:, y]
-        # No direction for a gene that never varies. The random numbers are still drawn, so the other pairs do not change.
-        if np.isnan(spread_a[[x, y]]).any() or np.isnan(spread_b[[x, y]]).any():
-            for k in range(n_permutations):
-                perm_rng.permutation(n_cross)
+        x_t1, y_t1, x_t2, y_t2 = mean_t1[:, x], mean_t1[:, y], mean_t2[:, x], mean_t2[:, y]
+        # No direction for a gene that never varies.
+        if np.isnan(spread_t1[[x, y]]).any() or np.isnan(spread_t2[[x, y]]).any():
             continue
-        rho_xy, sd_xy, z_xy, norm_xy = cross_time_correlation(xa, yb, spread_a[x], spread_b[y])
-        rho_yx, sd_yx, z_yx, norm_yx = cross_time_correlation(ya, xb, spread_a[y], spread_b[x])
+        rho_xy, sd_xy, z_xy = twin_cross_correlation(x_t1, y_t2, spread_t1[x], spread_t2[y])
+        rho_yx, sd_yx, z_yx = twin_cross_correlation(y_t1, x_t2, spread_t1[y], spread_t2[x])
         if n_draws:
             sd_xy, sd_yx = null_sd[x, y], null_sd[y, x]
             z_xy, z_yx = (rho_xy - null_mean[x, y]) / sd_xy, (rho_yx - null_mean[y, x]) / sd_yx
-        delta, p_delta = shuffle_direction(xa, ya, xb, yb, norm_xy, norm_yx, n_permutations, perm_rng)
-        result = [rho_xy, rho_yx, z_xy, z_yx, delta, p_delta]
-        if variance == "exact":
-            test = cross_jackknife_any_size(values_early[:, [x, y]], clones_early, values_late[:, [x, y]], clones_late, include_singletons)
-            result += [sd_xy, sd_yx] + [test[name] for name in cross_columns[-4:]]
-        directions[row] = result
+        test = twin_cross_correlation_jackknife(values_t1[:, [x, y]], clones_t1, values_t2[:, [x, y]], clones_t2, include_singletons)
+        directions[row] = [rho_xy, rho_yx, z_xy, z_yx, sd_xy, sd_yx] + [test[name] for name in cross_columns[-4:]]
     after = [column for column in frame.columns if column not in stat_columns]
-    return pd.concat([frame[stat_columns], pd.DataFrame(directions, columns=cross_columns), frame[after]], axis=1)
+    result = pd.concat([frame[stat_columns], pd.DataFrame(directions, columns=cross_columns), frame[after]], axis=1)
+    return result.drop(columns=[f"{name}_{suffix}" for name in ("n_eff", "n_shuffles") for suffix in ("t1", "t2")], errors="ignore")
 
 
 def _use_numerical_z_scores(frame, suffix, X, Y, clone, rows_i, cols_j, n_draws, seed):
     """Replace the analytical standard deviations and z-scores in `frame` by numerical ones, and add rho_kept (method="numerical").
 
-    suffix: "" or, with two time points, "_ta" or "_tb". X, Y: cells x genes. rows_i, cols_j: gene of X and gene of Y in every row of `frame`.
+    suffix: "" or, with two time points, "_t1" or "_t2". X, Y: cells x genes. rows_i, cols_j: gene of X and gene of Y in every row of `frame`.
     """
     structure = CloneStructure(clone)
     with np.errstate(all="ignore"):
         nulls = shuffle_nulls(structure, _gene_block(structure, X), _gene_block(structure, Y), n_draws, seed)
-    for name, sigma in (("rho", "sigma_rho"), ("rho_Delta", "sigma_D")):
+    for name, sigma in (("rho", "sigma_rho"), ("rho_Delta", "sigma_rho_Delta")):
         mean, sd = (matrix[rows_i, cols_j] for matrix in nulls[name])
         frame[sigma + suffix] = sd
         frame["z_" + name + suffix] = (frame[name + suffix] - mean) / sd
@@ -385,21 +376,21 @@ def _use_numerical_z_scores(frame, suffix, X, Y, clone, rows_i, cols_j, n_draws,
             reasons.append(str(error))
     mean, sd, frame["rho_kept" + suffix] = bootstrap.T
     frame["sigma_rho_s" + suffix] = sd
-    frame["z_rho_s" + suffix] = np.sign(frame["U" + suffix] + frame["rho_s" + suffix]) * (frame["rho_s" + suffix] - mean) / sd
+    frame["z_rho_s" + suffix] = np.sign(frame["rho" + suffix]) * (frame["rho_s" + suffix] - mean) / sd
     if reasons:
         warnings.warn(f"no numerical z_rho_s for {len(reasons)} of {len(frame)} gene pairs, for example: {reasons[0]}", RuntimeWarning,
                       stacklevel=4)
 
 
-def _add_scenarios(frame, suffix, z_thresholds, correction, fdr):
-    """Add the q-values (correction="bh") and the inference scenario of every pair. suffix: "" or, with two time points, "_ta" or "_tb"."""
+def _add_scenarios(frame, suffix, thresholds, correction, fdr):
+    """Add the q-values (correction="bh") and the inference scenario of every pair. suffix: "" or, with two time points, "_t1" or "_t2"."""
     z_rho, z_rho_s, z_rho_Delta = (frame[name + suffix] for name in ("z_rho", "z_rho_s", "z_rho_Delta"))
     p_Delta = frame["p_rho_Delta" + suffix] if "p_rho_Delta" + suffix in frame else None
     if correction == "bh":
         frame["q_rho" + suffix] = q_values_of_z_rho(z_rho)
         frame["q_rho_s" + suffix] = q_values_of_z_rho_s(z_rho_s, z_rho, fdr)
         frame["q_rho_Delta" + suffix] = q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr, p_Delta)
-    frame["inference_scenario" + suffix] = classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, z_thresholds, correction, fdr, p_Delta)
+    frame["inference_scenario" + suffix] = classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, *thresholds, correction, fdr, p_Delta)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -453,7 +444,8 @@ def q_values_of_z_rho_s(z_rho_s, z_rho, fdr=0.05):
     return q
 
 
-def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1.96, 1.96), correction="none", fdr=0.05, p_rho_Delta=None):
+def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, z_rho_threshold=1.96, z_rho_s_threshold=1.96, z_rho_Delta_threshold=1.96,
+                                correction="none", fdr=0.05, p_rho_Delta=None):
     """Assign each gene pair to one of the four inference scenarios.
 
         1  no regulation                       z_rho not significant
@@ -465,8 +457,8 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1
     ----------
     z_rho, z_rho_s, z_rho_Delta : float or array
         The three z-scores of each pair.
-    thresholds : tuple of float
-        With correction="none", a z-score is significant when its size is above these values (z_rho, z_rho_s, z_rho_Delta).
+    z_rho_threshold, z_rho_s_threshold, z_rho_Delta_threshold : float
+        With correction="none", each z-score is significant when its size is above its threshold.
     correction : {"none", "bh"}
         "none" tests each pair on its own. "bh" corrects for testing many pairs: z_rho over all pairs, then z_rho_s and z_rho_Delta over
         the pairs with a significant z_rho.
@@ -488,13 +480,13 @@ def classify_inference_scenario(z_rho, z_rho_s, z_rho_Delta, thresholds=(1.96, 1
         sig_s = q_values_of_z_rho_s(z_rho_s, z_rho, fdr) <= fdr
         sig_delta = q_values_of_z_rho_Delta(z_rho_Delta, z_rho, fdr, p_rho_Delta) <= fdr
     else:
-        sig_rho = np.abs(z_rho) > thresholds[0]
-        sig_s = np.abs(z_rho_s) > thresholds[1]
+        sig_rho = np.abs(z_rho) > z_rho_threshold
+        sig_s = np.abs(z_rho_s) > z_rho_s_threshold
         if p_rho_Delta is None:
-            sig_delta = np.abs(z_rho_Delta) > thresholds[2]
+            sig_delta = np.abs(z_rho_Delta) > z_rho_Delta_threshold
         else:
             # The p-value that corresponds to the z threshold.
-            sig_delta = np.atleast_1d(np.asarray(p_rho_Delta, float)) < 2 * norm.sf(thresholds[2])
+            sig_delta = np.atleast_1d(np.asarray(p_rho_Delta, float)) < 2 * norm.sf(z_rho_Delta_threshold)
     scenario = np.where(~sig_rho, 1, np.where(~sig_s, 2, np.where(sig_delta, 3, 4)))
     # A missing z-score only matters if the decision needs it.
     undefined = np.isnan(z_rho) | (sig_rho & np.isnan(z_rho_s)) | (sig_rho & sig_s & np.isnan(z_rho_Delta))

@@ -9,12 +9,12 @@ With --grid the co-expression network is added (2 x 2 panels).
   missed edge    grey, dashed, with its true sign
 
 Input     <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
-          <analysis_data>/twinfer_scores/directed/<set>/<network>_rep<k>.csv
-          <beeline_folder>/<set>/<network>/simrep<k>/<METHOD>/rankedEdges.csv
+          <analysis_data>/twinfer_scores/directed/<set>/<network>_replicate<k>.csv
+          <beeline_folder>/<set>/<network>/replicate<k>/<METHOD>/rankedEdges.csv
           <plot_data>/replicates_directed.csv    (compute_metrics.py)
 Output    <plot_data>/synthetic_inferred_network_<network>[_<suffix>].csv    every ordered pair with its scores
           <output>/inferred_networks/directed/synthetic_inferred_network_<network>[_<suffix>].pdf
-Example   python run_analysis.py inferred_network    (in ../analysis_code)
+Example   python3 run_analysis.py inferred_network    (in ../analysis_code)
 """
 # %% Imports
 import argparse
@@ -120,7 +120,7 @@ def draw(ax, matrix, label, edges=None, signs=None, pos=None):
 def main():
     """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--network", default="grn_n10_e10_c8_a5_pos50_rep0")
+    parser.add_argument("--network", default="grn_n10_e10_c5_a0_pos50_network1")
     parser.add_argument("--set", default="cycle_chain_autoreg_networks")
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
     parser.add_argument("--analysis_data", default=str(FIGURE / "analysis_data"))
@@ -158,14 +158,14 @@ def main():
         angles = np.linspace(3.0 * np.pi / 4.0, 3.0 * np.pi / 4.0 - 2.0 * np.pi, n, endpoint=False)
         layout = {g: np.array([0.5 + 0.36 * np.cos(angles[g]), 0.5 + 0.36 * np.sin(angles[g])]) for g in range(n)}
     matrix_off = matrix.astype(float)                                       # the diagonal (autoregulation) is drawn by plot_grn; it is not scored
-    reps = sorted(
-        int(re.search(r"_rep(\d+)\.csv$", f.name).group(1))
-        for f in (Path(args.analysis_data) / "twinfer_scores" / "directed" / args.set).glob(f"{args.network}_rep*.csv")
+    replicates = sorted(
+        int(re.search(r"_replicate(\d+)\.csv$", f.name).group(1))
+        for f in (Path(args.analysis_data) / "twinfer_scores" / "directed" / args.set).glob(f"{args.network}_replicate*.csv")
     )
     # TwINFER score and rho_dag of every ordered pair, per replicate
     tw, rho = [], []
-    for r in reps:
-        score_file = Path(args.analysis_data) / "twinfer_scores" / "directed" / args.set / f"{args.network}_rep{r}.csv"
+    for r in replicates:
+        score_file = Path(args.analysis_data) / "twinfer_scores" / "directed" / args.set / f"{args.network}_replicate{r}.csv"
         z = pd.read_csv(score_file)
         a, b = z.gene_1.str[5:].astype(int) - 1, z.gene_2.str[5:].astype(int) - 1
         rho.append(
@@ -194,8 +194,8 @@ def main():
         best = args.beeline_method
     bl = []
     bl_signed = []
-    for r in reps:
-        e = pd.read_csv(Path(args.beeline_folder) / args.set / args.network / f"simrep{r}" / best / "rankedEdges.csv", sep="\t")
+    for r in replicates:
+        e = pd.read_csv(Path(args.beeline_folder) / args.set / args.network / f"replicate{r}" / best / "rankedEdges.csv", sep="\t")
         e = e[e.Gene1 != e.Gene2]
         bl.append(pd.Series(e.EdgeWeight.abs().to_numpy(), index=pd.MultiIndex.from_arrays([e.Gene1.str[5:].astype(int) - 1, e.Gene2.str[5:].astype(int) - 1])))
         bl_signed.append(
@@ -205,20 +205,19 @@ def main():
     beeline_signed = pd.concat(bl_signed, axis=1).mean(axis=1)
     picks = {"TwINFER": top_k(twinfer_score, k), best: top_k(beeline_score, k)}
     if args.replicate == "best_f1":
-        allreps = pd.read_csv(Path(args.plot_data) / "replicates_directed.csv")
-        allreps = allreps[allreps.network == args.network]
-        rcol = "sim_rep" if "sim_rep" in allreps.columns else "rep"
-        chosen_rep = {}
+        all_replicates = pd.read_csv(Path(args.plot_data) / "replicates_directed.csv")
+        all_replicates = all_replicates[all_replicates.network == args.network]
+        chosen_replicate = {}
         for method, name in (("TwINFER", "TwINFER"), (best, best)):
-            sub = allreps[allreps.method == method].sort_values(rcol)
-            chosen_rep[name] = (int(sub.loc[sub.topk_f1.idxmax(), rcol]), float(sub.topk_f1.max()))
-        twinfer_score, rho_dag = tw[reps.index(chosen_rep["TwINFER"][0])], rho[reps.index(chosen_rep["TwINFER"][0])]
+            sub = all_replicates[all_replicates.method == method].sort_values("replicate")
+            chosen_replicate[name] = (int(sub.loc[sub.topk_f1.idxmax(), "replicate"]), float(sub.topk_f1.max()))
+        twinfer_score, rho_dag = tw[replicates.index(chosen_replicate["TwINFER"][0])], rho[replicates.index(chosen_replicate["TwINFER"][0])]
         twinfer_score, rho_dag = twinfer_score.groupby(level=[0, 1]).max(), rho_dag.groupby(level=[0, 1]).max()
-        beeline_score = bl[reps.index(chosen_rep[best][0])].groupby(level=[0, 1]).max()
-        beeline_signed = bl_signed[reps.index(chosen_rep[best][0])]
+        beeline_score = bl[replicates.index(chosen_replicate[best][0])].groupby(level=[0, 1]).max()
+        beeline_signed = bl_signed[replicates.index(chosen_replicate[best][0])]
         picks = {"TwINFER": radar_select(twinfer_score, n, k, False), best: radar_select(beeline_score, n, k, True)}
         for name in picks:
-            r, f1_table = chosen_rep[name]
+            r, f1_table = chosen_replicate[name]
             f1 = f1_of(picks[name], truth, k)
             assert abs(f1 - f1_table) < 1e-9, (name, r, f1, f1_table)
             print(f"{name}: replicate {r} (best top-k F1 {f1_table:.3f}; recomputed here {f1:.3f})")
@@ -227,15 +226,15 @@ def main():
     if args.grid:
         assert best != CO, "the best other method is co-expression itself; use --beeline_method"
         cbl, cbs = [], []
-        for r in reps:
-            e = pd.read_csv(Path(args.beeline_folder) / args.set / args.network / f"simrep{r}" / CO / "rankedEdges.csv", sep="\t")
+        for r in replicates:
+            e = pd.read_csv(Path(args.beeline_folder) / args.set / args.network / f"replicate{r}" / CO / "rankedEdges.csv", sep="\t")
             e = e[e.Gene1 != e.Gene2]
             idx = pd.MultiIndex.from_arrays([e.Gene1.str[5:].astype(int) - 1, e.Gene2.str[5:].astype(int) - 1])
             cbl.append(pd.Series(e.EdgeWeight.abs().to_numpy(), index=idx)); cbs.append(pd.Series(e.EdgeWeight.to_numpy(), index=idx))
         if args.replicate == "best_f1":
-            sub = allreps[allreps.method == CO].sort_values(rcol)
-            cr, cf = int(sub.loc[sub.topk_f1.idxmax(), rcol]), float(sub.topk_f1.max())
-            co_score, signed_w[CO] = cbl[reps.index(cr)].groupby(level=[0, 1]).max(), cbs[reps.index(cr)]
+            sub = all_replicates[all_replicates.method == CO].sort_values("replicate")
+            cr, cf = int(sub.loc[sub.topk_f1.idxmax(), "replicate"]), float(sub.topk_f1.max())
+            co_score, signed_w[CO] = cbl[replicates.index(cr)].groupby(level=[0, 1]).max(), cbs[replicates.index(cr)]
             picks[CO] = radar_select(co_score, n, k, True)
             assert abs(f1_of(picks[CO], truth, k) - cf) < 1e-9, (CO, cr, cf)
             print(f"{CO}: replicate {cr} (best top-k F1 {cf:.3f}; recomputed here {f1_of(picks[CO], truth, k):.3f})")

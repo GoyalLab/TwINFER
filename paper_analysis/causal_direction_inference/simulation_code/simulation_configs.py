@@ -1,17 +1,17 @@
 """Settings of the four two-gene simulations of the causal_direction_inference figure.
 
-Used by: simulate_systems.py, which sets the number of clones per system (12,000) and the output folder.
+Used by: simulate_systems.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs()` returns the four configurations (a list of dictionaries, index = configuration number):
-              0 A_rep_B               A -| B                  connectivity_matrix_A_rep_B.txt                         parameter rows [4, 4]
-              1 A_and_B_both_repress  A -| B and B -| A       connectivity_matrix_A_and_B_both_repress.txt            parameter rows [4, 4]
-              2 A_rep_B_B_to_A        A -| B and B -> A       connectivity_matrix_A_represses_B_B_activates_A.txt     parameter rows [5, 5]
-              3 A_and_B               A -> B and B -> A       connectivity_matrix_A_and_B.txt                         parameter rows [0, 0]
-          The other two scenarios of the figure, A_B (no interaction) and A_to_B (A -> B), are the single-state simulations of
+              0 X_rep_Y               X -| Y                  connectivity_matrix_X_rep_Y.txt                         parameter rows [4, 4]
+              1 X_and_Y_both_repress  X -| Y and Y -| X       connectivity_matrix_X_and_Y_both_repress.txt            parameter rows [4, 4]
+              2 X_rep_Y_Y_to_X        X -| Y and Y -> X       connectivity_matrix_X_represses_Y_Y_activates_X.txt     parameter rows [5, 5]
+              3 X_and_Y               X -> Y and Y -> X       connectivity_matrix_X_and_Y.txt                         parameter rows [0, 0]
+          The other two scenarios of the figure, X_Y (no interaction) and X_to_Y (X -> Y), are the single-state simulations of
           heterogeneity_vs_regulation (see README.md).
           Common settings: 1,500 h burn-in, twins simulated for 48 h after division
           and sampled every hour, additive multiple-interaction model.
           Rows of median_parameter.csv: 0 -> k_add 6 for every edge (activation); 4 -> k_add 0.8 for every edge (repression);
-          5 -> k_add 6 for gene 1 and 0.8 for gene 2 (gene 1 = A is activated by B with 6, gene 2 = B is repressed by A with 0.8).
+          5 -> k_add 6 for gene 1 and 0.8 for gene 2 (gene 1 = X is activated by Y with 6, gene 2 = Y is repressed by X with 0.8).
 Input  : the connectivity matrices and median_parameter.csv in `path_to_input` (simulation_example_input_data/ of the repository).
 Usage  : from simulation_configs import get_base_configs
           configs = get_base_configs(path_to_input, path_to_output, num_cores_available)
@@ -20,10 +20,10 @@ Usage  : from simulation_configs import get_base_configs
 # %% Settings
 # configuration type -> (connectivity matrix, parameter row used for both genes, output folder name)
 SCENARIOS = {
-    "A_rep_B":              ("connectivity_matrix_A_rep_B.txt",                       4, "A_rep_B"),
-    "A_and_B_both_repress": ("connectivity_matrix_A_and_B_both_repress.txt",          4, "A_rep_B_B_rep_A"),
-    "A_rep_B_B_to_A":       ("connectivity_matrix_A_represses_B_B_activates_A.txt",   5, "A_rep_B_B_to_A"),
-    "A_and_B":              ("connectivity_matrix_A_and_B.txt",                       0, "A_to_B_B_to_A"),
+    "X_rep_Y":              ("connectivity_matrix_X_rep_Y.txt",                       4, "X_rep_Y"),
+    "X_and_Y_both_repress": ("connectivity_matrix_X_and_Y_both_repress.txt",          4, "X_rep_Y_Y_rep_X"),
+    "X_rep_Y_Y_to_X":       ("connectivity_matrix_X_represses_Y_Y_activates_X.txt",   5, "X_rep_Y_Y_to_X"),
+    "X_and_Y":              ("connectivity_matrix_X_and_Y.txt",                       0, "X_to_Y_Y_to_X"),
 }
 
 
@@ -43,7 +43,7 @@ def get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells
             "rows_to_use": [[row] * 2],                                 # Row of median_parameter.csv for gene 1 and gene 2
             "output_folder": f"{path_to_output}/{folder}",
             "log_file": f"{path_to_output}/logs/{name}.jsonl",
-            "type": name,                                               # Scenario name; the script appends _rep_<n> (it is part of the file name)
+            "type": name,                                               # Scenario name; the script appends _system_<n> (it is part of the file name)
             "multiple_interaction_type": "additive",
             "number_of_parallel_parameters": 1,
             "number_of_cores_per_parameter": num_cores_available,

@@ -4,22 +4,22 @@
 Steps   : 1. one row per (cellID, UMI, barcode) of the barcode read table of each sample (reads of one UMI counted once);
           2. one singletCode call on the pooled table of both samples (thresholds: settings.json, clone_singletcode);
           3. across-sample criterion: a cell with several barcodes whose barcode combination recurs in the other sample is a singlet
-             (singletcode_cross_sample_rescue.py);
+             (rescue_multi_barcode_cells in ../../real_data_analysis_and_melanoma/preprocessing_code/shared_functions.py);
           4. clone label by singlet category: a cell kept for one dominant barcode -> that barcode (most unique UMIs, ties alphabetical);
              every other singlet -> all of its barcodes, sorted and joined.
-Source  : port of original_scripts/endo2_cross_sample_singletcode.py (INPUT=umis, ENDO_CATEGORIES=1).
 Inputs  : settings.json: barcode_reads_clones/<sample>/stepThreeStarcodeShavedReads.txt, h5ad (cell names and time points).
 Output  : final_figure_data/hesc_data_analysis/preprocessing/clone_labels.csv (cell, timepoint, clone, singlet_category; all cells of the h5ad)
           + singletCode's own category files in preprocessing/singletcode/.
-Usage   : python call_clones.py      Requires: anndata, h5py, pandas, singletCode.      Runtime: a few minutes, about 4 GB."""
+Usage   : python3 call_clones.py      Requires: anndata, h5py, pandas, singletCode.      Runtime: a few minutes, about 4 GB."""
 # %% Imports
 import contextlib, io, sys
+from pathlib import Path
 import anndata as ad, h5py, pandas as pd
 import singletCode
-from settings import OUT, ROOT, SETTINGS, path
+from settings import OUT, SETTINGS, path
 
-sys.path.insert(0, str(ROOT / "code/TwINFER/paper_analysis/real_data_analysis_and_melanoma/preprocessing_code/FateMap_FM01_FM06_Watermelon"))
-from singletcode_cross_sample_rescue import apply_cross_sample_rescue
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "real_data_analysis_and_melanoma" / "preprocessing_code"))
+from shared_functions import rescue_multi_barcode_cells
 
 # %% Settings
 DATASET = "endo2"
@@ -40,11 +40,7 @@ if __name__ == "__main__":
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         singletCode.check_sample_sheet(sheet)
         good, _ = singletCode.get_singlets(sheet, dataset_name=DATASET, **kw)
-        good = good.copy()
-        good["cellID"] = good["sample"].astype(str) + "\t" + good["cellID"].astype(str)        # cell id unique across samples
-        good, rescued = apply_cross_sample_rescue(good)
-    good["cellID"] = good["cellID"].str.split("\t", n=1).str[1]
-    rescued = {tuple(x.split("\t", 1)) for x in rescued}
+        good, rescued = rescue_multi_barcode_cells(good)
     singlets = good[good["label"] == "Singlet"]
     joined = singlets.groupby(["sample", "cellID"])["barcode"].apply(lambda b: "".join(sorted(set(b))))
     with h5py.File(path("h5ad"), "r") as f:

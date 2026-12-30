@@ -14,10 +14,10 @@ Direction of the top-K calls of GRNBoost2, GENIE3 and SCODE (TF -> target vs tar
 
 ```bash
 source env.sh                                 # from the repository root
-python paper_analysis/hesc_data_analysis/analysis_code/link_inputs.py      # inputs, as for the hESC figures
-python paper_analysis/extended_figures/varying_top_k_hesc/analysis_code/top_k_vs_standins.py
-python paper_analysis/extended_figures/varying_top_k_hesc/analysis_code/top_k_curve_vs_standins.py
-python paper_analysis/extended_figures/varying_top_k_hesc/plot_code/plot_top_k_curve.py
+python3 paper_analysis/hesc_data_analysis/analysis_code/link_inputs.py      # inputs, as for the hESC figures
+python3 paper_analysis/extended_figures/varying_top_k_hesc/analysis_code/top_k_vs_standins.py
+python3 paper_analysis/extended_figures/varying_top_k_hesc/analysis_code/top_k_curve_vs_standins.py
+python3 paper_analysis/extended_figures/varying_top_k_hesc/plot_code/plot_top_k_curve.py
 ```
 
 Inputs: `final_figure_data/hesc_data_analysis/input_folder` (the all-gene fits of the hESC analysis). Outputs: `final_figure_data/extended_figures/varying_top_k_hesc/{analysis_data,plot_data}/` and `final_plots/extended_figures/varying_top_k_hesc/`.

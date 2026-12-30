@@ -3,12 +3,12 @@
 The result has the format of the other methods: rankedEdges.csv with Gene1, Gene2 and EdgeWeight = signed correlation, both
 directions of every pair, sorted by |correlation|. Its sign is also used for the methods without signed weights (signed_scoring.py).
 
-Input     synthetic: <synthetic_inputs>/<scheme>/<set>/<network>/simrep<k>/ExpressionData.csv
-          real     : <real_network>/simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/<design>/<network>/simrep<k>/ExpressionData.csv
-Output    synthetic: <synthetic_analysis_data>/beeline_output/<scheme>/<set>/<network>/simrep<k>/SPEARMAN/rankedEdges.csv
-          real     : <real_network>/analysis_data/beeline_output/<design>/<network>/simrep<k>/SPEARMAN/rankedEdges.csv
-Example   source env.sh; python compute_spearman_baseline.py --set real
-          python compute_spearman_baseline.py --set real --check 5    recompute 5 datasets and compare them with the stored files
+Input     synthetic: <synthetic_inputs>/<scheme>/<set>/<network>/replicate<k>/ExpressionData.csv
+          real     : <real_network>/simulation_data/beeline_input/real_networks/<design>/<network>/replicate<k>/ExpressionData.csv
+Output    synthetic: <synthetic_analysis_data>/beeline_output/<scheme>/<set>/<network>/replicate<k>/SPEARMAN/rankedEdges.csv
+          real     : <real_network>/analysis_data/beeline_output/<design>/<network>/replicate<k>/SPEARMAN/rankedEdges.csv
+Example   source env.sh; python3 compute_spearman_baseline.py --set real
+          python3 compute_spearman_baseline.py --set real --check 5    recompute 5 datasets and compare them with the stored files
 The synthetic networks are run with ../synthetic_network/analysis_code/run_analysis.py spearman.
 """
 # %% Imports
@@ -25,18 +25,18 @@ from twinfer.utils.paths import get_data_root
 # %% Settings
 ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks"
-SYNTHETIC_BEELINE_INPUTS = FIGURE / "synthetic_network" / "simulation_data" / "beeline_input"    # <scheme>/<set>/<network>/simrep<k>/
-REAL_BEELINE_INPUTS = FIGURE / "real_network" / "simulation_data" / "beeline_input" / "real_networks_rule_model_ssa_or_12k"    # <design>/<network>/simrep<k>/
+SYNTHETIC_BEELINE_INPUTS = FIGURE / "synthetic_network" / "simulation_data" / "beeline_input"    # <scheme>/<set>/<network>/replicate<k>/
+REAL_BEELINE_INPUTS = FIGURE / "real_network" / "simulation_data" / "beeline_input" / "real_networks"    # <design>/<network>/replicate<k>/
 REAL_NETWORKS = ("mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent")
 
 
 # %% Functions
 def runs_synthetic(inputs=SYNTHETIC_BEELINE_INPUTS, base=FIGURE / "synthetic_network" / "analysis_data"):
     """Yield (expression file, output folder) of every synthetic dataset under inputs."""
-    for expr in sorted(Path(inputs).glob("*/*/*/simrep*/ExpressionData.csv")):
+    for expr in sorted(Path(inputs).glob("*/*/*/replicate*/ExpressionData.csv")):
         base = Path(base)
-        scheme, name, network, simrep = expr.parts[-5], expr.parts[-4], expr.parts[-3], expr.parts[-2]
-        yield expr, base / "beeline_output" / scheme / name / network / simrep
+        scheme, name, network, replicate = expr.parts[-5], expr.parts[-4], expr.parts[-3], expr.parts[-2]
+        yield expr, base / "beeline_output" / scheme / name / network / replicate
 
 
 def runs_real(inputs=REAL_BEELINE_INPUTS, base=FIGURE / "real_network" / "analysis_data"):
@@ -44,7 +44,7 @@ def runs_real(inputs=REAL_BEELINE_INPUTS, base=FIGURE / "real_network" / "analys
     for design in ("same_time", "two_time_points"):
         for network in REAL_NETWORKS:
             for k in range(10):
-                yield inputs / design / network / f"simrep{k}" / "ExpressionData.csv", base / "beeline_output" / design / network / f"simrep{k}"
+                yield inputs / design / network / f"replicate{k}" / "ExpressionData.csv", base / "beeline_output" / design / network / f"replicate{k}"
 
 
 def spearman(expr):
@@ -80,7 +80,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", default="both", choices=["synthetic", "real", "both"])
     parser.add_argument("--check", type=int, default=0, help="only recompute this many datasets per set and compare them with the stored files")
-    parser.add_argument("--synthetic_inputs", default=str(SYNTHETIC_BEELINE_INPUTS), help="<scheme>/<set>/<network>/simrep<k>/ExpressionData.csv")
+    parser.add_argument("--synthetic_inputs", default=str(SYNTHETIC_BEELINE_INPUTS), help="<scheme>/<set>/<network>/replicate<k>/ExpressionData.csv")
     parser.add_argument("--synthetic_analysis_data", default=str(FIGURE / "synthetic_network" / "analysis_data"), help="written to <this>/beeline_output/...")
     args = parser.parse_args()
     all_missing = 0

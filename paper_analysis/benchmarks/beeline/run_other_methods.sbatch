@@ -1,5 +1,5 @@
 #!/bin/bash
-# The other network-inference methods on all benchmark data. One array task = one run with one group of methods; "python run_other_methods.py settings.json list" shows them.
+# The other network-inference methods on all benchmark data. One array task = one run with one group of methods; "python3 run_other_methods.py settings.json list" shows them.
 # GENIE3 (tasks 2, 6, 10, ...) needs up to 18 GB per dataset, the other groups much less:
 #     sbatch --array=0,1,3,4,5,7,8,9,11,12,13,15,16,17,19,20,21,23,24,25,27,28,29,31 run_other_methods.sbatch
 #     sbatch --array=2,6,10,14,18,22,26,30 --mem=120G run_other_methods.sbatch

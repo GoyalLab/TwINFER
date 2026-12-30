@@ -7,8 +7,8 @@ Only mRNA counts are used. A pair with a gene without variance gets NaN. Existin
 
 Input     <simulation_folder>/<set>/df_*.csv, <cycle_simulation_folder>/cyclic_g<n>/df_*.csv
           <input_folder>/<set>/<network>.txt    (number of genes)
-Output    <output>/<scheme>/<set>/<network>_rep<k>.csv    one row per gene pair
-Example   python run_analysis.py twinfer    (calls this script with the folders of the settings file)
+Output    <output>/<scheme>/<set>/<network>_replicate<k>.csv    one row per gene pair
+Example   python3 run_analysis.py twinfer    (calls this script with the folders of the settings file)
 """
 # %% Imports
 import argparse
@@ -25,7 +25,7 @@ from scipy.stats import rankdata
 from twinfer.inference.analytical_z_scores import twin_stats
 from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import split_clones
-from twinfer.inference.numerical_z_scores import benchmark_direction_scores
+from twinfer.inference.numerical_z_scores import benchmark_twin_cross_correlation_scores
 # %% Settings
 VARIANCE = "exact"    # standard deviations of the z-scores, see --variance; set in main() and inherited by the workers
 from twinfer.utils.paths import get_data_root
@@ -34,7 +34,7 @@ ROOT = get_data_root().parent
 FIGURE = ROOT / "final_figure_data" / "benchmarks" / "synthetic_network"
 SCHEMES = ("t20_all", "directed")
 SETS = ("six_gene_random_networks", "cycle_chain_autoreg_networks", "cycle_networks")
-FILE = re.compile(r"^df_(grn_.+?_rep\d+)_rep(\d+)_\d{8}_\d{6}_ncells_\d+_\1_rep\2_[0-9a-fA-F]+\.csv$")
+FILE = re.compile(r"^df_(grn_.+?_network\d+)_replicate(\d+)_\d{8}_\d{6}_ncells_\d+_\1_replicate\2_[0-9a-fA-F]+\.csv$")
 
 
 # %% Functions
@@ -49,24 +49,24 @@ def simulation_files(sim_dir, input_dir):
     return out
 
 
-def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
-    """rho_dag in both directions, rho_s and the direction z-scores of every gene pair.
+def twin_cross_correlation_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
+    """rho_dag in both directions, rho_s and the z-scores of |rho_dag| - |rho_s| of every gene pair.
 
     The clones are split as in infer_with_twinfer with two time points: twin pairs at t1, twin pairs at t2 and cross clones
     (one sister at t1, the other at t2) in the ratio of split. rho_dag_xy is the Spearman correlation of X at t1 with Y at t2
     over the cross clones; rho_s comes from the twin pairs at t2. build_beeline_inputs.py uses the same split."""
     rng = np.random.RandomState(seed)
-    twin_a, twin_b, cross = split_clones(sorted(table.clone_id.unique()), split, rng)
-    sister_a = rng.randint(1, 3, len(cross))
+    _, twin_t2, cross = split_clones(sorted(table.clone_id.unique()), split, rng)
+    sister_t1 = rng.randint(1, 3, len(cross))
     key = table.set_index(["clone_id", "replicate", "time_step"]).sort_index()
-    x1 = key.loc[[(c, s, t1) for c, s in zip(cross, sister_a)]][genes]
-    x2 = key.loc[[(c, 3 - s, t2) for c, s in zip(cross, sister_a)]][genes]
+    x1 = key.loc[[(c, s, t1) for c, s in zip(cross, sister_t1)]][genes]
+    x2 = key.loc[[(c, 3 - s, t2) for c, s in zip(cross, sister_t1)]][genes]
     with np.errstate(all="ignore"):
         R1 = np.column_stack([rankdata(x1[g].to_numpy(float)) for g in genes])
         R2 = np.column_stack([rankdata(x2[g].to_numpy(float)) for g in genes])
         R1, R2 = (R1 - R1.mean(0)) / R1.std(0), (R2 - R2.mean(0)) / R2.std(0)
         C = R1.T @ R2 / len(cross)                                                     # C[x, y] = Spearman(x at t1, y at t2)
-    X = np.stack([key.loc[[(c, r, t2) for c in twin_b]][genes].to_numpy(float) for r in (1, 2)], axis=1)
+    X = np.stack([key.loc[[(c, r, t2) for c in twin_t2]][genes].to_numpy(float) for r in (1, 2)], axis=1)
     pairs = list(itertools.combinations(range(len(genes)), 2))
     st = [
         (
@@ -89,8 +89,8 @@ def directed_scores(table, genes, t1, t2, seed=101010, split=(1, 1, 2)):
     )
     if VARIANCE == "exact":  # z = (|rho_dag| - |rho_s|) / jackknife standard error
         with np.errstate(all="ignore"):
-            for k, v in benchmark_direction_scores(R1, R2, X, st, pairs, cross, twin_b).items():
-                frame[k.replace("cross", "dag").replace("_12", "_xy").replace("_21", "_yx")] = v                # xy = X at t1 with Y at t2
+            for k, v in benchmark_twin_cross_correlation_scores(R1, R2, X, st, pairs, cross, twin_t2).items():
+                frame[k] = v  # xy = X at t1 with Y at t2
     return frame
 
 
@@ -99,7 +99,7 @@ def cycle_files(cycle_root, input_dir):
     out = []
     for n in (3, 4, 5, 6):
         for path in sorted((Path(cycle_root) / f"cyclic_g{n}").glob("df_*.csv")):
-            m = re.search(rf"_cyclic_g{n}_rep_(\d+)_[0-9a-fA-F]+\.csv$", path.name)
+            m = re.search(rf"_cyclic_g{n}_replicate_(\d+)_[0-9a-fA-F]+\.csv$", path.name)
             if m and (Path(input_dir) / f"cycle_g{n}.txt").exists():
                 out.append((f"cycle_g{n}", int(m.group(1)), path, n))
     return out
@@ -112,7 +112,7 @@ def score_one(job):
     table = pd.read_csv(path, usecols=["time_step", "replicate", "clone_id"] + genes)
     for scheme, out_file in out_files.items():
         if scheme == "directed":
-            scores = directed_scores(table, genes, t1, t2)
+            scores = twin_cross_correlation_scores(table, genes, t1, t2)
         else:
             result = infer_with_twinfer(table[table.time_step == t2], genes, time_points=[t2], variance=VARIANCE, correction="none")
             scores = result[
@@ -131,11 +131,11 @@ def main():
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
     parser.add_argument(
         "--simulation_folder",
-        default=str(ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data" / "network_configurations_6k_clones"),
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data" / "network_configurations"),
     )
     parser.add_argument(
         "--cycle_simulation_folder",
-        default=str(ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data"),
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "synthetic_network" / "simulation_data" / "network_configurations"),
         help="folder with cyclic_g3 ... cyclic_g6 (set cycle_networks)",
     )
     parser.add_argument("--input_folder", default=str(FIGURE / "input_folder"))
@@ -155,7 +155,7 @@ def main():
         files = cycle_files(args.cycle_simulation_folder, Path(args.input_folder) / name) if name == "cycle_networks" \
             else simulation_files(Path(args.simulation_folder) / name, Path(args.input_folder) / name)
         for network, replicate, path, n_genes in files:
-            out_files = {s: Path(args.output) / s / name / f"{network}_rep{replicate}.csv" for s in args.schemes}
+            out_files = {s: Path(args.output) / s / name / f"{network}_replicate{replicate}.csv" for s in args.schemes}
             out_files = {s: f for s, f in out_files.items() if not f.exists()}
             if out_files:
                 jobs.append((network, replicate, path, n_genes, out_files, args.t1, args.t2))

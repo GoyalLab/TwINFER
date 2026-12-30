@@ -16,7 +16,7 @@ Scoring  : run_fig2/3/4 of score_capture_thinning.py (final analysis code of eac
            tables (same check). The "none" table is not written again (already in the folder, identical).
 Outputs  : <out-dir>/fig<F>_<condition>.csv, libsize_mrna_means.csv. Default out-dir is the capture
            thinning folder, so plot_capture_thinning.py picks the new conditions up (series cell_lib).
-Usage    : python score_capture_libsize.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4]
+Usage    : python3 score_capture_libsize.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4]
 Requires : numpy, pandas, the twinfer package (the twinfer-code environment).
 """
 import argparse

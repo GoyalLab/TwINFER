@@ -7,9 +7,9 @@
 
 Only mRNA counts are used. A pair with a gene without variance gets NaN. A run whose two output files exist is skipped.
 
-Input     <simulation_folder>/<network>/<network>_rep<k>_div<T>_twins.csv and gene_order.txt
-Output    <output>/{same_time,two_time_points}/<network>/<network>_rep<k>.csv    one row per gene pair
-Example   source env.sh; python run_twinfer.py --networks mCAD VSC --jobs 4
+Input     <simulation_folder>/<network>/<network>_replicate<k>_div<T>_twins.csv and gene_order.txt
+Output    <output>/{same_time,two_time_points}/<network>/<network>_replicate<k>.csv    one row per gene pair
+Example   source env.sh; python3 run_twinfer.py --networks mCAD VSC --jobs 4
 """
 # %% Imports
 import argparse
@@ -24,7 +24,7 @@ import pandas as pd
 from scipy.stats import rankdata
 
 from twinfer.inference.analytical_z_scores import twin_stats
-from twinfer.inference.numerical_z_scores import benchmark_direction_scores
+from twinfer.inference.numerical_z_scores import benchmark_twin_cross_correlation_scores
 from twinfer.utils.paths import get_data_root
 # %% Settings
 VARIANCE = "exact"    # standard deviations of the z-scores, see --variance; set in main() and inherited by the workers
@@ -59,12 +59,12 @@ def pair_table(n_genes):
 
 def score_run(job):
     """Score one simulation in both designs and write the two tables."""
-    net, rep, path, n_genes, files = job
+    net, replicate, path, n_genes, files = job
     pairs, table = pair_table(n_genes)
     d = read_mrna(path, n_genes, (T1, T2))
     order = np.random.default_rng(SEED).permutation(d.clone_id.unique())[:N_CLONES]          # the same clones as in build_beeline_inputs.py
     quarter = N_CLONES // 4
-    twin_b, cross_ids = order[quarter:2 * quarter], order[2 * quarter:]
+    twin_t2, cross_ids = order[quarter:2 * quarter], order[2 * quarter:]
     d = d.sort_values(["time_step", "clone_id", "replicate"])
     at = {(t, r): d[(d.time_step == t) & (d.replicate == r)].set_index("clone_id").sort_index() for t in (T1, T2) for r in (1, 2)}
     cols = [f"gene_{g + 1}_mRNA" for g in range(n_genes)]
@@ -85,7 +85,7 @@ def score_run(job):
         R2 = np.column_stack([rankdata(at[(T2, 2)].loc[cross_ids][c]) for c in cols])
         R1, R2 = (R1 - R1.mean(0)) / R1.std(0), (R2 - R2.mean(0)) / R2.std(0)
         C12 = R1.T @ R2 / len(cross_ids)
-    Y = np.stack([at[(T2, r)].loc[twin_b][cols].to_numpy(float) for r in (1, 2)], axis=1)      # twin pairs at 20 h (rho_s)
+    Y = np.stack([at[(T2, r)].loc[twin_t2][cols].to_numpy(float) for r in (1, 2)], axis=1)      # twin pairs at 20 h (rho_s)
     st = [
         (
             twin_stats(Y[:, :, a], Y[:, :, b], variance=VARIANCE)
@@ -99,22 +99,22 @@ def score_run(job):
     split["rho_s"], split["rho"], split["z_rho_s"] = [q["rho_s"] for q in st], [q["rho"] for q in st], [q["z_rho_s"] for q in st]
     if VARIANCE == "exact":  # z = (|rho_dag| - |rho_s|) / jackknife standard error
         with np.errstate(all="ignore"):
-            for k, v in benchmark_direction_scores(R1, R2, Y, st, pairs, cross_ids, twin_b).items():
-                split[k.replace("cross", "dag").replace("_12", "_xy").replace("_21", "_yx")] = v                # xy = X at 1 h with Y at 20 h
+            for k, v in benchmark_twin_cross_correlation_scores(R1, R2, Y, st, pairs, cross_ids, twin_t2).items():
+                split[k] = v  # xy = X at 1 h with Y at 20 h
     for design, frame in (("same_time", same), ("two_time_points", split)):
         files[design].parent.mkdir(parents=True, exist_ok=True)
         frame.to_csv(files[design], index=False)
-    return net, rep
+    return net, replicate
 
 
 def main():
     """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--networks", nargs="+", default=NETWORKS, choices=NETWORKS)
-    parser.add_argument("--reps", nargs="+", type=int, default=list(range(10)))
+    parser.add_argument("--replicates", nargs="+", type=int, default=list(range(10)))
     parser.add_argument(
         "--simulation_folder",
-        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks"),
     )
     parser.add_argument("--output", default=str(FIGURE / "analysis_data" / "twinfer_scores"))
     parser.add_argument("--jobs", type=int, default=4)
@@ -126,16 +126,16 @@ def main():
     jobs = []
     for net in args.networks:
         n_genes = len(pd.read_csv(Path(args.simulation_folder) / net / "gene_order.txt", sep="\t"))
-        for rep in args.reps:
-            files = {d: Path(args.output) / d / net / f"{net}_rep{rep}.csv" for d in ("same_time", "two_time_points")}
+        for replicate in args.replicates:
+            files = {d: Path(args.output) / d / net / f"{net}_replicate{replicate}.csv" for d in ("same_time", "two_time_points")}
             if not all(f.exists() for f in files.values()):
-                jobs.append((net, rep, Path(args.simulation_folder) / net / f"{net}_rep{rep}_div{DIVISION.get(net, 200)}_twins.csv", n_genes, files))
+                jobs.append((net, replicate, Path(args.simulation_folder) / net / f"{net}_replicate{replicate}_div{DIVISION.get(net, 200)}_twins.csv", n_genes, files))
     print(f"{len(jobs)} runs to score")
     if args.dry_run:
         return
     with mp.Pool(args.jobs) as pool:
-        for net, rep in pool.imap_unordered(score_run, jobs):
-            print("done", net, rep, flush=True)
+        for net, replicate in pool.imap_unordered(score_run, jobs):
+            print("done", net, replicate, flush=True)
 
 
 # %% Main

@@ -1,0 +1,16 @@
+# Python environment of the CellTag preprocessing (call_clones_and_filter_cells.py).
+# igraph must stay below 0.10: the clone functions of the original authors use the older version.
+# Create:   conda env create -f environment_celltag_py310.yml     then   export CELLTAG_PYTHON=$(conda run -n twinfer_celltag_py310 which python)
+name: twinfer_celltag_py310
+channels: [conda-forge]
+dependencies:
+  - python=3.10.14
+  - pip
+  - pip:
+      - numpy==2.2.6
+      - pandas==2.3.3
+      - scipy==1.15.3
+      - h5py==3.16.0
+      - anndata==0.11.4
+      - scanpy==1.11.5
+      - igraph==0.9.11

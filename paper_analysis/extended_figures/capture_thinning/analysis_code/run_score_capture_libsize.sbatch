@@ -1,6 +1,6 @@
 #!/bin/bash
 # Library-size normalisation (log1p CP10k with M background UMIs) of the cell-level capture factor, Figure 2 (score_capture_libsize.py):
-# 9 conditions (none + cell_cv0.3 and both_p0.5_cv0.3 x M in network-only, 200, 1000, 5000) on the stored 12,000-clone systems.
+# 9 conditions (none + cell_cv0.3 and both_p0.5_cv0.3 x M in network-only, 200, 1000, 5000) on the stored 12,000-clone replicates.
 # Compute  : about 15 min on 32 cores (the 12 conditions of score_capture_thinning.py took 14 min).
 # Output   : $TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/
 #SBATCH --account=your_account

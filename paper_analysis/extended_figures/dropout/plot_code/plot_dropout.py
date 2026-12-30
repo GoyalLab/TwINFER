@@ -2,14 +2,14 @@
 
 Figure   : extended_figures / dropout.
 Produces : final_plots/extended_figures/dropout/
-             z_rho_dropout.pdf, z_rho_s_dropout.pdf, z_rho_delta_dropout.pdf
-                 the four heterogeneity_vs_regulation scenarios (1-4: X,Y | X->Y | X->Y 2 states | X,Y 2 states), N = 3000 twin pairs at 20 h, 100 systems
-             z_rho_cross_dropout.pdf (as binomial_division/z_rho_cross_perfect_binomial.pdf)
+             z_rho_dropout.pdf, z_rho_s_dropout.pdf, z_rho_Delta_dropout.pdf
+                 the four heterogeneity_vs_regulation scenarios (1-4: X,Y | X->Y | X->Y 2 states | X,Y 2 states), N = 3000 twin pairs at 20 h, 100 replicates
+             z_rho_dag_dropout.pdf (as binomial_division/z_rho_dag_perfect_binomial.pdf)
                  X,Y and X->Y only; per network six boxes: q = 0, 50, 70 % x the two directions x(t1)->y(t2) / y(t1)->x(t2)
                  (solid / dashed / dotted for q; the y->x boxes with a dash-dot variant); legend_cross_dropout.pdf
-             z_rho_cross_xy_dropout.pdf, z_rho_cross_yx_dropout.pdf
-                 the six causal_direction_inference scenarios (1-6: X,Y | X->Y | X-|Y | X-|Y & Y-|X | X-|Y & Y->X | X->Y & Y->X), cross-time correlation
-                 x(t1) -> y(t2) and y(t1) -> x(t2), 6000 cross clones, t1 = 1 h, t2 = 20 h, 100 systems
+             z_rho_dag_xy_dropout.pdf, z_rho_dag_yx_dropout.pdf
+                 the six causal_direction_inference scenarios (1-6: X,Y | X->Y | X-|Y | X-|Y & Y-|X | X-|Y & Y->X | X->Y & Y->X), twin cross-correlation
+                 x(t1) -> y(t2) and y(t1) -> x(t2), 6000 cross clones, t1 = 1 h, t2 = 20 h, 100 replicates
            per network three boxes: no dropout (q = 0, solid), q = 50 (dashed), q = 70 (dotted); network names on the x axis and
            the causal_direction_inference colour rule (blue median z > 1.96, red < -1.96, grey otherwise; causal_direction_inference network order);
            dashed grey lines at +-1.96.
@@ -17,10 +17,10 @@ Dropout  : per gene and per dataset of MEASURED cells (heterogeneity_vs_regulati
            each time point), the cells in the lowest q-th percentile are set to 0 with probability q (analysis_code/score_dropout.py;
            q = 0 reproduces the shipped tables).
 Inputs   : final_figure_data/extended_figures/dropout/analysis_data/{fig2_dropout.csv, fig3_dropout.csv}
-Plot data: final_figure_data/extended_figures/dropout/plot_data/dropout_plot_data.csv (statistic, q, scenario, system, value): every plotted value.
+Plot data: final_figure_data/extended_figures/dropout/plot_data/dropout_plot_data.csv (statistic, q, scenario, replicate, value): every plotted value.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines,
            unfilled boxes, outliers as small open circles (as plot_code/plot_binomial_division.py of extended_figures/binomial_division).
-Usage    : python plot_dropout.py
+Usage    : python3 plot_dropout.py
 """
 import os
 import pathlib
@@ -47,36 +47,36 @@ PLOT_DATA = os.path.join(DATA, "plot_data", "dropout_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "dropout")
 
 N_TWINS = 3000
-FIG2_SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]
+FIG2_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]
 FIG2_COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]                                 # heterogeneity_vs_regulation colours
-FIG3_SCENARIOS = ["A_B", "A_to_B", "A_and_B", "A_rep_B", "A_and_B_both_repress", "A_rep_B_B_to_A"]   # causal_direction_inference order (plot_z_scores_cross_correlation.py)
+FIG3_SCENARIOS = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X"]   # causal_direction_inference order (plot_z_scores_cross_correlation.py)
 FIG3_COLOURS = ["#bc2462", "#754c29", "#ee8d39", "#006838", "#2a6fb0", "#7b4fa3"]           # causal_direction_inference colours
 Q_SERIES = [(0, "-", "no dropout"), (50, (0, (3, 2)), "dropout $q$ = 50 %"), (70, (0, (1, 1.2)), "dropout $q$ = 70 %")]
-# combined cross-time plot (as binomial_division): (statistic, q, line style, legend label); networks X,Y and X->Y only
+# combined twin cross-correlation plot (as binomial_division): (statistic, q, line style, legend label); networks X,Y and X->Y only
 XY = r"$\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$"
 YX = r"$\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}$"
-CROSS_SCENARIOS = ["A_B", "A_to_B"]
+CROSS_SCENARIOS = ["X_Y", "X_to_Y"]
 CROSS_YLABEL = "z-score of twin\ncross-correlation $z_{\\hat{\\rho}^{\\dagger}}$"
-CROSS_SERIES = [("z_rho_cross_xy", 0, "-", f"$q$ = 0: {XY}"), ("z_rho_cross_yx", 0, (0, (6, 2)), f"$q$ = 0: {YX}"),
-                ("z_rho_cross_xy", 50, (0, (3, 2)), f"$q$ = 50 %: {XY}"), ("z_rho_cross_yx", 50, (0, (5, 1.5, 1, 1.5)), f"$q$ = 50 %: {YX}"),
-                ("z_rho_cross_xy", 70, (0, (1, 1.2)), f"$q$ = 70 %: {XY}"), ("z_rho_cross_yx", 70, (0, (4, 1.5, 1, 1.5, 1, 1.5)), f"$q$ = 70 %: {YX}")]
+CROSS_SERIES = [("z_rho_dag_xy", 0, "-", f"$q$ = 0: {XY}"), ("z_rho_dag_yx", 0, (0, (6, 2)), f"$q$ = 0: {YX}"),
+                ("z_rho_dag_xy", 50, (0, (3, 2)), f"$q$ = 50 %: {XY}"), ("z_rho_dag_yx", 50, (0, (5, 1.5, 1, 1.5)), f"$q$ = 50 %: {YX}"),
+                ("z_rho_dag_xy", 70, (0, (1, 1.2)), f"$q$ = 70 %: {XY}"), ("z_rho_dag_yx", 70, (0, (4, 1.5, 1, 1.5, 1, 1.5)), f"$q$ = 70 %: {YX}")]
 THRESHOLD = 1.96
 # network names on the x axis and the colour rule of the causal_direction_inference plots:
-# cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
+# twin cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
 # twin z-score boxes (z_rho, z_rho_s, z_rho_Delta): the heterogeneity_vs_regulation network colour
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"   # causal_direction_inference/plot_code/plot_z_scores_cross_correlation.py
 sign_colour = lambda median: ACTIVATION if median > THRESHOLD else (REPRESSION if median < -THRESHOLD else NOT_SIGNIFICANT)
 ARROW, REPRESS = r"$\!\rightarrow\!$", r"$\!\dashv\!$"                     # Arial letters, Computer Modern arrows
-NETWORK_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": f"X{ARROW}Y", "A_to_B (two states)": f"X{ARROW}Y\n2 states",
-                  "A_B (two states)": "X, Y\n2 states", "A_B": "X, Y", "A_to_B": f"X{ARROW}Y", "A_and_B": f"X{ARROW}Y\nY{ARROW}X",
-                  "A_rep_B": f"X{REPRESS}Y", "A_and_B_both_repress": f"X{REPRESS}Y\nY{REPRESS}X", "A_rep_B_B_to_A": f"X{REPRESS}Y\nY{ARROW}X"}
+NETWORK_LABELS = {"X_Y (single state)": "X, Y", "X_to_Y (single state)": f"X{ARROW}Y", "X_to_Y (two states)": f"X{ARROW}Y\n2 states",
+                  "X_Y (two states)": "X, Y\n2 states", "X_Y": "X, Y", "X_to_Y": f"X{ARROW}Y", "X_and_Y": f"X{ARROW}Y\nY{ARROW}X",
+                  "X_rep_Y": f"X{REPRESS}Y", "X_and_Y_both_repress": f"X{REPRESS}Y\nY{REPRESS}X", "X_rep_Y_Y_to_X": f"X{REPRESS}Y\nY{ARROW}X"}
 PLOTS = [  # (statistic, column of the table, figure, ylabel, pdf)
     # axis labels as heterogeneity_vs_regulation (plain "z-score", gene co-expression for rho, only rho without hat)
     ("z_rho", "z_rho", 2, "z-score of gene\nco-expression $z_{\\hat{\\rho}}$", "z_rho_dropout.pdf"),
     ("z_rho_s", "z_rho_s", 2, "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_dropout.pdf"),
-    ("z_rho_Delta", "z_rho_Delta", 2, "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_dropout.pdf"),
-    ("z_rho_cross_xy", "z_dag_xy", 3, "z-score of twin cross-correlation\n$z_{\\hat{\\rho}^{\\dagger}_{x(t_1) \\rightarrow y(t_2)}}$", "z_rho_cross_xy_dropout.pdf"),
-    ("z_rho_cross_yx", "z_dag_yx", 3, "z-score of twin cross-correlation\n$z_{\\hat{\\rho}^{\\dagger}_{y(t_1) \\rightarrow x(t_2)}}$", "z_rho_cross_yx_dropout.pdf"),
+    ("z_rho_Delta", "z_rho_Delta", 2, "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_dropout.pdf"),
+    ("z_rho_dag_xy", "z_rho_dag_xy", 3, "z-score of twin cross-correlation\n$z_{\\hat{\\rho}^{\\dagger}_{x(t_1) \\rightarrow y(t_2)}}$", "z_rho_dag_xy_dropout.pdf"),
+    ("z_rho_dag_yx", "z_rho_dag_yx", 3, "z-score of twin cross-correlation\n$z_{\\hat{\\rho}^{\\dagger}_{y(t_1) \\rightarrow x(t_2)}}$", "z_rho_dag_yx_dropout.pdf"),
 ]
 # layout (points)
 PT = 1 / 72
@@ -88,14 +88,14 @@ AX_W = {2: PANEL_W - LEFT - RIGHT, 3: PANEL_W - LEFT - RIGHT}
 
 
 def long_data():
-    """All plotted values as one long table (statistic, q, scenario, system, value) from the heterogeneity_vs_regulation (N = 3000) and causal_direction_inference tables."""
+    """All plotted values as one long table (statistic, q, scenario, replicate, value) from the heterogeneity_vs_regulation (N = 3000) and causal_direction_inference tables."""
     fig2 = pd.read_csv(FIG2_TABLE)
     fig2 = fig2[fig2.N == N_TWINS]
     fig3 = pd.read_csv(FIG3_TABLE)
     rows = []
     for statistic, column, figure, _, _ in PLOTS:
         t = fig2 if figure == 2 else fig3
-        rows.append(pd.DataFrame(dict(statistic=statistic, q=t.q, scenario=t.scenario, system=t.rep, value=t[column])))
+        rows.append(pd.DataFrame(dict(statistic=statistic, q=t.q, scenario=t.scenario, replicate=t.replicate, value=t[column])))
     return pd.concat(rows, ignore_index=True)
 
 
@@ -117,7 +117,7 @@ def box_plot(data, statistic, figure, ylabel, path):
             pos = i + 1 + (j - (len(Q_SERIES) - 1) / 2) * width
             box = ax.boxplot(values, positions=[pos], widths=width * 0.8, patch_artist=True, showfliers=True, manage_ticks=False,
                              flierprops=dict(marker="o", markersize=1.5, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=0.5))
-            box_colour = sign_colour(float(pd.Series(values).median())) if figure == 3 else colour   # cross-correlation: causal_direction_inference red / blue / grey; twin z: heterogeneity_vs_regulation colour
+            box_colour = sign_colour(float(pd.Series(values).median())) if figure == 3 else colour   # twin cross-correlation: causal_direction_inference red / blue / grey; twin z: heterogeneity_vs_regulation colour
             box["fliers"][0].set_markeredgecolor(box_colour)
             box["boxes"][0].set(facecolor="none", edgecolor=box_colour, linewidth=0.5, linestyle=style)
             for line in box["whiskers"] + box["caps"] + box["medians"]:
@@ -137,7 +137,7 @@ def box_plot(data, statistic, figure, ylabel, path):
 
 
 def cross_box_plot(data, path):
-    """Both cross-time directions in one plot (as binomial_division): networks X,Y and X->Y, six boxes each (q x direction), coloured by the causal_direction_inference sign rule."""
+    """Both twin cross-correlation directions in one plot (as binomial_division): networks X,Y and X->Y, six boxes each (q x direction), coloured by the causal_direction_inference sign rule."""
     ax_w = AX_W[3]
     W, H = LEFT + ax_w + RIGHT, BOTTOM + AX_H + TOP
     fig = plt.figure(figsize=(W * PT, H * PT))
@@ -182,7 +182,7 @@ def main():
     data.to_csv(PLOT_DATA, index=False)                            # exactly what is plotted
     for statistic, _, figure, ylabel, pdf in PLOTS:
         box_plot(data, statistic, figure, ylabel, os.path.join(OUT_DIR, pdf))
-    cross_box_plot(data, os.path.join(OUT_DIR, "z_rho_cross_dropout.pdf"))
+    cross_box_plot(data, os.path.join(OUT_DIR, "z_rho_dag_dropout.pdf"))
     legend_plot([Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, _, s, label in CROSS_SERIES],
                 os.path.join(OUT_DIR, "legend_cross_dropout.pdf"), ncol=len(CROSS_SERIES))
     legend_plot([Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, s, label in Q_SERIES],

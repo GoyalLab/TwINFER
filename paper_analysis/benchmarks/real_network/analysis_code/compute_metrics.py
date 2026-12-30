@@ -10,12 +10,12 @@ Self-loops are ignored.
 Scores that differ only by floating-point rounding count as tied (tied_scores.py).
 Pairs that a method did not score get 0 (TwINFER, two_time_points: they rank last). Summaries are means over the replicates.
 
-Input     <analysis_data>/twinfer_scores/{same_time,two_time_points}/<network>/<network>_rep<k>.csv
-          <analysis_data>/beeline_output/{same_time,two_time_points}/<network>/simrep<k>/<METHOD>/rankedEdges.csv
+Input     <analysis_data>/twinfer_scores/{same_time,two_time_points}/<network>/<network>_replicate<k>.csv
+          <analysis_data>/beeline_output/{same_time,two_time_points}/<network>/replicate<k>/<METHOD>/rankedEdges.csv
           <simulation_folder>/<network>/{GroundTruthNetwork.csv,gene_order.txt}
 Output    <plot_data>/replicates.csv, summary_by_network.csv, same_time_<metric>.csv
           <plot_data>/replicates_directed.csv, summary_directed_by_network.csv, directed_<metric>.csv
-Example   source env.sh; python compute_metrics.py
+Example   source env.sh; python3 compute_metrics.py
 """
 # %% Imports
 import argparse
@@ -113,7 +113,7 @@ def directed(args):
         truth = pd.read_csv(Path(args.simulation_folder) / net / "GroundTruthNetwork.csv")
         true_edges = {p for p in zip(truth.Gene1, truth.Gene2) if p[0] != p[1]}
         for score_file in sorted((Path(args.analysis_data) / "twinfer_scores" / "two_time_points" / net).glob("*.csv")):
-            rep = int(re.search(r"_rep(\d+)$", score_file.stem).group(1))
+            replicate = int(re.search(r"_replicate(\d+)$", score_file.stem).group(1))
             z = pd.read_csv(score_file)
             missing = [c for c in ("z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx") if c not in z]
             if missing:
@@ -124,16 +124,16 @@ def directed(args):
                     pd.DataFrame({"Gene1": z.gene_2, "Gene2": z.gene_1, "score": z.z_rho_dag_minus_rho_s_yx}),
                 ]
             )
-            rows.append(dict(design="two_time_points", network=net, rep=rep, method="TwINFER", **score_directed(minus, genes, true_edges, False)))
+            rows.append(dict(design="two_time_points", network=net, replicate=replicate, method="TwINFER", **score_directed(minus, genes, true_edges, False)))
             for method in BEELINE:
-                f = Path(args.analysis_data) / "beeline_output" / "two_time_points" / net / f"simrep{rep}" / method / "rankedEdges.csv"
+                f = Path(args.analysis_data) / "beeline_output" / "two_time_points" / net / f"replicate{replicate}" / method / "rankedEdges.csv"
                 if f.exists():
                     e = pd.read_csv(f, sep="\t")
                     rows.append(
                         dict(
                             design="two_time_points",
                             network=net,
-                            rep=rep,
+                            replicate=replicate,
                             method=method,
                             **score_directed(
                                 pd.DataFrame({"Gene1": e.Gene1, "Gene2": e.Gene2, "score": e.EdgeWeight.abs().fillna(0.0)}), genes, true_edges, True
@@ -142,10 +142,10 @@ def directed(args):
                     )
     out = Path(args.plot_data)
     out.mkdir(parents=True, exist_ok=True)
-    reps = pd.DataFrame(rows)
-    reps.to_csv(out / "replicates_directed.csv", index=False)
-    summary = reps.groupby(["design", "network", "method"], as_index=False)[METRICS].mean()
-    summary["n_runs"] = reps.groupby(["design", "network", "method"]).size().values
+    replicates = pd.DataFrame(rows)
+    replicates.to_csv(out / "replicates_directed.csv", index=False)
+    summary = replicates.groupby(["design", "network", "method"], as_index=False)[METRICS].mean()
+    summary["n_runs"] = replicates.groupby(["design", "network", "method"]).size().values
     summary.to_csv(out / "summary_directed_by_network.csv", index=False)
     for metric in METRICS:
         wide = summary.pivot(index="network", columns="method", values=metric).loc[NETWORKS]
@@ -161,7 +161,7 @@ def main():
     parser.add_argument("--plot_data", default=str(FIGURE / "plot_data"))
     parser.add_argument(
         "--simulation_folder",
-        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks_rule_model_ssa_or_12k"),
+        default=str(ROOT / "final_figure_data" / "benchmarks" / "real_network" / "simulation_data" / "real_networks"),
     )
     args = parser.parse_args()
     rows = []
@@ -172,15 +172,15 @@ def main():
             truth = pd.read_csv(Path(args.simulation_folder) / net / "GroundTruthNetwork.csv")
             true_pairs = {frozenset(p) for p in zip(truth.Gene1, truth.Gene2) if p[0] != p[1]}
             for score_file in sorted((Path(args.analysis_data) / "twinfer_scores" / design / net).glob("*.csv")):
-                rep = int(re.search(r"_rep(\d+)$", score_file.stem).group(1))
+                replicate = int(re.search(r"_replicate(\d+)$", score_file.stem).group(1))
                 z = pd.read_csv(score_file)
                 ranked = {"TwINFER": pd.DataFrame({"Gene1": z.gene_1, "Gene2": z.gene_2, "EdgeWeight": z[column]})}
                 for method in BEELINE:
-                    f = Path(args.analysis_data) / "beeline_output" / design / net / f"simrep{rep}" / method / "rankedEdges.csv"
+                    f = Path(args.analysis_data) / "beeline_output" / design / net / f"replicate{replicate}" / method / "rankedEdges.csv"
                     if f.exists():
                         ranked[method] = pd.read_csv(f, sep="\t")
                 for method, r in ranked.items():
-                    rows.append(dict(design=design, network=net, rep=rep, method=method, **score(r, genes, true_pairs)))
+                    rows.append(dict(design=design, network=net, replicate=replicate, method=method, **score(r, genes, true_pairs)))
     out = Path(args.plot_data)
     out.mkdir(parents=True, exist_ok=True)
     replicates = pd.DataFrame(rows)

@@ -2,11 +2,11 @@
 """Box plots of the PCA distance of twin pairs vs random pairs, hESC endo2, 0 h and 15 h: raw and normalized (distance / median twin distance).
 
 Figure   : final_plots/hesc_data_analysis/endo2_pca_distance_twins_vs_random_normalized.pdf (+ .png preview, 300 dpi).
-           Also written, not a final figure: analysis_data/hpsc_final_plots_moved_20261204/endo2_pca_distance_twins_vs_random_raw.pdf.
+           Also written, not a final figure: final_figure_data/hesc_data_analysis/analysis_data/additional_plots/endo2_pca_distance_twins_vs_random_raw.pdf.
            Illustrator-editable: Arial, fonttype 42, no clips, transparent PDF.
 Input    : plot data written by analysis_code/pca_distance_twins_vs_random.py: final_figure_data/hesc_data_analysis/plot_data/endo2_pca_distance_pairs.csv.gz
            and endo2_pca_distance_summary.csv (n pairs and Mann-Whitney p of each time point). No analysis happens here.
-Usage    : python plot_pca_distance_twins_vs_random.py [PLOT_DATA_DIR] [OUT_DIR]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage    : python3 plot_pca_distance_twins_vs_random.py [PLOT_DATA_DIR] [OUT_DIR]      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires : numpy, pandas, matplotlib, seaborn.      Runtime: seconds.
 """
 # %% Imports
@@ -26,14 +26,13 @@ from paper_analysis.plot_helpers import figure_style as fs
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", Path(__file__).resolve().parents[5]))
 PD = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hesc_data_analysis/plot_data"
 OUTDIR = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/hesc_data_analysis"; OUTDIR.mkdir(parents=True, exist_ok=True)
-NOT_FINAL = ROOT / "analysis_data/hpsc_final_plots_moved_20261204"; NOT_FINAL.mkdir(parents=True, exist_ok=True)
+NOT_FINAL = ROOT / "final_figure_data/hesc_data_analysis/analysis_data/additional_plots"; NOT_FINAL.mkdir(parents=True, exist_ok=True)
 pairs = pd.read_csv(PD / "endo2_pca_distance_pairs.csv.gz")
 summ = pd.read_csv(PD / "endo2_pca_distance_summary.csv")
 
 fs.register_arial()
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.family": "sans-serif", "font.sans-serif": [fs.text_font()],
                      "mathtext.fontset": "cm", "font.size": 8, "legend.fontsize": 6, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
-                     # "axes.titlesize": 8,                     # as the original: the comment below swallows axes.linewidth / xtick.major.width (KNOWN, see 2026-11-27 note) "axes.linewidth": 0.5, "xtick.major.width": 0.5,
                      "axes.titlesize": 8,
                      "axes.linewidth": 0.5, "xtick.major.width": 0.5,
                      "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2})

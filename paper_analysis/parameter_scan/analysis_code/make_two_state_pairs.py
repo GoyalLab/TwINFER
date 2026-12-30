@@ -7,7 +7,7 @@ Design : random pairs are drawn and kept if, for both genes, the protein levels 
          overlap (without overlap the test is undefined), until --n-pairs different pairs are found.
          The result depends on the seed and on the files present, not on the number of processes.
          The lists used for the figure are in input_folder/; this script draws new pairs with the same rule.
-Run    : python make_two_state_pairs.py --out-dir DIR [--topologies A_B A_to_B ...] [--n-pairs 25000] [--seed 2025] [--jobs 8] [--simulation-dir DIR]
+Run    : python3 make_two_state_pairs.py --out-dir DIR [--topologies X_Y X_to_Y ...] [--n-pairs 25000] [--seed 2025] [--jobs 8] [--simulation-dir DIR]
          A few CPU hours per network for 25,000 pairs.
 """
 # %% Imports
@@ -20,7 +20,7 @@ import pandas as pd
 from scipy.stats import brunnermunzel
 
 # %% Settings
-TOPOLOGIES = ["A_B", "A_to_B", "A_and_B", "A_rep_B"]
+TOPOLOGIES = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y"]
 PROTEINS = ["gene_1_protein", "gene_2_protein"]
 TIME_STEP = 1                       # hours after division
 P_THRESHOLD = 0.01

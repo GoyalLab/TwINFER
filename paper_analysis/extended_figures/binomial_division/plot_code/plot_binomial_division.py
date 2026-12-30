@@ -2,9 +2,9 @@
 
 Figure   : extended_figures / binomial_division.
 Produces : final_plots/extended_figures/binomial_division/
-             z_rho_perfect_binomial.pdf, z_rho_s_perfect_binomial.pdf, z_rho_delta_perfect_binomial.pdf
-                 per scenario two boxes: perfect division (solid) and binomial division (dashed); 100 systems, N = 3000 twin pairs at 20 h
-             z_rho_cross_perfect_binomial.pdf
+             z_rho_perfect_binomial.pdf, z_rho_s_perfect_binomial.pdf, z_rho_Delta_perfect_binomial.pdf
+                 per scenario two boxes: perfect division (solid) and binomial division (dashed); 100 replicates, N = 3000 twin pairs at 20 h
+             z_rho_dag_perfect_binomial.pdf
                  per scenario four boxes: perfect x(t1)->y(t2) (solid), perfect y(t1)->x(t2) (long dash), binomial x(t1)->y(t2) (short dash),
                  binomial y(t1)->x(t2) (dash-dot); 6000 cross clones, t1 = 1 h, t2 = 20 h
            x axis: the four heterogeneity_vs_regulation networks (X,Y | X->Y | X->Y 2 states | X,Y 2 states), network names and the causal_direction_inference colour
@@ -12,13 +12,13 @@ Produces : final_plots/extended_figures/binomial_division/
 Inputs   : perfect twin z-scores  final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv (shipped)
            binomial twin z-scores final_figure_data/extended_figures/binomial_division/analysis_data/twin_covariance_decomposition_z_scores_binomial.csv
                                   (the final heterogeneity_vs_regulation analysis with --simulation-dir .../simulation_data_binomial)
-           cross-correlations     final_figure_data/extended_figures/binomial_division/analysis_data/cross_correlation_perfect_binomial.csv
+           twin cross-correlations     final_figure_data/extended_figures/binomial_division/analysis_data/cross_correlation_perfect_binomial.csv
                                   (analysis_code/cross_correlation_perfect_binomial.py)
 Plot data: final_figure_data/extended_figures/binomial_division/plot_data/binomial_division_plot_data.csv (statistic, division, direction,
-           scenario, system, value): every plotted value.
+           scenario, replicate, value): every plotted value.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines,
            unfilled boxes without fill, outliers as small open circles (as the heterogeneity_vs_regulation paper plots).
-Usage    : python plot_binomial_division.py
+Usage    : python3 plot_binomial_division.py
 """
 import os
 import pathlib
@@ -46,21 +46,21 @@ PLOT_DATA = os.path.join(DATA, "plot_data", "binomial_division_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "binomial_division")
 
 N_TWINS = 3000
-SCENARIOS = ["A_B (single state)", "A_to_B (single state)", "A_to_B (two states)", "A_B (two states)"]   # heterogeneity_vs_regulation order = scenarios 1-4
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]   # heterogeneity_vs_regulation order = scenarios 1-4
 COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]                                               # heterogeneity_vs_regulation colours
 THRESHOLD = 1.96
 # network names on the x axis and the colour rule of the causal_direction_inference plots:
-# cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
+# twin cross-correlation boxes: colour = sign of the median z (blue significantly positive, red significantly negative, grey |median| <= 1.96);
 # twin z-score boxes (z_rho, z_rho_s, z_rho_Delta): the heterogeneity_vs_regulation network colour
 ACTIVATION, REPRESSION, NOT_SIGNIFICANT = "#2c52a0", "#d03031", "#8C8C8C"   # causal_direction_inference/plot_code/plot_z_scores_cross_correlation.py
 sign_colour = lambda median: ACTIVATION if median > THRESHOLD else (REPRESSION if median < -THRESHOLD else NOT_SIGNIFICANT)
 ARROW = r"$\!\rightarrow\!$"                                                  # Arial letters, Computer Modern arrow
-NETWORK_LABELS = {"A_B (single state)": "X, Y", "A_to_B (single state)": f"X{ARROW}Y", "A_to_B (two states)": f"X{ARROW}Y\n2 states",
-                  "A_B (two states)": "X, Y\n2 states"}
+NETWORK_LABELS = {"X_Y (single state)": "X, Y", "X_to_Y (single state)": f"X{ARROW}Y", "X_to_Y (two states)": f"X{ARROW}Y\n2 states",
+                  "X_Y (two states)": "X, Y\n2 states"}
 # axis labels as heterogeneity_vs_regulation (plain "z-score", gene co-expression for rho, only rho without hat)
 TWIN_PLOTS = [("z_rho", "z-score of gene\nco-expression $z_{\\hat{\\rho}}$", "z_rho_perfect_binomial.pdf"),
               ("z_rho_s", "z-score of twin-shared\ncorrelation $z_{\\hat{\\rho}_s}$", "z_rho_s_perfect_binomial.pdf"),
-              ("z_rho_Delta", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_delta_perfect_binomial.pdf")]
+              ("z_rho_Delta", "z-score of twin-difference\ncorrelation $z_{\\hat{\\rho}_\\Delta}$", "z_rho_Delta_perfect_binomial.pdf")]
 CROSS_YLABEL = "z-score of twin\ncross-correlation $z_{\\hat{\\rho}^{\\dagger}}$"
 XY = r"$\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$"
 YX = r"$\hat{\rho}^{\dagger}_{y(t_1) \rightarrow x(t_2)}$"
@@ -74,29 +74,29 @@ PT = 1 / 72
 PANEL_W, PANEL_H, LEGEND_H = 234.0, 125.0, 16.0   # height 125 pt
 LEFT, RIGHT, BOTTOM, TOP = 40.0, 4.0, 28.0, 6.0
 AX_W, AX_H = PANEL_W - LEFT - RIGHT, PANEL_H - BOTTOM - TOP
-CROSS_SCENARIOS = ["A_B (single state)", "A_to_B (single state)"]  # cross-correlation plot: X, Y and X -> Y only
+CROSS_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)"]  # twin cross-correlation plot: X, Y and X -> Y only
 CROSS_AX_W_TWO = AX_W
 CROSS_TOP = TOP
 
 
 def long_data():
-    """All plotted values as one long table (statistic, division, direction, scenario, system, value): the twin statistics of the perfect and binomial divisions and the two cross-time z-scores."""
+    """All plotted values as one long table (statistic, division, direction, scenario, replicate, value): the twin statistics of the perfect and binomial divisions and the two twin cross-correlation z-scores."""
     perfect = pd.read_csv(FIG2_TABLE)
     binomial = pd.read_csv(BINOMIAL_TABLE)
     rows = []
     for division, table in (("perfect", perfect), ("binomial", binomial)):
         t = table[(table.N == N_TWINS) & table.scenario.isin(SCENARIOS)]
         for column, _, _ in TWIN_PLOTS:
-            rows.append(pd.DataFrame(dict(statistic=column, division=division, direction="", scenario=t.scenario, system=t.rep, value=t[column])))
+            rows.append(pd.DataFrame(dict(statistic=column, division=division, direction="", scenario=t.scenario, replicate=t.replicate, value=t[column])))
     cross = pd.read_csv(CROSS_TABLE)
     for direction in ("xy", "yx"):
-        rows.append(pd.DataFrame(dict(statistic="z_rho_cross", division=cross.division, direction=direction, scenario=cross.scenario,
-                                      system=cross.system, value=cross[f"z_dag_{direction}"])))
+        rows.append(pd.DataFrame(dict(statistic="z_rho_dag", division=cross.division, direction=direction, scenario=cross.scenario,
+                                      replicate=cross.replicate, value=cross[f"z_rho_dag_{direction}"])))
     return pd.concat(rows, ignore_index=True)
 
 
 def box_plot(data, statistic, series, ylabel, ax_w, path, scenarios=SCENARIOS, top=TOP):
-    """scenarios: the networks drawn (the cross-correlation plot: X, Y and X -> Y only); top: space above the axes for the legend (pt)."""
+    """scenarios: the networks drawn (the twin cross-correlation plot: X, Y and X -> Y only); top: space above the axes for the legend (pt)."""
     fig = plt.figure(figsize=((LEFT + ax_w + RIGHT) * PT, (BOTTOM + AX_H + top) * PT))
     fig.patch.set_alpha(0)
     W = LEFT + ax_w + RIGHT
@@ -117,7 +117,7 @@ def box_plot(data, statistic, series, ylabel, ax_w, path, scenarios=SCENARIOS, t
             pos = i + 1 + (j - (len(series) - 1) / 2) * width
             box = ax.boxplot(values, positions=[pos], widths=width * 0.8, patch_artist=True, showfliers=True, manage_ticks=False,
                              flierprops=dict(marker="o", markersize=1.5, markerfacecolor="none", markeredgecolor=colour, markeredgewidth=0.5))
-            box_colour = sign_colour(float(pd.Series(values).median())) if statistic == "z_rho_cross" else colour   # cross-correlation: causal_direction_inference red / blue / grey; twin z: heterogeneity_vs_regulation colour
+            box_colour = sign_colour(float(pd.Series(values).median())) if statistic == "z_rho_dag" else colour   # twin cross-correlation: causal_direction_inference red / blue / grey; twin z: heterogeneity_vs_regulation colour
             box["fliers"][0].set_markeredgecolor(box_colour)
             box["boxes"][0].set(facecolor="none", edgecolor=box_colour, linewidth=0.5, linestyle=style)
             for line in box["whiskers"] + box["caps"] + box["medians"]:
@@ -142,14 +142,14 @@ def legend_plot(handles, path, ncol):
 
 
 def main():
-    """Save the plot data, one box plot per statistic, the cross-time box plot and the two legends."""
+    """Save the plot data, one box plot per statistic, the twin cross-correlation box plot and the two legends."""
     os.makedirs(os.path.dirname(PLOT_DATA), exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     data = long_data()
     data.to_csv(PLOT_DATA, index=False)                            # exactly what is plotted
     for column, ylabel, pdf in TWIN_PLOTS:
         box_plot(data, column, TWIN_SERIES, ylabel, AX_W, os.path.join(OUT_DIR, pdf))
-    box_plot(data, "z_rho_cross", CROSS_SERIES, CROSS_YLABEL, CROSS_AX_W_TWO, os.path.join(OUT_DIR, "z_rho_cross_perfect_binomial.pdf"),
+    box_plot(data, "z_rho_dag", CROSS_SERIES, CROSS_YLABEL, CROSS_AX_W_TWO, os.path.join(OUT_DIR, "z_rho_dag_perfect_binomial.pdf"),
              scenarios=CROSS_SCENARIOS, top=CROSS_TOP)
     key = lambda series: [Line2D([], [], color="black", linewidth=0.5, linestyle=s, label=label) for _, _, s, label in series]
     legend_plot(key(TWIN_SERIES), os.path.join(OUT_DIR, "legend_perfect_binomial.pdf"), ncol=len(TWIN_SERIES))

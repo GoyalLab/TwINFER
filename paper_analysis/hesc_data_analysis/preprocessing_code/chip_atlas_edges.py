@@ -10,7 +10,7 @@ Filters : experiments of genome hg38 and antigen class "TFs and others", from ev
 Source  : port of chip_candidates.py (archived) with CHIP_CELLS=any, detection at 15 h over every cell with a clone label.
 Inputs  : settings.json (chipatlas_*, tf_catalogue, h5ad); preprocessing/clone_labels.csv (call_clones.py), or --clone-column (a column that must exist in the h5ad obs).
 Output  : final_figure_data/hesc_data_analysis/preprocessing/chip_atlas_tf_gene_edges.tsv (TF, target)
-Usage   : python chip_atlas_edges.py [--clone-column COLUMN] [--out FILE]      Requires: anndata, h5py, numpy, pandas.      Runtime: about 5 minutes, < 3 GB."""
+Usage   : python3 chip_atlas_edges.py [--clone-column COLUMN] [--out FILE]      Requires: anndata, h5py, numpy, pandas.      Runtime: about 5 minutes, < 3 GB."""
 # %% Imports
 import argparse
 from pathlib import Path

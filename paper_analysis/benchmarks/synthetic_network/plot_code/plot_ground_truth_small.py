@@ -4,7 +4,7 @@ Blue arrowhead = activation, red bar = repression, loop = autoregulation.
 
 Input     <input_folder>/<set>/<network>.txt    signed matrix, rows = regulators, columns = targets
 Output    <output>/ground_truth_<size>pt/<set>/synthetic_ground_truth_<size>pt_<network>.pdf
-Example   source env.sh; python plot_ground_truth_small.py --size_pt 60
+Example   source env.sh; python3 plot_ground_truth_small.py --size_pt 60
 """
 # %% Imports
 import argparse

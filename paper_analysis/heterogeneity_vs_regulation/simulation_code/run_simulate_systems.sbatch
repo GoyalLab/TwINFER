@@ -1,18 +1,18 @@
 #!/bin/bash
-# Figure 2 (heterogeneity_vs_regulation): all single-state / two-state simulations of the figure, 6 configurations x 100 systems of 12,000
+# Figure 2 (heterogeneity_vs_regulation): all single-state / two-state simulations of the figure, 6 configurations x 100 replicates of 12,000
 # clones, stored as <output_dir>/<configuration>.tar.gz (simulate_systems.py; settings in simulation_settings.json, models in
-# simulation_configs.py). The drift scenarios have their own launcher (paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_12k_systems.sbatch).
+# simulation_configs.py). The drift scenarios have their own launcher (paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_systems.sbatch).
 #
-# Tasks    : 60 = 6 configurations x 10 blocks of 10 systems (task t = configuration t // 10, systems 10 (t % 10) .. +9); 2 systems at a time
-#            with 10 numba threads each. If you change n_systems or systems_per_task in the settings, change --array to
-#            0-(6 x ceil(n_systems / systems_per_task) - 1). The task that finishes a configuration's last system packs its archive.
-# Compute  : measured at 6,000 clones on 20 cores: 0.5-7.4 min per replicate (medians A_B_low_k_on 0.6, A_B 2.0, A_to_B_low_k_on 2.6,
-#            A_B_high_k_on 3.5, A_to_B 3.9, A_to_B_high_k_on 6.0 min). 12,000 clones is twice the cells, so about twice that, and about
-#            twice again on 10 threads: up to about 30 min per system, at most about 2.5 h per task of 10 systems (5 rounds of 2).
-#            All 600 systems: about 1,250 CPU-hours. Memory about 2.6 GB per running system.
-# Disk     : about 46 MB per system file (staging, kept) + about 11 MB per system in the archive: about 34 GB in total.
+# Tasks    : 60 = 6 configurations x 10 blocks of 10 replicates (task t = configuration t // 10, replicates 10 (t % 10) .. +9); 2 replicates at a time
+#            with 10 numba threads each. If you change n_replicates or replicates_per_task in the settings, change --array to
+#            0-(6 x ceil(n_replicates / replicates_per_task) - 1). The task that finishes a configuration's last replicate packs its archive.
+# Compute  : measured at 6,000 clones on 20 cores: 0.5-7.4 min per replicate (medians X_Y_low_k_on 0.6, X_Y 2.0, X_to_Y_low_k_on 2.6,
+#            X_Y_high_k_on 3.5, X_to_Y 3.9, X_to_Y_high_k_on 6.0 min). 12,000 clones is twice the cells, so about twice that, and about
+#            twice again on 10 threads: up to about 30 min per replicate, at most about 2.5 h per task of 10 replicates (5 rounds of 2).
+#            All 600 replicates: about 1,250 CPU-hours. Memory about 2.6 GB per running replicate.
+# Disk     : about 46 MB per replicate file (staging, kept) + about 11 MB per replicate in the archive: about 34 GB in total.
 # Usage    : source env.sh (repository root), edit simulation_settings.json, then  sbatch run_simulate_systems.sbatch
-#            A resubmitted task skips the systems it already finished.
+#            A resubmitted task skips the replicates it already finished.
 #
 #SBATCH --account=your_account
 #SBATCH --partition=your_partition

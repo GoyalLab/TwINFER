@@ -49,11 +49,10 @@ The simulation is an exact Gillespie SSA: every reaction (promoter on/off, mRNA 
 | `analysis_code/` | `run_twinfer.py` | TwINFER scores of every gene pair: `same_time` (both sisters at 20 h) and `two_time_points` (1 h and 20 h, the 12,000 clones split as described in the script) |
 | | `compute_metrics.py` | AUPRC x base rate and top-k F1 of TwINFER and the other methods (undirected at one time point, directed at two) |
 | | `compute_metrics_signed.py` | the signed versions of the same scores |
-| | `build_beeline_inputs.py` | writes the inputs of the other methods for one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`), one and two time points, into `simulation_data/beeline_input/real_networks_rule_model_ssa_or_12k/` |
-| | `run_real_network_finals.sh` | all tables and figures: `A` = metrics, radars, ground truth, inferred networks; `B` = TwINFER scenarios and the plot of co-expressed pairs without a true edge |
+| | `build_beeline_inputs.py` | writes the inputs of the other methods for one network (`ExpressionData.csv`, `PseudoTime.csv`, `GroundTruthNetwork.csv`), one and two time points, into `simulation_data/beeline_input/real_networks/` |
+| | `run_real_network_finals.sh` | all tables and figures: `A` = metrics, radars, ground truth; `B` = TwINFER scenarios and the plot of co-expressed pairs without a true edge |
 | `plot_code/` | `plot_radar_real_networks.py` | radar plots (undirected, directed, signed) |
 | | `plot_ground_truth_real.py`, `plot_ground_truth_real_combined.py`, `plot_ground_truth_small.py` | the ground-truth networks: one PDF per network, all networks in one PDF with gene names, and one square PDF per network |
-| | `plot_inferred_network.py`, `plot_inferred_network_undirected.py` | the network inferred by TwINFER and by the best other method next to the ground truth |
 
 ## Run
 Data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/` (`input_folder/`, `simulation_data/`, `analysis_data/`, `plot_data/`). Every script accepts other paths as arguments (see its header).
@@ -63,24 +62,24 @@ export TWINFER_PROJECT_ROOT=/path/to/project
 source env.sh                                   # from the repository root
 
 # 1. rule files (seconds); needs the BoolODE data folder, --boolode_data defaults to $TWINFER_PROJECT_ROOT/code/BoolODE/data
-python paper_analysis/benchmarks/real_network/simulation_code/make_rule_files.py
+python3 paper_analysis/benchmarks/real_network/simulation_code/make_rule_files.py
 
 # 2. simulations: 70 array tasks, resumable (a finished replicate is skipped)
-mkdir -p $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks_rule_model_ssa_or_12k/logs
+mkdir -p $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks/logs
 sbatch --array=0-69 paper_analysis/benchmarks/real_network/simulation_code/run_simulate_real_networks.sh
 
 # 3. TwINFER scores, metrics and plots
-python paper_analysis/benchmarks/real_network/analysis_code/run_twinfer.py
-python paper_analysis/benchmarks/real_network/analysis_code/compute_metrics.py
-python paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_signed.py
-python paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
+python3 paper_analysis/benchmarks/real_network/analysis_code/run_twinfer.py
+python3 paper_analysis/benchmarks/real_network/analysis_code/compute_metrics.py
+python3 paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_signed.py
+python3 paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
 ```
 
 The other methods are run by `paper_analysis/benchmarks/beeline/run_other_methods.py` (runs `real_same_time` and `real_two_time_points`) and co-expression (Spearman) by `paper_analysis/benchmarks/analysis_code/run_compute_spearman_baseline.sh`.
 
-`compute_metrics.py` also reads their results, `analysis_data/beeline_output/{same_time,two_time_points}/<network>/simrep<k>/<METHOD>/rankedEdges.csv`, run on the same cells as TwINFER, one run per replicate. `same_time` uses both sisters of all 12,000 clones at 20 h; `two_time_points` uses the 3,000 | 3,000 | 6,000 split of `run_twinfer.py` (3,000 clones at 1 h only, 3,000 at 20 h only, 6,000 with sister 1 at 1 h and sister 2 at 20 h), the clones taken in the order of the seed-101010 permutation of the clone ids.
+`compute_metrics.py` also reads their results, `analysis_data/beeline_output/{same_time,two_time_points}/<network>/replicate<k>/<METHOD>/rankedEdges.csv`, run on the same cells as TwINFER, one run per replicate. `same_time` uses both sisters of all 12,000 clones at 20 h; `two_time_points` uses the 3,000 | 3,000 | 6,000 split of `run_twinfer.py` (3,000 clones at 1 h only, 3,000 at 20 h only, 6,000 with sister 1 at 1 h and sister 2 at 20 h), the clones taken in the order of the seed-101010 permutation of the clone ids.
 
-Output per network, in `simulation_data/real_networks_rule_model_ssa_or_12k/<network>/`:
-- `<network>_rep<k>_div<T>_twins.csv`: the twin pairs of the division at T h (200 h; EMT 600 h), every hour 0-48 h after the division: promoter state, mRNA and protein of each gene (`clone_id` identifies a pair)
-- `<network>_rep<k>_metadata.json`: settings, K per gene, start genes; written last, so it marks a finished run
+Output per network, in `simulation_data/real_networks/<network>/`:
+- `<network>_replicate<k>_div<T>_twins.csv`: the twin pairs of the division at T h (200 h; EMT 600 h), every hour 0-48 h after the division: promoter state, mRNA and protein of each gene (`clone_id` identifies a pair)
+- `<network>_replicate<k>_metadata.json`: settings, K per gene, start genes; written last, so it marks a finished run
 - `gene_order.txt` (gene_N and gene name) and `GroundTruthNetwork.csv` (signed edges with gene_N names, derived from the rules)

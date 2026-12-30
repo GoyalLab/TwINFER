@@ -11,7 +11,7 @@ Calls   : per group the top 1 % of the pairs of every method, direction = the be
 Baseline: fraction of all pairs of the group in which the TF is the more heritable gene.
 Inputs  : final_figure_data/hesc_data_analysis/input_folder (made by link_inputs.py).
 Output  : plot_data/direction_across_tf_heritability_plot_data.csv
-Usage   : python direction_across_tf_heritability.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
+Usage   : python3 direction_across_tf_heritability.py      Root = env TWINFER_PROJECT_ROOT, else five levels above the code folder.
 Requires: numpy, pandas.      Runtime: about 2 minutes, about 4 GB."""
 # %% Imports
 import os
