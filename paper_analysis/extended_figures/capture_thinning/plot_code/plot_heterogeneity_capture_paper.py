@@ -56,7 +56,7 @@ SHARED_YLIM = ("z_rho", "z_rho_s")
 LEGEND_IN = "z_rho"                                                     # the legend is drawn in this PDF only
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--data-dir", default=os.path.join(PROJECT, "analysis_data", "capture_thinning_20261129"))
+ap.add_argument("--data-dir", default=os.path.join(PROJECT, "final_figure_data", "capture_thinning", "analysis_data"))
 ap.add_argument("--out-dir", default=os.path.join(PROJECT, "final_plots", "capture_thinning"))
 ap.add_argument("--plot-data-dir", default=os.path.join(PROJECT, "final_figure_data", "capture_thinning", "plot_data"))
 args = ap.parse_args()

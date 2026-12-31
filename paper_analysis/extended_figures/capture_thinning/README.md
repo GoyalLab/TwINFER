@@ -36,7 +36,7 @@
 
 ## Run
 
-Inputs are the stored 12,000-clone replicates of Figure 2 (`final_figure_data/<figure>/simulation_data/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
+Inputs are the stored 12,000-clone replicates of Figure 2 (`final_figure_data/<figure>/simulation_data/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/final_figure_data/capture_thinning/analysis_data/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
 
 ```bash
 source env.sh                                 # from the repository root

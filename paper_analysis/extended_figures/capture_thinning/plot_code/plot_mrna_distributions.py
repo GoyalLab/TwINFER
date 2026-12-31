@@ -139,7 +139,7 @@ def plot(analysis, d, out_dir):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-replicates", type=int, default=1)
-    ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "analysis_data", "capture_thinning_20261129", "plots"))
+    ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "final_figure_data", "capture_thinning", "analysis_data", "plots"))
     a = ap.parse_args()
     os.makedirs(os.path.join(a.out_dir, "plot_data"), exist_ok=True)
     for analysis in ("heterogeneity", "causal_direction", "motifs"):

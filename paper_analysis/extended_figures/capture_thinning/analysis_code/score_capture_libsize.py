@@ -98,7 +98,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--analyses", nargs="+", default=["heterogeneity", "causal_direction", "motifs"], choices=["heterogeneity", "causal_direction", "motifs"])
     ap.add_argument("--jobs", type=int, default=32)
-    ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "analysis_data", "capture_thinning_20261129"))
+    ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "final_figure_data", "capture_thinning", "analysis_data"))
     a = ap.parse_args()
     os.makedirs(a.out_dir, exist_ok=True)
     conds = conditions()

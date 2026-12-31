@@ -136,7 +136,7 @@ def summary(t, analysis, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-dir", default=os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "analysis_data", "capture_thinning_20261129"))
+    ap.add_argument("--data-dir", default=os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "final_figure_data", "capture_thinning", "analysis_data"))
     ap.add_argument("--out-dir", default=None, help="default <data-dir>/plots")
     a = ap.parse_args()
     out = a.out_dir or os.path.join(a.data_dir, "plots")

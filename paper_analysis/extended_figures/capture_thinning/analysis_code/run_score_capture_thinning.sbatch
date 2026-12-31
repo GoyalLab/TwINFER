@@ -2,7 +2,7 @@
 # Capture thinning / cell-level capture factor for Figure 2 (score_capture_thinning.py): 12 measurement conditions x the stored
 # 12,000-clone replicates of each figure, scored with the final analysis code. Condition "none" must reproduce the stored tables (checked).
 # Compute  : 12 conditions took 14 min on 32 cores.
-# Output   : $TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129/
+# Output   : $TWINFER_PROJECT_ROOT/final_figure_data/capture_thinning/analysis_data/
 #SBATCH --account=your_account
 #SBATCH --partition=your_partition
 #SBATCH --nodes=1
@@ -15,7 +15,7 @@
 # --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
 #     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
 if [ -n "${SLURM_JOB_ID:-}" ]; then
-    LOG_DIR="$TWINFER_PROJECT_ROOT/analysis_data/capture_thinning_20261129"; mkdir -p "$LOG_DIR"
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/capture_thinning/analysis_data"; mkdir -p "$LOG_DIR"
     LOG="$LOG_DIR/score_${SLURM_JOB_ID:-0}"
     exec > "$LOG.log" 2>&1
 fi
