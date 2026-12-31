@@ -91,7 +91,7 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 | [`simulation_twin_data.ipynb`](tutorials/simulation_twin_data.ipynb) | Simulating twin cells from a connectivity matrix: input files, settings, running the simulation, the output and the steady-state check | `simulation_example_input_data/` |
 | [`simulating_real_networks.ipynb`](tutorials/simulating_real_networks.ipynb) | Simulating twin cells from a network given as Boolean rules (`and`, `or`, `not`); the 5-gene mCAD network is run | `simulation_example_input_data/` |
 | [`inference_simulation_one_time_point.ipynb`](tutorials/inference_simulation_one_time_point.ipynb) | Twins measured at one time point: the three z-scores and the co-expression decomposition, the inference scenarios, the effect of the number of twin pairs, network plots | example simulation (gene 1 → gene 2, 6,000 twin pairs) |
-| [`inference_simulation_two_time_points.ipynb`](tutorials/inference_simulation_two_time_points.ipynb) | Twins measured at two time points (1 and 20 hours, as in the paper): twin cross-correlation and the direction of regulation, which pairs to test, ranked lists, directed networks | the same simulation |
+| [`inference_simulation_two_time_points.ipynb`](tutorials/inference_simulation_two_time_points.ipynb) | Twins measured at two time points (1 and 20 hours, as in the paper): twin cross-correlation and the direction of regulation, which pairs to test, ranked lists, directed networks | example simulations of the same network (12,000 twin pairs at 1 and 20 hours; the 6,000 twin pairs for other time points) |
 | [`inference_real_data_lineage_tracing.ipynb`](tutorials/inference_real_data_lineage_tracing.ipynb) | Real lineage-tracing data: from an AnnData object with clone labels to the input table, Benjamini-Hochberg-corrected scores, inference scenarios, ranked gene pairs, networks, several samples. The dataset-dependent choices are marked, with what is done for the example | LARRY (Weinreb et al., *Science* 2020), mouse haematopoiesis, days 2, 4, 6 (`real_data/`) |
 | [`convert_10x_to_twinfer_input.ipynb`](tutorials/convert_10x_to_twinfer_input.ipynb) | From 10x output and a barcode / clone table to the input table (template) | your own 10x data |
 
@@ -103,7 +103,7 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 | [`tutorials/`](tutorials/) | worked examples |
 | [`paper_analysis/`](paper_analysis/) | the code behind each figure of the paper (simulation, analysis and plot scripts), one folder per figure |
 | `simulation_example_input_data/` | connectivity matrices and a parameter sheet for example simulations |
-| `simulation_example_output_data/` | example simulations of gene 1 → gene 2: 6,000 twin pairs over 48 hours (simulation tutorials) and 12,000 twin pairs at 1 and 20 hours (quick start; one simulation of the paper) |
+| `simulation_example_output_data/` | example simulations of gene 1 → gene 2: 6,000 twin pairs over 48 hours (simulation tutorials) and 12,000 twin pairs at 1 and 20 hours (quick start and two-time-point tutorial; one simulation of the paper) |
 | `real_data/` | an example lineage-tracing dataset: LARRY, mouse haematopoietic progenitors on days 2, 4 and 6 (Weinreb et al., *Science* 2020), `LSK_d2_d4_d6.h5ad`, stored with Git LFS; used by the real-data tutorial |
 
 ## Citation

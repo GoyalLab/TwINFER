@@ -36,6 +36,7 @@ def pair_directions(z_rho_dag_xy, z_rho_dag_yx, z_rho_dag_minus_rho_s_xy, z_rho_
 
     Each direction counts on its own, so both can be found (the genes regulate each other).
     Scenario 2 (regulation): |z_rho_dag| > z_rho_dag_threshold.
+    Scenario 4 (heterogeneity): never directed, because no regulation was found.
     Other scenarios: a shared state correlates both directions, so the correlation must be larger than the shared state explains:
     z_rho_dag_minus_rho_s > z_rho_dag_minus_rho_s_threshold.
 
@@ -46,6 +47,8 @@ def pair_directions(z_rho_dag_xy, z_rho_dag_yx, z_rho_dag_minus_rho_s_xy, z_rho_
         return [(True, np.nan, False)]
     if scenario == 2:
         significant = (abs(z_rho_dag_xy) > z_rho_dag_threshold, abs(z_rho_dag_yx) > z_rho_dag_threshold)
+    elif scenario == 4:
+        significant = (False, False)
     else:
         significant = (z_rho_dag_minus_rho_s_xy > z_rho_dag_minus_rho_s_threshold, z_rho_dag_minus_rho_s_yx > z_rho_dag_minus_rho_s_threshold)
     found = [(forward, z, True) for forward, z, passed in zip((True, False), (z_rho_dag_xy, z_rho_dag_yx), significant) if passed]

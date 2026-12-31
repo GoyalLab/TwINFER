@@ -145,6 +145,9 @@ class TestTwoTimePoints(unittest.TestCase):
         self.assertEqual(pair_directions(8, 7, 5, -1, 2), [(True, 8, True), (False, 7, True)])
         self.assertEqual(pair_directions(8, 7, 5, -1, 3), [(True, 8, True)])
         self.assertEqual(pair_directions(8, 7, 0, -1, 3), [(True, 8, False)])
+        # Heterogeneity only: never directed; the row keeps the larger |z_rho_dag|.
+        self.assertEqual(pair_directions(8, 7, 5, 4, 4), [(True, 8, False)])
+        self.assertEqual(pair_directions(7, -8, 5, 4, 4), [(False, -8, False)])
 
     def test_numerical_agrees_with_analytical(self):
         numerical = infer_with_twinfer(self.cells, GENES, time_points=[1, 20], method="numerical", n_draws=500).iloc[0]
