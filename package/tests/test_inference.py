@@ -52,6 +52,29 @@ class TestOneTimePoint(unittest.TestCase):
         self.assertAlmostEqual(row.sigma_rho_s, draws.std(ddof=1), places=9)
         self.assertAlmostEqual(row.z_rho_s, info["z_rho_s_numerical"], places=9)
 
+    def test_constant_gene_gives_no_score(self):
+        # Clones of 2 to 7 cells: their unequal weights leave rounding errors in the ranks, which must not become a score.
+        for seed in range(10):
+            rng = np.random.default_rng(seed)
+            clone = np.repeat(np.arange(200), rng.integers(2, 8, 200))
+            cells = pd.DataFrame({"clone_id": clone, "a": rng.normal(size=len(clone)), "b": rng.normal(size=len(clone)), "zero": 0.0, "one": 1.0})
+            result = infer_with_twinfer(cells, ["a", "b", "zero", "one"]).set_index(["gene_x", "gene_y"])
+            alone = infer_with_twinfer(cells, ["a", "b"]).iloc[0]
+            for pair, row in result.iterrows():
+                if pair == ("a", "b"):
+                    # The other pairs do not count as tests, so the q-value is the same without them.
+                    self.assertEqual(row.q_rho, alone.q_rho)
+                else:
+                    self.assertTrue(row[["rho", "rho_s", "rho_Delta", "q_rho"] + Z_SCORES].isna().all(), pair)
+                    self.assertTrue(pd.isna(row.inference_scenario), pair)
+
+    def test_gene_that_varies_only_in_single_cells_gives_no_score(self):
+        rng = np.random.default_rng(0)
+        clone = np.append(np.repeat(np.arange(100), rng.integers(2, 8, 100)), np.arange(100, 150))
+        cells = pd.DataFrame({"clone_id": clone, "a": rng.normal(size=len(clone)), "b": np.where(clone < 100, 0.0, rng.normal(size=len(clone)))})
+        row = infer_with_twinfer(cells, ["a", "b"], include_singletons=True).iloc[0]
+        self.assertTrue(row[["rho_s", "rho_Delta"] + Z_SCORES].isna().all())
+
     def test_few_clones_use_shuffles(self):
         few = self.table[self.table.clone_id.isin(self.table.clone_id.unique()[:15])]
         row = infer_with_twinfer(few, GENES, time_points=[20]).iloc[0]

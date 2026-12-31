@@ -110,7 +110,7 @@ def draw_panel(ax, panel, suffix=""):
         d_curves, d_summary = direction[suffix]
         entries = []
         for topology in ("X_to_Y", "X_rep_Y"):
-            colour, style = {"X_to_Y": "#754c29", "X_rep_Y": "#ee8d39"}[topology], "-"     # figure 2 (causal_direction_inference) brown A->B, orange A-|B
+            colour, style = {"X_to_Y": "#754c29", "X_rep_Y": "#ee8d39"}[topology], "-"     # causal_direction_inference: brown A->B, orange A-|B
             for source, st, width in (("twins", style, LINE_PT), ("random_pairs", "--", LINE_PT)):
                 points = d_curves[(d_curves.topology == topology) & (d_curves.source == source)]
                 ax.plot(points.fpr, points.tpr, st, color=colour, linewidth=width)

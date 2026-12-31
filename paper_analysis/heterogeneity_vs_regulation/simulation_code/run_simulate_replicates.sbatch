@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figure 2 (heterogeneity_vs_regulation): all single-state / two-state simulations of the figure, 6 configurations x 100 replicates of 12,000
+# heterogeneity_vs_regulation: all single-state / two-state simulations of the figure, 6 configurations x 100 replicates of 12,000
 # clones, stored as <output_dir>/<configuration>.tar.gz (simulate_replicates.py; settings in simulation_settings.json, models in
 # simulation_configs.py). The drift scenarios have their own launcher (paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_replicates.sbatch).
 #

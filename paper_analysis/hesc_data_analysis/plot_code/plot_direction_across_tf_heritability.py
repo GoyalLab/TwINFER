@@ -28,7 +28,7 @@ plt.rcParams.update({"font.family": "Arial", "mathtext.fontset": "cm", "pdf.font
                      "axes.linewidth": 0.6, "xtick.major.width": 0, "ytick.major.width": 0.6, "ytick.major.size": 2.5})
 # method in the csv, legend label, colour, marker, line style, filled marker, sideways shift
 STYLE = [("TwINFER", "TwINFER, top 1 %", "#2a78d6", "o", (0, (4, 2)), False, -0.075), ("GRNBoost2", "GRNBoost2, top 1 %", "#eb6834", "s", "-", True, -0.025),
-         ("GENIE3", "GENIE3 (jitter), top 1 %", "#1baf7a", "^", "-", True, 0.025), ("SCODE", "SCODE, top 1 %", "#eda100", "D", "-", True, 0.075)]
+         ("GENIE3", "GENIE3, top 1 %", "#1baf7a", "^", "-", True, 0.025), ("SCODE", "SCODE, top 1 %", "#eda100", "D", "-", True, 0.075)]
 
 D = pd.read_csv(CSV).sort_values(["method", "TF_h_group"])
 g = D[D.method == "SCODE"]; assert len(g) == 4

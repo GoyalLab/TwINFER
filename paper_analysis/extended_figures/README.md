@@ -5,7 +5,7 @@ One folder per extended figure. Each has `simulation_code/` (if the figure needs
 | Folder | Figure |
 |---|---|
 | [`binomial_division/`](binomial_division/README.md) | Perfect vs binomial division: z-scores of the four heterogeneity_vs_regulation scenarios (extended figure: binomial_division). |
-| [`capture_thinning/`](capture_thinning/README.md) | Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor. |
+| [`capture_thinning/`](capture_thinning/README.md) | Distribution plots: how the z-scores of the simulations shift under capture thinning and a cell-level capture factor. |
 | [`comparison_fan_in/`](comparison_fan_in/README.md) | Box plots across motifs (regulated mutual, fan-in, feed-forward, fan-out) and two-gene networks: rho_dag, z_rho_dag_minus_rho_s, z_rho_Delta. |
 | [`drift_simulation/`](drift_simulation/README.md) | Drift simulation (k_on ramp) extended figure: state trajectories (mean +- SD) and the z-scores of the drift replicates. |
 | [`dropout/`](dropout/README.md) | Dropout (Chan et al. / BEELINE procedure) on the heterogeneity_vs_regulation and causal_direction_inference simulations: z-scores after inducing dropouts. |

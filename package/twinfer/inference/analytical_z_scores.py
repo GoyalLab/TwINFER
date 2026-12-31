@@ -234,7 +234,10 @@ class CloneStructure:
 
 
 def _gene_block(structure, values):
-    """Prepare what is needed once per gene (values: cells x genes): the ranks, their spread, the differences within clones, and h."""
+    """Prepare what is needed once per gene (values: cells x genes): the ranks, their spread, the differences within clones, and h.
+
+    A gene that never varies gets NaN for its spread and h, so that all its scores are NaN.
+    """
     s = structure
     # Ranks over all cells, each clone with the same total weight.
     R = np.stack([weighted_ranks(values[:, j], s.w) for j in range(values.shape[1])], 1)
@@ -248,10 +251,14 @@ def _gene_block(structure, values):
     Rc = R - (s.w[:, None] * R).sum(0) / s.w.sum()
     # Differences within the pairs, for rho_Delta; Cd below sums their squares per clone.
     d = ra - rb
+    v, dd = (s.w[:, None] * Rc ** 2).sum(0), (s.wp[:, None] * d ** 2).sum(0)
+    # A gene that never varies has no correlation. Its spread should be 0, but rounding can leave a tiny number that would give a score.
+    v[np.ptp(values, axis=0) == 0] = np.nan
+    constant_in_twins = np.ptp(values[np.concatenate(s.twin_members)], axis=0) == 0
+    for spread in (M, h, dd):
+        spread[constant_in_twins] = np.nan
     Gp = sparse.csr_matrix((np.ones(len(s.wp)), (s.twin_clone_of_pair, np.arange(len(s.wp)))), shape=(s.Nt, len(s.wp)))
-    return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=(s.w[:, None] * Rc ** 2).sum(0), d=d, dd=(s.wp[:, None] * d ** 2).sum(0),
-                R=R,
-                Cd=np.asarray(Gp @ d ** 2))
+    return dict(ra=ra, rb=rb, M=M, h=h, Rc=Rc, v=v, d=d, dd=dd, R=R, Cd=np.asarray(Gp @ d ** 2))
 
 
 def _pair_matrices(s, bx, by, variance="normal_approximation"):

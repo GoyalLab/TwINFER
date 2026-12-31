@@ -24,7 +24,7 @@ D = pd.read_csv(CSV); COL = {"GRNBoost2": "#1b9e77", "GENIE3": "#7570b3", "SCODE
 PT, PH = 146.0, 104.0; fig = plt.figure(figsize=(PT / 72, PH / 72))
 ax = fig.add_axes([38 / PT, 24 / PH, 90 / PT, 70 / PH])
 for m, c in COL.items():
-    d = D[(D.method == m) & (D.kind == "TF pairs")]; ax.plot(d.K, d.tf_first_fraction, color=c, lw=0.5, label={"GENIE3": "GENIE3 (jitter)"}.get(m, m))
+    d = D[(D.method == m) & (D.kind == "TF pairs")]; ax.plot(d.K, d.tf_first_fraction, color=c, lw=0.5, label=m)
 # horizontal dashed line = share of TwINFER calls TF -> target (TwINFER row of the butterfly plot data of hesc_data_analysis)
 tw = pd.read_csv(ROOT / "final_figure_data/hesc_data_analysis/plot_data/direction_vs_standins_plot_data.csv", index_col="method").loc["TwINFER"]
 ax.axvline(tw.TF_forward + tw.TF_reverse, color="k", lw=0.5, ls="--")

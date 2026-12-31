@@ -1,3 +1,17 @@
+"""Draw gene regulatory networks.
+
+    plot_grn                  draws a signed, weighted network: arrows for activation, bars for repression, plain lines without direction
+    network_from_scenarios    turns a result of `infer_with_twinfer` into the inputs of `plot_grn`
+    low_crossing_circle       places the nodes on a circle so that few edges cross
+
+Example
+    from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
+    plot_kwargs, edges = network_from_scenarios(result)
+    fig, ax = plot_grn(**plot_kwargs)
+"""
+from dataclasses import dataclass
+from functools import partial
+
 import numpy as np
 import networkx as nx
 import pandas as pd
@@ -16,10 +30,19 @@ from twinfer.utils.ranked_edges import pair_directions, time_suffix
 
 
 def make_reds_blues_colormap(vmin=-0.05, vmax=0.18):
-    """
-    Negative weights: red
-    Zero: white
-    Positive weights: blue
+    """Colour map for signed weights: red below 0, white at 0, blue above 0.
+
+    The side that reaches further from 0 gets the full colour range, the other side only its lighter part, so that weights of the same size
+    look equally strong.
+
+    Parameters
+    ----------
+    vmin, vmax : float
+        Limits of the weights that will be coloured. Use the same limits in the colour scale (`matplotlib.colors.Normalize`).
+
+    Returns
+    -------
+    matplotlib.colors.ListedColormap
     """
     vmin = float(vmin)
     vmax = float(vmax)
@@ -94,7 +117,7 @@ def make_reds_blues_colormap(vmin=-0.05, vmax=0.18):
 # ============================================================
 
 def _wrap_angle(angle):
-    """Map an angle to [-pi, pi]."""
+    """The same angle (radians) between -pi and pi."""
     return np.arctan2(
         np.sin(angle),
         np.cos(angle),
@@ -102,14 +125,14 @@ def _wrap_angle(angle):
 
 
 def _circular_angle_distance(angle_a, angle_b):
-    """Smallest absolute angular difference."""
+    """Smallest angle between two directions, in radians (0 to pi)."""
     return abs(
         _wrap_angle(angle_a - angle_b)
     )
 
 
 def _circular_mean(angles):
-    """Circular mean of a sequence of angles."""
+    """Mean direction of several angles (radians). Angles just below pi and just above -pi average to pi, not to 0."""
     angles = np.asarray(
         angles,
         dtype=float,
@@ -122,13 +145,7 @@ def _circular_mean(angles):
 
 
 def _centered_slots(count):
-    """
-    Examples
-    --------
-    1 -> [0]
-    2 -> [-0.5, +0.5]
-    3 -> [-1, 0, +1]
-    """
+    """Evenly spaced positions around 0, one unit apart: 1 -> [0], 2 -> [-0.5, 0.5], 3 -> [-1, 0, 1]."""
     if count <= 0:
         return np.empty(
             0,
@@ -149,11 +166,20 @@ def _group_terminals(
     terminals,
     angle_tolerance,
 ):
-    """
-    Group terminals whose natural contact directions are close.
+    """Group the edge ends that arrive at a node from similar directions.
 
-    terminals:
-        [((source, target), angle), ...]
+    Two ends closer than ``angle_tolerance`` are in one group, and so are ends connected through others.
+
+    Parameters
+    ----------
+    terminals : list of ((source, target), angle)
+        The edge ends at one node and the direction (radians) in which each edge leaves it.
+    angle_tolerance : float
+        Largest angle between neighbours, in radians.
+
+    Returns
+    -------
+    list of groups, each a list of entries of ``terminals``
     """
     if not terminals:
         return []
@@ -204,8 +230,23 @@ def _assign_desired_contact_angles(
     angle_tolerance,
     terminal_spread,
 ):
-    """
-    Assign evenly spaced contact angles to crowded terminals.
+    """Choose where the edge ends at one node should touch its circle.
+
+    An end on its own keeps its natural direction. Ends in a crowded group are spread evenly around the mean direction of the group, in the
+    same order.
+
+    Parameters
+    ----------
+    terminals, angle_tolerance
+        See `_group_terminals`.
+    terminal_spread : float
+        Angle between neighbours after spreading, in radians.
+
+    Returns
+    -------
+    desired_angles : dict {(source, target): angle}
+    crowded_edges : set of (source, target)
+        The edges whose end was moved.
     """
     desired_angles = {}
     crowded_edges = set()
@@ -272,335 +313,92 @@ def _assign_desired_contact_angles(
 # 4. Straight-line terminal shifts
 # ============================================================
 
-def _build_edge_shift_fractions(
-    graph,
-    positions,
-    terminal_angle_tolerance,
-    terminal_spread,
-    reciprocal_separation,
-    max_shift_fraction,
-):
+def _angle_towards(positions, node, other):
+    """Direction from the centre of ``node`` to the centre of ``other``, in radians."""
+    x, y = np.asarray(positions[other], dtype=float) - np.asarray(positions[node], dtype=float)
+    return np.arctan2(y, x)
+
+
+def _spread_contact_angles(graph, positions, terminal_angle_tolerance, terminal_spread):
+    """Choose the contact angles of all edge ends that crowd on one side of a node.
+
+    Returns
+    -------
+    at_source, at_target : dict {(source, target): angle}
+        Wanted contact angle (radians) at the source and at the target. Only crowded ends are listed.
     """
-    Compute a perpendicular whole-line shift for each edge.
-
-    The shift is represented as a fraction of node radius.
-    """
-    source_desired_angles = {}
-    target_desired_angles = {}
-
-    source_crowded = set()
-    target_crowded = set()
-
-    # --------------------------------------------------------
-    # Assign desired source and target contact angles
-    # --------------------------------------------------------
+    at_source, at_target = {}, {}
     for node in graph.nodes():
-        node_position = np.asarray(
-            positions[node],
-            dtype=float,
-        )
+        outgoing = [((node, target), _angle_towards(positions, node, target)) for _, target in graph.out_edges(node)]
+        incoming = [((source, node), _angle_towards(positions, node, source)) for source, _ in graph.in_edges(node)]
+        for terminals, wanted in ((outgoing, at_source), (incoming, at_target)):
+            angles, crowded = _assign_desired_contact_angles(terminals, angle_tolerance=terminal_angle_tolerance, terminal_spread=terminal_spread)
+            wanted.update({edge: angles[edge] for edge in crowded})
+    return at_source, at_target
 
-        outgoing_terminals = []
 
-        for _, target in graph.out_edges(node):
-            target_position = np.asarray(
-                positions[target],
-                dtype=float,
-            )
+def _shift_of_edge(edge, positions, at_source, at_target):
+    """Sideways shift that brings the crowded ends of one edge to their wanted contact angles.
 
-            vector = (
-                target_position
-                - node_position
-            )
+    An edge is shifted as a whole and stays parallel to the line between the two nodes, so one shift has to serve both ends. The target end
+    decides, because the arrowhead or bar is drawn there.
 
-            natural_source_angle = np.arctan2(
-                vector[1],
-                vector[0],
-            )
+    Returns
+    -------
+    float
+        Shift as a fraction of the node radius, positive to the left of the edge direction. 0 if no end is crowded.
+    """
+    natural_source_angle = _angle_towards(positions, *edge)
+    natural_target_angle = _wrap_angle(natural_source_angle + np.pi)
+    source_shift = np.sin(_wrap_angle(at_source[edge] - natural_source_angle)) if edge in at_source else 0.0
+    if edge not in at_target:
+        return float(source_shift)
+    # The target end has priority, because arrowheads and bars are drawn there. Its orientation is reversed relative to the source.
+    shift = -np.sin(_wrap_angle(at_target[edge] - natural_target_angle))
+    both_shifted = not np.isclose(source_shift, 0.0) and not np.isclose(shift, 0.0)
+    if both_shifted and np.sign(source_shift) == np.sign(shift):
+        shift += 0.15 * source_shift
+    return float(shift)
 
-            outgoing_terminals.append(
-                (
-                    (node, target),
-                    natural_source_angle,
-                )
-            )
 
-        (
-            node_source_angles,
-            node_source_crowded,
-        ) = _assign_desired_contact_angles(
-            outgoing_terminals,
-            angle_tolerance=(
-                terminal_angle_tolerance
-            ),
-            terminal_spread=terminal_spread,
-        )
+def _separate_reciprocal_edges(graph, shifts, separation):
+    """Move the edges u -> v and v -> u apart if they are closer than ``separation``.
 
-        source_desired_angles.update(
-            node_source_angles
-        )
+    Curving one of the two only separates them in the middle; their arrowheads or bars could still lie on the same point.
 
-        source_crowded.update(
-            node_source_crowded
-        )
-
-        incoming_terminals = []
-
-        for source, _ in graph.in_edges(node):
-            source_position = np.asarray(
-                positions[source],
-                dtype=float,
-            )
-
-            vector = (
-                source_position
-                - node_position
-            )
-
-            natural_target_angle = np.arctan2(
-                vector[1],
-                vector[0],
-            )
-
-            incoming_terminals.append(
-                (
-                    (source, node),
-                    natural_target_angle,
-                )
-            )
-
-        (
-            node_target_angles,
-            node_target_crowded,
-        ) = _assign_desired_contact_angles(
-            incoming_terminals,
-            angle_tolerance=(
-                terminal_angle_tolerance
-            ),
-            terminal_spread=terminal_spread,
-        )
-
-        target_desired_angles.update(
-            node_target_angles
-        )
-
-        target_crowded.update(
-            node_target_crowded
-        )
-
-    # --------------------------------------------------------
-    # Convert contact-angle requests into line shifts
-    # --------------------------------------------------------
-    shift_fractions = {}
-
+    Parameters
+    ----------
+    shifts : dict {(source, target): shift}
+        Sideways shift of every edge, as a fraction of the node radius. Changed in place.
+    separation : float
+        Smallest distance between the two edges, in the same unit.
+    """
     for source, target in graph.edges():
-        edge = (
-            source,
-            target,
-        )
-
-        source_position = np.asarray(
-            positions[source],
-            dtype=float,
-        )
-
-        target_position = np.asarray(
-            positions[target],
-            dtype=float,
-        )
-
-        direction = (
-            target_position
-            - source_position
-        )
-
-        natural_source_angle = np.arctan2(
-            direction[1],
-            direction[0],
-        )
-
-        natural_target_angle = _wrap_angle(
-            natural_source_angle + np.pi
-        )
-
-        source_shift = 0.0
-        target_shift = 0.0
-
-        if edge in source_crowded:
-            desired_source_angle = (
-                source_desired_angles[edge]
-            )
-
-            source_delta = _wrap_angle(
-                desired_source_angle
-                - natural_source_angle
-            )
-
-            source_shift = np.sin(
-                source_delta
-            )
-
-        if edge in target_crowded:
-            desired_target_angle = (
-                target_desired_angles[edge]
-            )
-
-            target_delta = _wrap_angle(
-                desired_target_angle
-                - natural_target_angle
-            )
-
-            # Target orientation is reversed relative to source.
-            target_shift = -np.sin(
-                target_delta
-            )
-
-        # Target terminal receives priority because arrowheads
-        # and repression bars are drawn at the target.
-        if edge in target_crowded:
-            shift_fraction = target_shift
-
-            if (
-                edge in source_crowded
-                and not np.isclose(
-                    source_shift,
-                    0.0,
-                )
-                and not np.isclose(
-                    target_shift,
-                    0.0,
-                )
-                and np.sign(source_shift)
-                == np.sign(target_shift)
-            ):
-                shift_fraction += (
-                    0.15 * source_shift
-                )
-
-        elif edge in source_crowded:
-            shift_fraction = source_shift
-
-        else:
-            shift_fraction = 0.0
-
-        shift_fractions[edge] = float(
-            shift_fraction
-        )
-
-    # --------------------------------------------------------
-    # Reciprocal pairs still receive slight endpoint separation.
-    #
-    # This is necessary because curving only changes the middle of
-    # the edge; without endpoint separation, arrowheads/bars could
-    # still occupy exactly the same point.
-    # --------------------------------------------------------
-    processed_pairs = set()
-
-    for source, target in graph.edges():
-        if not graph.has_edge(
-            target,
-            source,
-        ):
+        # Every pair once.
+        if source > target or not graph.has_edge(target, source):
             continue
+        # The two edges have opposite perpendicular directions, so their distance is the sum of the shifts.
+        total = shifts[source, target] + shifts[target, source]
+        if abs(total) < separation:
+            extra = (1.0 if total >= 0.0 else -1.0) * ((separation - abs(total)) / 2.0)
+            shifts[source, target] += extra
+            shifts[target, source] += extra
 
-        pair_key = frozenset(
-            (source, target)
-        )
 
-        if pair_key in processed_pairs:
-            continue
+def _build_edge_shift_fractions(graph, positions, terminal_angle_tolerance, terminal_spread, reciprocal_separation, max_shift_fraction):
+    """Sideways shift of every edge, so that edge ends do not lie on top of each other.
 
-        processed_pairs.add(
-            pair_key
-        )
+    The parameters are those of `plot_grn`.
 
-        forward_edge = (
-            source,
-            target,
-        )
-
-        reverse_edge = (
-            target,
-            source,
-        )
-
-        forward_shift = shift_fractions.get(
-            forward_edge,
-            0.0,
-        )
-
-        reverse_shift = shift_fractions.get(
-            reverse_edge,
-            0.0,
-        )
-
-        # Reverse edges have opposite perpendicular vectors.
-        # Therefore physical separation is proportional to:
-        #
-        current_separation = abs(
-            forward_shift + reverse_shift
-        )
-
-        required_separation = float(
-            reciprocal_separation
-        )
-
-        if (
-            current_separation
-            < required_separation
-        ):
-            pair_sum = (
-                forward_shift
-                + reverse_shift
-            )
-
-            direction_sign = (
-                1.0
-                if pair_sum >= 0.0
-                else -1.0
-            )
-
-            additional_shift = (
-                required_separation
-                - current_separation
-            ) / 2.0
-
-            forward_shift += (
-                direction_sign
-                * additional_shift
-            )
-
-            reverse_shift += (
-                direction_sign
-                * additional_shift
-            )
-
-        shift_fractions[forward_edge] = float(
-            np.clip(
-                forward_shift,
-                -max_shift_fraction,
-                max_shift_fraction,
-            )
-        )
-
-        shift_fractions[reverse_edge] = float(
-            np.clip(
-                reverse_shift,
-                -max_shift_fraction,
-                max_shift_fraction,
-            )
-        )
-
-    for edge in shift_fractions:
-        shift_fractions[edge] = float(
-            np.clip(
-                shift_fractions[edge],
-                -max_shift_fraction,
-                max_shift_fraction,
-            )
-        )
-
-    return shift_fractions
+    Returns
+    -------
+    dict {(source, target): shift}
+        Shift as a fraction of the node radius, between -max_shift_fraction and max_shift_fraction.
+    """
+    at_source, at_target = _spread_contact_angles(graph, positions, terminal_angle_tolerance, terminal_spread)
+    shifts = {edge: _shift_of_edge(edge, positions, at_source, at_target) for edge in graph.edges()}
+    _separate_reciprocal_edges(graph, shifts, float(reciprocal_separation))
+    return {edge: float(np.clip(shift, -max_shift_fraction, max_shift_fraction)) for edge, shift in shifts.items()}
 
 
 # ============================================================
@@ -612,11 +410,15 @@ def _build_terminal_depth_slots(
     positions,
     terminal_angle_tolerance,
 ):
-    """
-    Give crowded incoming symbols different radial distances.
+    """Let crowded arrowheads and bars stop at different distances from their target.
 
-    This helps when large arrowheads or repression bars are located
-    close together on the same side of a node.
+    In every group of crowded ends, the one closest to the middle of the group stays at the node (level 0); the others move back, one level
+    each.
+
+    Returns
+    -------
+    dict {(source, target): level}
+        `plot_grn` multiplies the level by ``terminal_depth_step`` node radii.
     """
     depth_slots = {}
 
@@ -708,9 +510,24 @@ def _shifted_circle_contacts(
     node_radius,
     shift_fraction,
 ):
-    """
-    Shift the entire source-target line and intersect it with both
-    node circles.
+    """Points where an edge leaves its source and reaches its target.
+
+    The line between the two centres is shifted sideways; the points are where it crosses the circles of the nodes.
+
+    Parameters
+    ----------
+    source_center, target_center : array (x, y)
+    node_radius : float
+    shift_fraction : float
+        Sideways shift as a fraction of the node radius, positive to the left of the edge direction.
+
+    Returns
+    -------
+    start, end : array (x, y)
+    unit : array
+        Direction from source to target, length 1.
+    perpendicular : array
+        ``unit`` turned 90 degrees to the left.
     """
     source_center = np.asarray(
         source_center,
@@ -805,12 +622,15 @@ def _arc3_end_tangent(
     end,
     radius,
 ):
-    """
-    Approximate the tangent of Matplotlib's arc3 curve at the end.
+    """Direction in which a curved edge arrives at its end, as a vector of length 1.
 
-    This is used to orient a curved repression bar perpendicular
-    to the curve rather than perpendicular to the center-to-center
-    line.
+    Used to draw the repression bar at a right angle to the curve.
+
+    Parameters
+    ----------
+    start, end : array (x, y)
+    radius : float
+        Curvature of the edge (``rad`` of Matplotlib's connection style "arc3").
     """
     start = np.asarray(
         start,
@@ -863,7 +683,393 @@ def _arc3_end_tangent(
 
 
 # ============================================================
-# 8. Main plotting function
+# 8. Parts of plot_grn
+# ============================================================
+
+@dataclass
+class _EdgeStyle:
+    """Everything that decides how the edges of one network look.
+
+    The dicts and the set use (source, target) for an edge and (node, node) for a self-loop.
+
+    Attributes
+    ----------
+    node_radius : float
+    head_scale : float
+        Size of arrowheads and bars; 1 for a figure of 8 inches.
+    line_width : float
+        In points.
+    halo : bool
+        Draw a white outline under the edges.
+    line_styles, colors, signs : dict
+        Settings of single edges, from ``edge_styles``, ``edge_colors`` and ``edge_signs`` of `plot_grn`.
+    undirected : set
+        Edges without an arrowhead or bar.
+    colormap, color_norm
+        Colour scale of the weights.
+    """
+    node_radius: float
+    head_scale: float
+    line_width: float
+    halo: bool
+    line_styles: dict
+    colors: dict
+    signs: dict
+    undirected: set
+    colormap: ListedColormap
+    color_norm: Normalize
+
+    def color(self, edge, weight):
+        """The colour given for this edge, otherwise the colour of its weight."""
+        return self.colors.get(edge, self.colormap(self.color_norm(weight)))
+
+    def line_style(self, edge):
+        """Matplotlib line style of the edge."""
+        return self.line_styles.get(edge, "solid")
+
+    def is_repression(self, edge, weight):
+        """True if the sign given for this edge, otherwise the sign of its weight, is negative."""
+        return self.signs.get(edge, weight) < 0
+
+
+def _check_matrix(matrix):
+    """Return the matrix as an array of floats. Raises ValueError if it is empty, not square, or has missing or infinite values."""
+    matrix = np.asarray(matrix, dtype=float)
+    if matrix.ndim != 2:
+        raise ValueError(f"Matrix is not 2D: shape={matrix.shape}")
+    if matrix.shape[0] != matrix.shape[1]:
+        raise ValueError(f"Matrix is not square: shape={matrix.shape}")
+    if not np.all(np.isfinite(matrix)):
+        raise ValueError("Matrix contains NaN or infinite values.")
+    if len(matrix) == 0:
+        raise ValueError("Matrix must contain at least one node.")
+    return matrix
+
+
+def _sizes(n_nodes, figsize, node_radius, font_size, label_font_size):
+    """Fill in the sizes that were not given. The defaults depend on the number of nodes: more nodes, larger figure, smaller nodes and text.
+
+    Returns
+    -------
+    figsize, node_radius, font_size, label_font_size
+    """
+    if figsize is None:
+        side = max(6.0, min(20.0, np.sqrt(n_nodes) * 2.5))
+        figsize = (side, side)
+    node_radius = max(0.012, min(0.05, 0.15 / np.sqrt(n_nodes))) if node_radius is None else float(node_radius)
+    if font_size is None:
+        font_size = max(6, min(12, int(35 / np.log1p(n_nodes))))
+    if label_font_size is None:
+        label_font_size = max(font_size + 2, int(round(font_size * 1.30)))
+    return figsize, node_radius, font_size, label_font_size
+
+
+def _build_graph(matrix):
+    """Directed graph with one edge per non-zero entry of the matrix and its value as ``weight``. Self-loops are drawn separately and left out."""
+    graph = nx.DiGraph()
+    graph.add_nodes_from(range(len(matrix)))
+    for source, target in zip(*np.nonzero(matrix)):
+        if source != target:
+            graph.add_edge(int(source), int(target), weight=float(matrix[source, target]))
+    return graph
+
+
+def _node_positions(n_nodes, fixed_pos):
+    """Centre of every node: {node: array (x, y)}.
+
+    ``fixed_pos`` if given, otherwise evenly spaced on a circle, clockwise from the upper left.
+    """
+    if fixed_pos is not None:
+        missing_nodes = [node for node in range(n_nodes) if node not in fixed_pos]
+        if missing_nodes:
+            raise ValueError(f"fixed_pos is missing nodes: {missing_nodes}")
+        return {node: np.asarray(fixed_pos[node], dtype=float) for node in range(n_nodes)}
+    angles = np.linspace(3.0 * np.pi / 4.0, 3.0 * np.pi / 4.0 - 2.0 * np.pi, n_nodes, endpoint=False)
+    return {node: np.array([0.5 + 0.36 * np.cos(angle), 0.5 + 0.36 * np.sin(angle)]) for node, angle in enumerate(angles)}
+
+
+def _weight_limits(graph, vmin, vmax):
+    """Lowest and highest weight of the colour scale.
+
+    ``vmin`` and ``vmax`` if given, otherwise the range of the weights, extended to include 0. The two are never equal.
+    """
+    weights = [weight for _, _, weight in graph.edges(data="weight")]
+    low = float(vmin) if vmin is not None else min(0.0, *weights) if weights else -1.0
+    high = float(vmax) if vmax is not None else max(0.0, *weights) if weights else 1.0
+    if np.isclose(low, high):
+        if np.isclose(low, 0.0):
+            return -1.0, 1.0
+        return (0.0, high) if low > 0 else (low, 0.0)
+    return low, high
+
+
+def _curve_of_edge(graph, edge, shifts, reciprocal_curve):
+    """Curvature of one edge (``rad`` of Matplotlib's connection style "arc3"); 0 means straight.
+
+    Only one edge of a reciprocal pair is curved: the one from the higher to the lower node number. It bends away from its partner.
+    """
+    source, target = edge
+    if source < target or not graph.has_edge(target, source):
+        return 0.0
+    # Bow away from the partner. Its perpendicular is the opposite one, so the offset between the two edges is the sum of the shifts.
+    # A positive rad bows towards -perpendicular, hence the minus sign.
+    offset = shifts[edge] + shifts[target, source]
+    sign = 1.0 if np.isclose(offset, 0.0) else -np.sign(offset)
+    return sign * abs(float(reciprocal_curve))
+
+
+def _draw_arc(ax, start, end, curve, color, line_width, zorder, line_style="solid"):
+    """Draw a line without a head from ``start`` to ``end``. ``curve`` is its curvature, 0 = straight."""
+    ax.annotate("", xy=end, xytext=start, zorder=zorder,
+                arrowprops=dict(arrowstyle="-", color=color, lw=line_width, linestyle=line_style, connectionstyle=f"arc3,rad={curve}", shrinkA=0, shrinkB=0))
+
+
+def _draw_segment(ax, start, end, color, line_width, zorder, line_style="solid", capstyle="round"):
+    """Draw a straight line from ``start`` to ``end``."""
+    ax.plot([start[0], end[0]], [start[1], end[1]], color=color, lw=line_width, linestyle=line_style, solid_capstyle=capstyle, zorder=zorder)
+
+
+def _draw_repression(ax, start, end, perpendicular, curve, color, line_style, style):
+    """Draw an edge that ends in a bar.
+
+    Parameters
+    ----------
+    start, end : array (x, y)
+        Ends of the line; the bar is centred on ``end``.
+    perpendicular : array
+        Direction of the bar of a straight edge. The bar of a curved edge is at a right angle to the curve.
+    curve : float
+        Curvature, 0 = straight.
+    style : _EdgeStyle
+    """
+    draw_line = partial(_draw_arc, ax, start, end, curve) if curve else partial(_draw_segment, ax, start, end)
+    if style.halo:
+        draw_line("white", style.line_width + 2.4, 1.3)
+    draw_line(color, style.line_width, 2.0, line_style)
+    if curve:
+        tangent = _arc3_end_tangent(start, end, curve)
+        perpendicular = np.array([-tangent[1], tangent[0]])
+    half_length = style.node_radius * 0.50 * style.head_scale
+    bar = end - perpendicular * half_length, end + perpendicular * half_length
+    if style.halo:
+        _draw_segment(ax, *bar, "white", style.line_width * 1.50 + 2.4, 2.2, capstyle="butt")
+    _draw_segment(ax, *bar, color, style.line_width * 1.50, 2.6, capstyle="butt")
+
+
+def _draw_activation(ax, start, end, curve, color, line_style, style):
+    """Draw an edge that ends in a filled arrowhead.
+
+    The line stops inside the head, and the head follows the last stretch of the curve, so that the two join without a kink.
+
+    Parameters
+    ----------
+    start, end : array (x, y)
+        Start of the line and tip of the arrowhead.
+    curve : float
+        Curvature, 0 = straight.
+    style : _EdgeStyle
+    """
+    if style.halo:
+        _draw_arc(ax, start, end, curve, "white", style.line_width + 2.4, 1.3)
+    head_length = style.node_radius * 0.60 * style.head_scale
+    control = (start + end) / 2 + curve * np.array([end[1] - start[1], -(end[0] - start[0])])
+
+    def curve_points(first):
+        """400 points of the quadratic curve that arc3 draws, from the fraction ``first`` of its length parameter to the end."""
+        t = np.linspace(first, 1.0, 400)[:, None]
+        return (1 - t) ** 2 * start + 2 * (1 - t) * t * control + t ** 2 * end
+
+    # The line stops just inside the base of the head.
+    line = curve_points(0.0)
+    line = line[np.linalg.norm(line - end, axis=1) > 0.9 * head_length]
+    ax.plot(line[:, 0], line[:, 1], color=color, lw=style.line_width, linestyle=line_style, solid_capstyle="butt", dash_capstyle="butt", zorder=2.0)
+    # The head points along the last stretch of the curve that is as long as the head.
+    last_half = curve_points(0.5)
+    base = last_half[np.argmin(np.abs(np.linalg.norm(last_half - end, axis=1) - head_length))]
+    direction = (end - base) / np.linalg.norm(end - base)
+    ax.add_patch(_filled_head(end, direction, head_length, style.node_radius * 0.26 * style.head_scale, color))
+
+
+def _draw_edges(ax, graph, positions, style, shifts, depth_slots, terminal_depth_step, reciprocal_curve):
+    """Draw all edges: arrowhead for activation, bar for repression, plain line without direction. Self-loops are drawn by `_draw_self_loops`.
+
+    Parameters
+    ----------
+    style : _EdgeStyle
+    shifts : dict
+        Sideways shift of every edge (`_build_edge_shift_fractions`).
+    depth_slots : dict
+        Distance level of every arrowhead or bar (`_build_terminal_depth_slots`).
+    terminal_depth_step, reciprocal_curve : float
+        See `plot_grn`.
+    """
+    gap = style.node_radius * 0.40
+    for source, target, weight in graph.edges(data="weight"):
+        edge = (source, target)
+        color, line_style = style.color(edge, weight), style.line_style(edge)
+        curve = _curve_of_edge(graph, edge, shifts, reciprocal_curve)
+        start, end, unit, perpendicular = _shifted_circle_contacts(
+            source_center=positions[source], target_center=positions[target], node_radius=style.node_radius, shift_fraction=shifts[edge])
+        # Crowded heads and bars stop at different distances from the node.
+        depth = depth_slots.get(edge, 0.0) * float(terminal_depth_step) * style.node_radius
+        tail = start + unit * 1.50 * gap
+        if edge in style.undirected:
+            end = end - unit * 1.50 * gap
+            if style.halo:
+                _draw_arc(ax, tail, end, curve, "white", style.line_width + 2.4, 1.3)
+            _draw_arc(ax, tail, end, curve, color, style.line_width, 2.0, line_style)
+        elif style.is_repression(edge, weight):
+            _draw_repression(ax, start, end - unit * (gap + depth), perpendicular, curve, color, line_style, style)
+        else:
+            _draw_activation(ax, tail, end - unit * depth, curve, color, line_style, style)
+
+
+def _outward_direction(position, centroid):
+    """Direction from the centre of the network to a node, as a vector of length 1. Straight up if the node is at the centre."""
+    outward = position - centroid
+    length = np.linalg.norm(outward)
+    return outward / length if length > 1e-6 else np.array([0.0, 1.0])
+
+
+def _loop_and_label_angle(graph, positions, node, outward, loop_outward):
+    """Choose on which side of a node its self-loop is drawn.
+
+    By default the loop goes where it is farthest from the other edges and from the label; if several places are equally free, the most outward
+    one. With ``loop_outward`` it points outward and the label moves to the freer side of the loop.
+
+    Returns
+    -------
+    loop_angle : float
+        In radians.
+    label_angle : float or None
+        In radians. None if the label stays at its usual place.
+    """
+    outward_angle = np.arctan2(outward[1], outward[0])
+    incident = [_angle_towards(positions, node, other) for other in set(graph.successors(node)) | set(graph.predecessors(node))]
+    distance = lambda a, b: np.abs((a - b + np.pi) % (2 * np.pi) - np.pi)
+    clearance = lambda angle, others: min([distance(angle, other) for other in others] + [np.pi])
+    if loop_outward:
+        side = max([1.0, -1.0], key=lambda sign: clearance(outward_angle + sign * np.deg2rad(55.0), incident))
+        return outward_angle, outward_angle + side * np.deg2rad(55.0)
+    candidates = outward_angle + np.deg2rad(np.arange(-180, 180, 10.0))
+    score = lambda angle: min(clearance(angle, incident + [outward_angle]), np.deg2rad(70.0)) - 0.05 * distance(angle, outward_angle)
+    return max(candidates, key=score), None
+
+
+def _draw_self_loop(ax, centre, angle, edge, weight, style):
+    """Draw one self-loop: a teardrop beside the node that ends in an arrowhead, a bar or, for an edge without direction, in nothing.
+
+    Parameters
+    ----------
+    centre : array (x, y)
+        Centre of the node.
+    angle : float
+        Side of the node on which the loop is drawn, in radians.
+    edge : tuple (node, node)
+    weight : float
+    style : _EdgeStyle
+    """
+    color, radius = style.color(edge, weight), style.node_radius
+    plain, repression = edge in style.undirected, style.is_repression(edge, weight)
+    # A cubic Bezier curve that leaves the node and returns to it radially, 32 degrees to either side of the loop direction.
+    beta = np.deg2rad(32.0)
+    u_start = np.array([np.cos(angle + beta), np.sin(angle + beta)])
+    u_end = np.array([np.cos(angle - beta), np.sin(angle - beta)])
+    p0 = centre + radius * u_start
+    p3 = centre + (radius + radius * 0.12) * u_end                        # the end stops short of the node, like the other edges
+    p1, p2 = p0 + u_start * (radius * 2.6), p3 + u_end * (radius * 2.6)
+    t = np.linspace(0.0, 1.0, 160)[:, None]
+    curve = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
+    head_length = radius * 0.60 * style.head_scale
+    if not repression and not plain:                                      # the curve stops at the base of the arrowhead
+        curve = curve[np.linalg.norm(curve - p3, axis=1) > head_length * 0.9]
+    ax.plot(curve[:, 0], curve[:, 1], color=color, lw=style.line_width, linestyle=style.line_style(edge), solid_capstyle="round", zorder=4.2)
+    if plain:
+        return
+    if repression:
+        half_bar = np.array([u_end[1], -u_end[0]]) * (radius * 0.55)
+        _draw_segment(ax, p3 - half_bar, p3 + half_bar, color, style.line_width * 1.8, 4.3, capstyle="butt")
+    else:
+        direction = (p3 - curve[-1]) / np.linalg.norm(p3 - curve[-1])
+        ax.add_patch(_filled_head(p3, direction, head_length, radius * 0.26 * style.head_scale, color))
+
+
+def _draw_self_loops(ax, matrix, graph, positions, centroid, style, loop_outward):
+    """Draw a self-loop for every non-zero diagonal entry of the matrix.
+
+    Returns
+    -------
+    dict {node: angle}
+        Direction of the labels that have to make room for a loop, in radians.
+    """
+    label_angles = {}
+    for node in np.flatnonzero(np.diag(matrix)).tolist():
+        outward = _outward_direction(positions[node], centroid)
+        loop_angle, label_angle = _loop_and_label_angle(graph, positions, node, outward, loop_outward)
+        if label_angle is not None:
+            label_angles[node] = label_angle
+        _draw_self_loop(ax, positions[node], loop_angle, (node, node), float(matrix[node, node]), style)
+    return label_angles
+
+
+def _draw_nodes(ax, positions, node_radius, node_color, node_edge_width, node_styles):
+    """Draw the nodes as filled circles, above the edges. ``node_styles`` changes the look of single nodes, see `plot_grn`."""
+    for node, position in positions.items():
+        look = dict(facecolor=node_color, edgecolor="white", linewidth=node_edge_width) | (node_styles or {}).get(node, {})
+        ax.add_patch(plt.Circle(position, node_radius, zorder=4.0, **{key: look[key] for key in ("facecolor", "edgecolor", "linewidth")}))
+
+
+def _draw_labels(ax, node_labels, positions, centroid, loop_label_angles, distance, anchored, halo, **text_style):
+    """Write the node labels, each on the side of its node that faces away from the centre of the network.
+
+    Parameters
+    ----------
+    loop_label_angles : dict {node: angle}
+        Labels that make room for a self-loop: placed in this direction, twice as far away.
+    distance : float
+        Distance from the node centre, in axis units.
+    anchored, halo : bool
+        ``label_anchored`` and ``label_halo`` of `plot_grn`.
+    **text_style
+        Passed to ``ax.text``.
+
+    Returns
+    -------
+    list of matplotlib.text.Text
+    """
+    texts = []
+    for node, position in positions.items():
+        direction, label_distance = _outward_direction(position, centroid), distance
+        if node in loop_label_angles:                                     # make room for the self-loop
+            direction = np.array([np.cos(loop_label_angles[node]), np.sin(loop_label_angles[node])])
+            label_distance = distance * 2.0
+        ha = va = "center"
+        if anchored:                                                      # the edge of the text faces the node
+            ha = "left" if direction[0] > 0.35 else "right" if direction[0] < -0.35 else "center"
+            va = "bottom" if direction[1] > 0.35 else "top" if direction[1] < -0.35 else "center"
+        text = ax.text(*(position + direction * label_distance), node_labels[node], ha=ha, va=va, zorder=6, **text_style)
+        if halo:
+            text.set_path_effects([pe.withStroke(linewidth=3.2, foreground="white")])
+        texts.append(text)
+    return texts
+
+
+def _move_labels_apart(ax, texts, positions):
+    """Move overlapping labels apart with adjustText. A thin grey line connects a moved label to its node."""
+    x, y = zip(*positions.values())
+    adjust_text(texts, x=list(x), y=list(y), ax=ax, force_points=(0.8, 0.8), force_text=(0.2, 0.2), ensure_inside_axes=True,
+                arrowprops=dict(arrowstyle="-", color="#bdbdc4", lw=0.4, alpha=0.4))
+
+
+def _draw_colorbar(ax, colormap, color_norm, label):
+    """Add a vertical colour bar of the edge weights to the right of the network."""
+    mappable = plt.cm.ScalarMappable(cmap=colormap, norm=color_norm)
+    mappable.set_array([])
+    ax.get_figure().colorbar(mappable, ax=ax, orientation="vertical", fraction=0.03, pad=0.02, label=label)
+
+
+# ============================================================
+# 9. Main plotting function
 # ============================================================
 
 def plot_grn(
@@ -904,986 +1110,163 @@ def plot_grn(
     edge_linewidth=None,
     node_edge_width=2.0,
 ):
-    """
-    Plot a signed, weighted directed GRN.
+    """Draw a signed, weighted gene regulatory network.
 
-    Matrix convention
-    -----------------
-    matrix[i, j] represents:
+    An entry ``matrix[i, j]`` is the effect of node i on node j. Positive values are drawn as arrows (activation), negative values as bars
+    (repression), 0 means no edge. The colour shows the weight: blue above 0, red below 0, darker = larger.
 
-        node i -> node j
+    If two nodes regulate each other, the edge from the lower to the higher node number is straight and the other one is curved.
 
-    Positive value:
-        activation arrow
-
-    Negative value:
-        repression bar
-
-    Reciprocal-pair rule
-    --------------------
-    If both u -> v and v -> u exist:
-
-        lower-index source -> higher-index target:
-            straight
-
-        higher-index source -> lower-index target:
-            curved
+    Edges are named (source, target) in the options below, with node numbers from 0; a self-loop is (node, node).
 
     Parameters
     ----------
-    terminal_spread
-        Angular spacing between neighboring crowded terminals.
+    matrix : array, nodes x nodes
+        The weights. Missing or infinite values are not allowed.
+    node_labels : list of str, optional
+        One label per node. Default: g_1, g_2, ...
+    figsize : (float, float), optional
+        Width and height in inches. Default: 6 to 20 inches, growing with the number of nodes. The smaller side also sets the size of the
+        arrowheads and bars and the default line width, also when ``ax`` is given.
+    node_color : colour
+        Fill colour of the nodes.
+    font_size : float, optional
+        Base text size in points: the title is 2 points larger, and labels are 1.3 times as large unless ``label_font_size`` is given.
+        Default: 6 to 12, smaller for more nodes.
+    label_font_size : float, optional
+        Size of the node labels in points.
+    font_color : colour
+        Colour of the node labels.
+    title : str, optional
+        Title above the network.
+    ax : matplotlib.axes.Axes, optional
+        Draw into these axes. Default: a new figure. The limits of the axes are set to 0-1.
+    fixed_pos : dict {node: (x, y)}, optional
+        Centre of every node, with x and y between 0 and 1, for example from `low_crossing_circle`. Labels then stay exactly where they are
+        placed. Default: a circle, clockwise from the upper left, and overlapping labels are moved apart.
+    show_colorbar : bool
+        Add a colour bar of the weights.
+    vmin, vmax : float, optional
+        Limits of the colour scale. Default: the range of the weights, extended to include 0. Set both to compare several networks.
 
-    terminal_angle_tolerance
-        Natural terminal directions within this angular distance are
-        treated as crowded.
+    terminal_spread : float
+        Angle in radians between neighbouring edge ends after crowded ends are spread around a node.
+    terminal_angle_tolerance : float
+        Edge ends closer than this angle (radians) count as crowded.
+    reciprocal_separation : float
+        Smallest distance between the two edges of a reciprocal pair, in node radii.
+    reciprocal_curve : float
+        How strongly one edge of a reciprocal pair is curved. 0 = straight.
+    terminal_depth_step : float
+        Crowded arrowheads and bars stop at different distances from the node; this is the step between them, in node radii. 0 = all at the
+        same distance.
+    max_shift_fraction : float
+        Largest sideways shift of an edge from the line between the node centres, in node radii. Below 1.
+    edge_halo : bool
+        Draw a white outline under every edge, which makes crossings easier to read.
+    edge_styles : dict {(source, target): line style}, optional
+        For example ``{(0, 1): "--"}`` for a dashed edge. The other edges are solid. Arrowheads and bars are always solid.
+    undirected_edges : collection of (source, target), optional
+        Edges drawn as a plain line, without arrowhead or bar: an association without direction. Give each pair once, and keep the opposite
+        entry of the matrix 0.
+    colorbar_label : str
+        Label of the colour bar.
+    edge_colors : dict {(source, target): colour}, optional
+        Edges drawn in this colour instead of the colour of their weight.
+    edge_signs : dict {(source, target): +1 or -1}, optional
+        Edges drawn with an arrowhead (+1) or a bar (-1) whatever the sign of their weight. The colour still follows the weight.
+    show_self_loops : bool
+        Draw the diagonal entries ``matrix[i, i]`` (autoregulation) as a small loop beside the node.
+    label_distance : float
+        Distance from the node centre to its label, in node radii.
+    label_fontweight : str
+        Font weight of the node labels.
+    label_halo : bool
+        Draw a white outline around the labels, so that they stay readable on top of edges.
+    label_anchored : bool
+        False: the middle of the text is at ``label_distance``. True: the side of the text that faces the node is, so long names do not cover
+        the node.
+    node_radius : float, optional
+        Radius of the nodes; the axes are 1 wide. Default: 0.012 to 0.05, smaller for more nodes.
+    loop_outward : bool
+        True: self-loops point away from the centre of the network and the label moves beside the loop. False: the loop goes where most space
+        is free.
+    node_styles : dict {node: dict}, optional
+        Look of single nodes, with any of the keys "facecolor", "edgecolor" and "linewidth".
+    edge_linewidth : float, optional
+        Line width of the edges in points. Default: 2 for a figure of 8 inches, in proportion for other sizes.
+    node_edge_width : float
+        Width of the white outline of the nodes, in points.
 
-    reciprocal_separation
-        Small endpoint separation retained for reciprocal edges.
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+    ax : matplotlib.axes.Axes
 
-    reciprocal_curve
-        Magnitude of the curve used for one edge in each reciprocal
-        pair.
+    Raises
+    ------
+    ValueError
+        If the matrix is not a square array of finite numbers, or if ``node_labels`` or ``fixed_pos`` does not cover every node.
 
-    terminal_depth_step
-        Radial staggering of crowded target symbols, in node-radius
-        units.
+    See Also
+    --------
+    network_from_scenarios : makes the matrix and the edge options from a result of `infer_with_twinfer`.
 
-    edge_styles
-        Optional dict {(source, target): Matplotlib line style}, e.g.
-        {(0, 1): "--"} draws the edge 0 -> 1 dashed. Edges not in the
-        dict are solid. Arrowheads and repression bars stay solid.
+    Examples
+    --------
+    Gene 1 activates gene 2, gene 2 represses gene 3:
 
-    undirected_edges
-        Optional collection of (source, target) edges drawn as a plain
-        line without arrowhead or repression bar (an association with
-        no direction). Give each such pair once: matrix[source, target]
-        must be non-zero and matrix[target, source] zero.
-
-    colorbar_label
-        Label of the colour bar (when show_colorbar is True).
-
-    edge_colors
-        Optional dict {(source, target): Matplotlib colour}, e.g.
-        {(0, 1): "tab:blue"}: the edge 0 -> 1 (line, arrowhead or bar)
-        is drawn in that colour instead of the colour of its weight.
-        Edges not in the dict are coloured by weight.
-
-    edge_signs
-        Optional dict {(source, target): +1 or -1}: arrowhead (+1) or
-        repression bar (-1) of that edge, instead of the sign of its
-        weight; the colour still follows the weight. Edges not in the
-        dict take the sign of their weight.
-
-    label_distance
-        Distance of the node label from the node centre, in node radii (default 2.0; smaller = closer to the node).
-
-    label_fontweight
-        Font weight of the node labels (default "bold").
-
-    label_anchored
-        Anchor each label by the edge of its text that faces the node (left-aligned on the right of a node, right-aligned on the left, bottom-aligned above, top-aligned below),
-        so a long name sits as close to the node as a short one (default False: the centre of the text is placed label_distance node radii from the node).
-
-    label_halo
-        Outline the node labels in white so that they stay readable where edges pass behind them (default False).
-
-    show_self_loops
-        Draw the non-zero diagonal entries matrix[i, i] (autoregulation) as a small loop on the
-        outward side of node i, ending in an arrowhead (activation) or a bar (repression), with
-        the colour, sign (edge_signs) and line style (edge_styles) of any other edge, keyed
-        (i, i). Default True.
-
-    Notes
-    -----
-    `network_from_scenarios` builds the matrix, edge_styles,
-    undirected_edges and edge_colors from the output of
-    twinfer.inference.coexpression_decomposition_z_scores.infer_with_twinfer.
+    >>> fig, ax = plot_grn([[0, 1, 0], [0, 0, -1], [0, 0, 0]], node_labels=["gene 1", "gene 2", "gene 3"])
     """
-    matrix = np.asarray(
-        matrix,
-        dtype=float,
-    )
-
-    if matrix.ndim != 2:
-        raise ValueError(
-            f"Matrix is not 2D: shape={matrix.shape}"
-        )
-
-    if matrix.shape[0] != matrix.shape[1]:
-        raise ValueError(
-            f"Matrix is not square: shape={matrix.shape}"
-        )
-
-    if not np.all(np.isfinite(matrix)):
-        raise ValueError(
-            "Matrix contains NaN or infinite values."
-        )
-
-    n_nodes = int(
-        matrix.shape[0]
-    )
-
-    if n_nodes == 0:
-        raise ValueError(
-            "Matrix must contain at least one node."
-        )
-
-    if figsize is None:
-        side_length = max(
-            6.0,
-            min(
-                20.0,
-                np.sqrt(n_nodes) * 2.5,
-            ),
-        )
-
-        figsize = (
-            side_length,
-            side_length,
-        )
-
-    node_radius_override = node_radius
-    node_radius = max(
-        0.012,
-        min(
-            0.05,
-            0.15 / np.sqrt(n_nodes),
-        ),
-    )
-    if node_radius_override is not None:
-        node_radius = float(node_radius_override)
-
-    if font_size is None:
-        font_size = max(
-            6,
-            min(
-                12,
-                int(
-                    35
-                    / np.log1p(n_nodes)
-                ),
-            ),
-        )
-
-    if label_font_size is None:
-        label_font_size = max(
-            font_size + 2,
-            int(
-                round(
-                    font_size * 1.30
-                )
-            ),
-        )
-
+    # Check the input and fill in the defaults.
+    matrix = _check_matrix(matrix)
+    n_nodes = len(matrix)
+    figsize, node_radius, font_size, label_font_size = _sizes(n_nodes, figsize, node_radius, font_size, label_font_size)
     if node_labels is None:
-        node_labels = [
-            f"$g_{{{node + 1}}}$"
-            for node in range(n_nodes)
-        ]
-
+        node_labels = [f"$g_{{{node + 1}}}$" for node in range(n_nodes)]
     if len(node_labels) != n_nodes:
-        raise ValueError(
-            "node_labels must contain one label per node."
-        )
+        raise ValueError("node_labels must contain one label per node.")
+    graph = _build_graph(matrix)
+    positions = _node_positions(n_nodes, fixed_pos)
+    centroid = np.mean(list(positions.values()), axis=0)
 
-    # --------------------------------------------------------
-    # Build graph
-    # --------------------------------------------------------
-    graph = nx.DiGraph()
-    graph.add_nodes_from(
-        range(n_nodes)
-    )
-
-    for source in range(n_nodes):
-        for target in range(n_nodes):
-            if (
-                source != target
-                and matrix[source, target] != 0
-            ):
-                graph.add_edge(
-                    source,
-                    target,
-                    weight=float(
-                        matrix[source, target]
-                    ),
-                )
-
-    # --------------------------------------------------------
-    # Layout
-    # --------------------------------------------------------
-    if fixed_pos is not None:
-        missing_nodes = [
-            node
-            for node in graph.nodes()
-            if node not in fixed_pos
-        ]
-
-        if missing_nodes:
-            raise ValueError(
-                "fixed_pos is missing nodes: "
-                f"{missing_nodes}"
-            )
-
-        positions = {
-            node: np.asarray(
-                fixed_pos[node],
-                dtype=float,
-            )
-            for node in graph.nodes()
-        }
-
-    else:
-        # Clockwise circular fallback.
-        angles = np.linspace(
-            3.0 * np.pi / 4.0,
-            3.0 * np.pi / 4.0
-            - 2.0 * np.pi,
-            n_nodes,
-            endpoint=False,
-        )
-
-        positions = {
-            node: np.array(
-                [
-                    0.5
-                    + 0.36 * np.cos(angle),
-                    0.5
-                    + 0.36 * np.sin(angle),
-                ]
-            )
-            for node, angle in enumerate(
-                angles
-            )
-        }
-
-    # --------------------------------------------------------
-    # Figure
-    # --------------------------------------------------------
-    if ax is None:
-        fig, ax = plt.subplots(
-            figsize=figsize
-        )
-        own_figure = True
-    else:
-        fig = ax.get_figure()
-        own_figure = False
-
+    # Prepare the axes.
+    own_figure = ax is None
+    if own_figure:
+        _, ax = plt.subplots(figsize=figsize)
+    fig = ax.get_figure()
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_aspect("equal")
     ax.axis("off")
-
     if title:
-        ax.set_title(
-            title,
-            fontsize=font_size + 2,
-            fontweight="bold",
-            pad=10,
-        )
-
-    figure_scale = (
-        min(figsize) / 8.0
-    )
-
-    head_scale = figure_scale
-
-    # --------------------------------------------------------
-    # Edge colors
-    # --------------------------------------------------------
-    edge_weights = np.array(
-        [
-            data["weight"]
-            for _, _, data
-            in graph.edges(data=True)
-        ],
-        dtype=float,
-    )
-
-    if edge_weights.size == 0:
-        minimum_weight = (
-            -1.0
-            if vmin is None
-            else float(vmin)
-        )
-
-        maximum_weight = (
-            1.0
-            if vmax is None
-            else float(vmax)
-        )
-
-    else:
-        minimum_weight = (
-            min(
-                0.0,
-                float(edge_weights.min()),
-            )
-            if vmin is None
-            else float(vmin)
-        )
-
-        maximum_weight = (
-            max(
-                0.0,
-                float(edge_weights.max()),
-            )
-            if vmax is None
-            else float(vmax)
-        )
-
-    if np.isclose(
-        minimum_weight,
-        maximum_weight,
-    ):
-        if np.isclose(
-            minimum_weight,
-            0.0,
-        ):
-            minimum_weight = -1.0
-            maximum_weight = 1.0
-
-        elif minimum_weight > 0:
-            minimum_weight = 0.0
-
-        else:
-            maximum_weight = 0.0
-
-    colormap = make_reds_blues_colormap(
-        minimum_weight,
-        maximum_weight,
-    )
-
-    color_norm = Normalize(
-        vmin=minimum_weight,
-        vmax=maximum_weight,
-    )
-
-    # --------------------------------------------------------
-    # Terminal positions
-    # --------------------------------------------------------
-    edge_shift_fractions = (
-        _build_edge_shift_fractions(
-            graph=graph,
-            positions=positions,
-            terminal_angle_tolerance=(
-                terminal_angle_tolerance
-            ),
-            terminal_spread=terminal_spread,
-            reciprocal_separation=(
-                reciprocal_separation
-            ),
-            max_shift_fraction=(
-                max_shift_fraction
-            ),
-        )
-    )
-
-    terminal_depth_slots = (
-        _build_terminal_depth_slots(
-            graph=graph,
-            positions=positions,
-            terminal_angle_tolerance=(
-                terminal_angle_tolerance
-            ),
-        )
-    )
-
-    line_width = (
-        2.0 * figure_scale
-    )
-    if edge_linewidth is not None:
-        line_width = float(edge_linewidth)
-
-    terminal_gap = (
-        node_radius * 0.40
-    )
-
-    edge_styles = dict(edge_styles or {})
-    edge_colors = dict(edge_colors or {})
-    edge_signs = dict(edge_signs or {})
-    undirected_edges = {
-        tuple(edge)
-        for edge in (undirected_edges or ())
-    }
-
-    # --------------------------------------------------------
-    # Draw edges
-    # --------------------------------------------------------
-    for source, target, data in graph.edges(
-        data=True
-    ):
-        edge = (
-            source,
-            target,
-        )
-
-        weight = float(
-            data["weight"]
-        )
-
-        #     weight < 0
-        undirected = (
-            edge in undirected_edges
-        )
-
-        #     weight < 0
-        #     and not undirected
-        repression = (
-            edge_signs.get(edge, weight) < 0
-            and not undirected
-        )
-
-        line_style = edge_styles.get(
-            edge,
-            "solid",
-        )
-
-        color = edge_colors.get(
-            edge,
-            colormap(
-                color_norm(weight)
-            ),
-        )
-
-        shift_fraction = (
-            edge_shift_fractions.get(
-                edge,
-                0.0,
-            )
-        )
-
-        (
-            start,
-            end,
-            unit,
-            perpendicular,
-        ) = _shifted_circle_contacts(
-            source_center=positions[source],
-            target_center=positions[target],
-            node_radius=node_radius,
-            shift_fraction=shift_fraction,
-        )
-
-        terminal_depth_level = (
-            terminal_depth_slots.get(
-                edge,
-                0.0,
-            )
-        )
-
-        terminal_depth = (
-            terminal_depth_level
-            * float(terminal_depth_step)
-            * node_radius
-        )
-
-        # ----------------------------------------------------
-        # Reciprocal curve rule
-        # ----------------------------------------------------
-        is_reciprocal = graph.has_edge(
-            target,
-            source,
-        )
-
-        curve_this_edge = (
-            is_reciprocal
-            and source > target
-        )
-
-        if curve_this_edge:
-            # Bow the curved edge farther toward its current shifted
-            # side rather than bending it back toward the straight edge.
-            # Side of the curved edge relative to its straight partner, along this edge's perpendicular: the partner's perpendicular is the
-            # opposite one, so the offset is shift_fraction + partner shift. Bow toward that side, i.e. away from the partner.
-            pair_offset = shift_fraction + edge_shift_fractions.get((target, source), 0.0)
-            if np.isclose(
-                pair_offset,
-                0.0,
-            ):
-                curve_sign = 1.0
-            else:
-                # For Matplotlib arc3, positive rad bows toward
-                # -perpendicular, hence the negative sign.
-                curve_sign = -np.sign(
-                    pair_offset
-                )
-
-            curve_radius = (
-                curve_sign
-                * abs(float(reciprocal_curve))
-            )
-
-        else:
-            curve_radius = 0.0
-
-        connection_style = (
-            f"arc3,rad={curve_radius}"
-        )
-
-        # ----------------------------------------------------
-        # Repression
-        # ----------------------------------------------------
-        if repression:
-            bar_end = (
-                end
-                - unit
-                * (
-                    terminal_gap
-                    + terminal_depth
-                )
-            )
-
-            if curve_this_edge:
-                if edge_halo:
-                    ax.annotate(
-                        "",
-                        xy=bar_end,
-                        xytext=start,
-                        arrowprops=dict(
-                            arrowstyle="-",
-                            color="white",
-                            lw=line_width + 2.4,
-                            connectionstyle=(
-                                connection_style
-                            ),
-                            shrinkA=0,
-                            shrinkB=0,
-                        ),
-                        zorder=1.3,
-                    )
-
-                ax.annotate(
-                    "",
-                    xy=bar_end,
-                    xytext=start,
-                    arrowprops=dict(
-                        arrowstyle="-",
-                        color=color,
-                        lw=line_width,
-                        linestyle=line_style,
-                        connectionstyle=(
-                            connection_style
-                        ),
-                        shrinkA=0,
-                        shrinkB=0,
-                    ),
-                    zorder=2.0,
-                )
-
-                terminal_tangent = (
-                    _arc3_end_tangent(
-                        start,
-                        bar_end,
-                        curve_radius,
-                    )
-                )
-
-                bar_perpendicular = np.array(
-                    [
-                        -terminal_tangent[1],
-                        terminal_tangent[0],
-                    ]
-                )
-
-            else:
-                if edge_halo:
-                    ax.plot(
-                        [
-                            start[0],
-                            bar_end[0],
-                        ],
-                        [
-                            start[1],
-                            bar_end[1],
-                        ],
-                        color="white",
-                        lw=line_width + 2.4,
-                        solid_capstyle="round",
-                        zorder=1.3,
-                    )
-
-                ax.plot(
-                    [
-                        start[0],
-                        bar_end[0],
-                    ],
-                    [
-                        start[1],
-                        bar_end[1],
-                    ],
-                    color=color,
-                    lw=line_width,
-                    linestyle=line_style,
-                    solid_capstyle="round",
-                    zorder=2.0,
-                )
-
-                bar_perpendicular = (
-                    perpendicular
-                )
-
-            # Original larger repression bar.
-            bar_half_length = (
-                node_radius
-                * 0.50
-                * head_scale
-            )
-
-            point_1 = (
-                bar_end
-                - bar_perpendicular
-                * bar_half_length
-            )
-
-            point_2 = (
-                bar_end
-                + bar_perpendicular
-                * bar_half_length
-            )
-
-            if edge_halo:
-                ax.plot(
-                    [
-                        point_1[0],
-                        point_2[0],
-                    ],
-                    [
-                        point_1[1],
-                        point_2[1],
-                    ],
-                    color="white",
-                    lw=(
-                        line_width * 1.50
-                        + 2.4
-                    ),
-                    solid_capstyle="butt",
-                    zorder=2.2,
-                )
-
-            ax.plot(
-                [
-                    point_1[0],
-                    point_2[0],
-                ],
-                [
-                    point_1[1],
-                    point_2[1],
-                ],
-                color=color,
-                lw=line_width * 1.50,
-                solid_capstyle="butt",
-                zorder=2.6,
-            )
-
-        # ----------------------------------------------------
-        # Activation
-        # ----------------------------------------------------
-        else:
-            # Original larger arrowhead.
-            head_length = (
-                node_radius
-                * 1.00
-                * head_scale
-            )
-
-            head_width = (
-                node_radius
-                * 0.70
-                * head_scale
-            )
-
-            arrow_style = (
-                f"-|>,"
-                f"head_length="
-                f"{head_length / node_radius:.2f},"
-                f"head_width="
-                f"{head_width / node_radius:.2f}"
-            )
-
-            arrow_end = (
-                end
-                - unit * terminal_depth
-            )
-
-            # Undirected edge: plain line, symmetric gaps at both nodes.
-            if undirected:
-                arrow_style = "-"
-                arrow_end = (
-                    end
-                    - unit
-                    * 1.50
-                    * terminal_gap
-                )
-
-            arrow_start = (
-                start
-                + unit
-                * 1.50
-                * terminal_gap
-            )
-
-            if edge_halo:
-                ax.annotate(
-                    "",
-                    xy=arrow_end,
-                    xytext=arrow_start,
-                    arrowprops=dict(
-                        arrowstyle="-" if not undirected else arrow_style,
-                        color="white",
-                        lw=line_width + 2.4,
-                        connectionstyle=(
-                            connection_style
-                        ),
-                        shrinkA=0,
-                        shrinkB=0,
-                    ),
-                    zorder=1.3,
-                )
-
-            #     "",
-            #             connection_style
-            if undirected:
-                ax.annotate(
-                    "",
-                    xy=arrow_end,
-                    xytext=arrow_start,
-                    arrowprops=dict(
-                        arrowstyle=arrow_style,
-                        color=color,
-                        lw=line_width,
-                        linestyle=line_style,
-                        connectionstyle=(
-                            connection_style
-                        ),
-                        shrinkA=0,
-                        shrinkB=0,
-                    ),
-                    zorder=2.0,
-                )
-            else:
-                #     "",
-                #             connection_style
-                tip = np.asarray(arrow_end, float)
-                tail = np.asarray(arrow_start, float)
-                control = (tail + tip) / 2 + curve_radius * np.array([tip[1] - tail[1], -(tip[0] - tail[0])])        # arc3 control point
-                head_length_here = node_radius * 0.60 * head_scale
-                # the head sits on the line: its axis is the chord of the last stretch of the (quadratic arc3) curve, as long as the head, so that the base of the head is centred on the line
-                t_grid = np.linspace(0.5, 1.0, 400)[:, None]
-                curve_points = (1 - t_grid) ** 2 * tail + 2 * (1 - t_grid) * t_grid * control + t_grid ** 2 * tip
-                base_point = curve_points[np.argmin(np.abs(np.linalg.norm(curve_points - tip, axis=1) - head_length_here))]
-                # shaft: the same quadratic arc3 curve from the tail up to a point just inside the base of the head (90 % of the head length from the tip), butt end
-                t_shaft = np.linspace(0.0, 1.0, 400)[:, None]
-                shaft = (1 - t_shaft) ** 2 * tail + 2 * (1 - t_shaft) * t_shaft * control + t_shaft ** 2 * tip
-                shaft = shaft[np.linalg.norm(shaft - tip, axis=1) > 0.9 * head_length_here]
-                ax.plot(shaft[:, 0], shaft[:, 1], color=color, lw=line_width, linestyle=line_style, solid_capstyle="butt", dash_capstyle="butt", zorder=2.0)
-                direction = (tip - base_point) / np.linalg.norm(tip - base_point)
-                ax.add_patch(_filled_head(tip, direction, head_length_here, node_radius * 0.26 * head_scale, color))
-
-    # --------------------------------------------------------
-    # Self-loops (autoregulation): a ring beside the node, away from the label
-    # --------------------------------------------------------
-    loop_label_angles = {}
-    if show_self_loops:
-        loop_centroid = np.mean([positions[node] for node in graph.nodes()], axis=0)
-        for node in range(n_nodes):
-            weight = float(matrix[node, node])
-            if weight == 0:
-                continue
-            edge = (node, node)
-            repression_loop = edge_signs.get(edge, weight) < 0
-            color = edge_colors.get(edge, colormap(color_norm(weight)))
-            line_style = edge_styles.get(edge, "solid")
-            centre_node = np.asarray(positions[node], float)
-            outward = centre_node - loop_centroid
-            outward = outward / np.linalg.norm(outward) if np.linalg.norm(outward) > 1e-6 else np.array([0.0, 1.0])
-            # direction of the loop and of the label: among candidate angles (every 10 degrees) take the one farthest from the other edges of this node
-            # (and, for the loop, from the label), closest to the outward direction in case of a tie
-            incident = [np.arctan2(*(np.asarray(positions[other], float) - centre_node)[::-1]) for other in set(graph.successors(node)) | set(graph.predecessors(node))]
-            outward_angle = np.arctan2(outward[1], outward[0])
-            candidates = outward_angle + np.deg2rad(np.arange(-180, 180, 10.0))
-            angular = lambda a, b: np.abs((a - b + np.pi) % (2 * np.pi) - np.pi)
-            def clearance(angle, others):
-                """Smallest angular distance between ``angle`` and the angles in ``others`` (at most pi)."""
-                return min([angular(angle, o) for o in others] + [np.pi])
-            loop_angle = max(candidates, key=lambda a: (min(clearance(a, incident + [outward_angle]), np.deg2rad(70.0)) - 0.05 * angular(a, outward_angle)))
-            if loop_outward:
-                loop_angle = outward_angle
-                side = max([1.0, -1.0], key=lambda sgn: clearance(outward_angle + sgn * np.deg2rad(55.0), incident))
-                loop_label_angles[node] = outward_angle + side * np.deg2rad(55.0)
-            direction = np.array([np.cos(loop_angle), np.sin(loop_angle)])
-            # the loop is a teardrop (cubic Bezier) that leaves the node and comes back to it radially: it starts at angle +beta and ends at angle -beta around the loop direction,
-            # both points on the node circle; the arrowhead (or bar) at the end points straight at the node centre, its tip on the node edge
-            beta = np.deg2rad(32.0)
-            u_start = np.array([np.cos(loop_angle + beta), np.sin(loop_angle + beta)])
-            u_end = np.array([np.cos(loop_angle - beta), np.sin(loop_angle - beta)])
-            p0 = centre_node + node_radius * u_start
-            end_gap = node_radius * 0.12                                              # the arrowhead / bar stops short of the node, like the other edges
-            p3 = centre_node + (node_radius + end_gap) * u_end
-            reach = node_radius * 2.6
-            p1, p2 = p0 + u_start * reach, p3 + u_end * reach
-            t = np.linspace(0.0, 1.0, 160)[:, None]
-            curve = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
-            plain_loop = edge in undirected_edges
-            if not repression_loop and not plain_loop:                               # the curve stops at the base of the filled arrowhead
-                curve = curve[np.linalg.norm(curve - p3, axis=1) > node_radius * 0.60 * head_scale * 0.9]
-            ax.plot(curve[:, 0], curve[:, 1], color=color, lw=line_width, linestyle=line_style, solid_capstyle="round", zorder=4.2)
-            if plain_loop:
-                pass
-            elif repression_loop:
-                inward = -u_end                                                      # from the loop end towards the node centre
-                normal = np.array([-inward[1], inward[0]])
-                half = node_radius * 0.55
-                ax.plot([p3[0] - normal[0] * half, p3[0] + normal[0] * half], [p3[1] - normal[1] * half, p3[1] + normal[1] * half],
-                        color=color, lw=line_width * 1.8, solid_capstyle="butt", zorder=4.3)
-            else:                                                                    # the head sits on the end of the curve: base centre = last curve point, tip = p3
-                base = curve[-1]
-                axis = (p3 - base) / np.linalg.norm(p3 - base)
-                ax.add_patch(_filled_head(p3, axis, node_radius * 0.60 * head_scale, node_radius * 0.26 * head_scale, color))
-
-    # --------------------------------------------------------
-    # Draw nodes
-    # --------------------------------------------------------
-    for node in graph.nodes():
-        ax.add_patch(
-            plt.Circle(
-                positions[node],
-                node_radius,
-                facecolor=(node_styles or {}).get(node, {}).get("facecolor", node_color),
-                edgecolor=(node_styles or {}).get(node, {}).get("edgecolor", "white"),
-                linewidth=(node_styles or {}).get(node, {}).get("linewidth", node_edge_width),
-                zorder=4.0,
-            )
-        )
-
-    # --------------------------------------------------------
-    # Labels
-    # --------------------------------------------------------
-    centroid = np.mean(
-        [
-            positions[node]
-            for node in graph.nodes()
-        ],
-        axis=0,
-    )
-
-    label_texts = []
-
-    for node in graph.nodes():
-        x, y = positions[node]
-
-        outward = (
-            np.array([x, y])
-            - centroid
-        )
-
-        outward_norm = float(
-            np.linalg.norm(outward)
-        )
-
-        if outward_norm > 1e-6:
-            label_direction = (
-                outward / outward_norm
-            )
-        else:
-            label_direction = np.array(
-                [0.0, 1.0]
-            )
-
-        if show_self_loops and node in loop_label_angles:                    # label of a node with a self-loop: the free direction chosen with the loop
-            label_direction = np.array([np.cos(loop_label_angles[node]), np.sin(loop_label_angles[node])])
-
-        label_x = (
-            x
-            + label_direction[0]
-            * node_radius
-            * label_distance * (2.0 if (loop_outward and node in loop_label_angles) else 1.0)
-        )
-
-        label_y = (
-            y
-            + label_direction[1]
-            * node_radius
-            * label_distance * (2.0 if (loop_outward and node in loop_label_angles) else 1.0)
-        )
-
-        if label_anchored:
-            ha = "left" if label_direction[0] > 0.35 else ("right" if label_direction[0] < -0.35 else "center")
-            va = "bottom" if label_direction[1] > 0.35 else ("top" if label_direction[1] < -0.35 else "center")
-        else:
-            ha, va = "center", "center"
-
-        label_text = ax.text(
-            label_x,
-            label_y,
-            node_labels[node],
-            ha=ha,
-            va=va,
-            fontsize=label_font_size,
-            color=font_color,
-            fontweight=label_fontweight,
-            zorder=6,
-        )
-
-        if label_halo:
-            label_text.set_path_effects([pe.withStroke(linewidth=3.2, foreground="white")])
-
-        label_texts.append(
-            label_text
-        )
-
+        ax.set_title(title, fontsize=font_size + 2, fontweight="bold", pad=10)
+
+    # Colours and line widths of the edges.
+    low, high = _weight_limits(graph, vmin, vmax)
+    figure_scale = min(figsize) / 8.0
+    style = _EdgeStyle(
+        node_radius=node_radius, head_scale=figure_scale, line_width=2.0 * figure_scale if edge_linewidth is None else float(edge_linewidth),
+        halo=edge_halo, line_styles=dict(edge_styles or {}), colors=dict(edge_colors or {}), signs=dict(edge_signs or {}),
+        undirected={tuple(edge) for edge in (undirected_edges or ())},
+        colormap=make_reds_blues_colormap(low, high), color_norm=Normalize(vmin=low, vmax=high))
+
+    # Where the edges touch the nodes.
+    shifts = _build_edge_shift_fractions(graph, positions, terminal_angle_tolerance, terminal_spread, reciprocal_separation, max_shift_fraction)
+    depth_slots = _build_terminal_depth_slots(graph=graph, positions=positions, terminal_angle_tolerance=terminal_angle_tolerance)
+
+    # Draw.
+    _draw_edges(ax, graph, positions, style, shifts, depth_slots, terminal_depth_step, reciprocal_curve)
+    loop_label_angles = _draw_self_loops(ax, matrix, graph, positions, centroid, style, loop_outward) if show_self_loops else {}
+    _draw_nodes(ax, positions, node_radius, node_color, node_edge_width, node_styles)
+    texts = _draw_labels(ax, node_labels, positions, centroid, loop_label_angles, node_radius * label_distance, label_anchored, label_halo,
+                         fontsize=label_font_size, color=font_color, fontweight=label_fontweight)
     if fixed_pos is None:
-        node_x_values = [
-            positions[node][0]
-            for node in graph.nodes()
-        ]
-
-        node_y_values = [
-            positions[node][1]
-            for node in graph.nodes()
-        ]
-
-        adjust_text(
-            label_texts,
-            x=node_x_values,
-            y=node_y_values,
-            ax=ax,
-            force_points=(0.8, 0.8),
-            force_text=(0.2, 0.2),
-            ensure_inside_axes=True,
-            arrowprops=dict(
-                arrowstyle="-",
-                color="#bdbdc4",
-                lw=0.4,
-                alpha=0.4,
-            ),
-        )
-
-    # --------------------------------------------------------
-    # Colorbar
-    # --------------------------------------------------------
+        _move_labels_apart(ax, texts, positions)
     if show_colorbar:
-        scalar_mappable = (
-            plt.cm.ScalarMappable(
-                cmap=colormap,
-                norm=color_norm,
-            )
-        )
-
-        scalar_mappable.set_array([])
-
-        fig.colorbar(
-            scalar_mappable,
-            ax=ax,
-            orientation="vertical",
-            fraction=0.03,
-            pad=0.02,
-            label=colorbar_label,
-        )
-
+        _draw_colorbar(ax, style.colormap, style.color_norm, colorbar_label)
     if own_figure:
         fig.tight_layout()
-
     return fig, ax
 
 
@@ -1898,68 +1281,53 @@ def network_from_scenarios(
     z_rho_dag_threshold=1.96,
     z_rho_dag_minus_rho_s_threshold=1.96,
 ):
-    """
-    Turn the output of `infer_with_twinfer` into the inputs of `plot_grn`.
+    """Turn a result of `infer_with_twinfer` into the inputs of `plot_grn`.
 
-    Edge rules
-    ----------
-    - inference scenario in `solid_scenarios` (default 2 regulation):
-      solid edge.
-    - inference scenario in `dashed_scenarios` (default 3 regulation +
-      heterogeneity, 4 heterogeneity): dashed edge. Dashed means that
-      z_rho_s is significant: sister cells share the correlation
-      through their cell state.
-    - any other scenario (1 no regulation, or undefined): no edge.
-    - scenario 4 (heterogeneity only): the edge has no direction.
-    - direction of the other edges (only when the table has several time
-      points), `twinfer.utils.ranked_edges.pair_directions`, the same
-      rule as the z_rho_dag ranked list:
-        scenario 2 (regulation): |z_rho_dag| > z_rho_dag_threshold;
-        scenario 3 (regulation + a shared state, which correlates both
-        directions): z_rho_dag_minus_rho_s > z_rho_dag_minus_rho_s_threshold.
-        Each direction (xy for gene_x -> gene_y, yx for gene_y -> gene_x)
-        counts on its own; both can be drawn (mutual regulation, two
-        curved edges).
-      Otherwise the edge is drawn without direction.
-    - edge colour = `weight`. Default (None): "z_rho_dag" when the table has
-      two time points (the z_rho_dag of the drawn direction; an edge without
-      direction takes the larger of |z_rho_dag_xy| and |z_rho_dag_yx|; a pair
-      without twin cross-correlation values, see twin_cross_correlation_pairs of
-      infer_with_twinfer, is coloured by z_rho_Delta), otherwise
-      "z_rho_Delta". Any other column (without _t1 / _t2) is used as is.
-    - activation arrow vs repression bar of a directed edge = the sign of
-      its z_rho_dag (the twin cross-correlation in the drawn direction),
-      passed to plot_grn as edge_signs, whatever the colour column.
-    - `scenario_colors` (optional dict {scenario: colour}, e.g.
-      {4: "grey"}): edges of these scenarios are drawn
-      in that colour instead of the colour of their weight.
+    How a pair is drawn depends on its inference scenario:
+
+    - 1 (no regulation), or no scenario: not drawn.
+    - 2 (regulation): solid line. Directed if the size of z_rho_dag is above its threshold.
+    - 3 (regulation + heterogeneity): dashed line. Directed if z_rho_dag_minus_rho_s is above its threshold.
+    - 4 (heterogeneity): dashed line, never directed.
+
+    A dashed line means that the cells of a clone share the correlation through their cell state (z_rho_s is significant).
+
+    The two directions of a pair are tested separately (`twinfer.utils.ranked_edges.pair_directions`), so both can be drawn: the genes regulate
+    each other. A pair without a significant direction, or a result with one time point, gives a plain line. A directed edge ends in an
+    arrowhead if its z_rho_dag is positive and in a bar if it is negative, whatever its colour shows.
 
     Parameters
     ----------
-    result
-        DataFrame returned by infer_with_twinfer, one row per gene pair.
-        With several time points, keep one (t1, t2) pair of rows.
-    genes
-        Node order (default: genes in order of appearance in result).
-    time
-        With two time points: the one whose scenario and weight are used, as
-        given in time_points of infer_with_twinfer, e.g. 20 (default: the
-        second one).
-    scenario_colors
-        Optional dict {inference scenario: Matplotlib colour}; see the
-        edge rules.
+    result : pandas.DataFrame
+        Returned by `infer_with_twinfer`, one row per gene pair.
+    genes : list of str, optional
+        The genes to draw, in the order of the nodes. Pairs with other genes are left out. Default: all genes, in order of appearance.
+    time : number, optional
+        Two time points: the one whose scenario and scores are used, as given in ``time_points``, e.g. 20. Default: the second one.
+    weight : str, optional
+        Column that gives the colour of the edges, without _t1 or _t2. Default: "z_rho_Delta" with one time point. With two, "z_rho_dag" of the
+        drawn direction; a line without direction takes the larger one, and a pair whose direction was not tested takes z_rho_Delta.
+    solid_scenarios, dashed_scenarios : tuple of int
+        Inference scenarios drawn as solid and as dashed lines. Others are not drawn.
+    scenario_colors : dict {scenario: colour}, optional
+        Draw all edges of a scenario in one colour instead of the colour of their weight, e.g. ``{4: "grey"}``.
+    z_rho_dag_threshold, z_rho_dag_minus_rho_s_threshold : float
+        Thresholds for the direction, see the list above.
 
     Returns
     -------
-    plot_kwargs
-        dict with matrix, node_labels, edge_styles, undirected_edges,
-        edge_signs (and edge_colors when scenario_colors is given):
-        call ``plot_grn(**plot_kwargs)`` (other plot_grn options can be
-        added, e.g. ``plot_grn(**plot_kwargs, colorbar_label="z_rho")``).
-    edges
-        DataFrame, one row per drawn edge: source, target, weight (the
-        colour value), inference_scenario, line_style, directed, z_rho_dag
-        (of the drawn direction; NaN without twin cross-correlation values).
+    plot_kwargs : dict
+        matrix, node_labels, edge_styles, undirected_edges, edge_signs and, with ``scenario_colors``, edge_colors. Other options of `plot_grn`
+        can be added in the call.
+    edges : pandas.DataFrame
+        One row per drawn edge: source, target, weight (the value behind the colour), inference_scenario, line_style, directed, and z_rho_dag of
+        the drawn direction (NaN if it was not tested).
+
+    Examples
+    --------
+    >>> result = infer_with_twinfer(table, genes, time_points=[20])
+    >>> plot_kwargs, edges = network_from_scenarios(result)
+    >>> fig, ax = plot_grn(**plot_kwargs, colorbar_label="z_rho_Delta")
     """
     suffix = time_suffix(result, time)
 
@@ -2089,7 +1457,20 @@ def network_from_scenarios(
 
 
 def _filled_head(tip, direction, length, half_width, color):
-    """Solid filled triangular arrowhead: tip at `tip`, pointing along the unit vector `direction`, no outline (the head of the cycle diagrams of the paper)."""
+    """Filled triangle used as arrowhead, without an outline.
+
+    Parameters
+    ----------
+    tip : array (x, y)
+    direction : array
+        Direction in which the head points, length 1.
+    length, half_width : float
+        Length of the head and half the width of its base.
+
+    Returns
+    -------
+    matplotlib.patches.Polygon
+    """
     direction = np.asarray(direction, float)
     normal = np.array([-direction[1], direction[0]])
     base = np.asarray(tip, float) - direction * length
@@ -2097,11 +1478,29 @@ def _filled_head(tip, direction, length, half_width, color):
 
 
 def low_crossing_circle(n_nodes, edges, radius=0.36, centre=(0.5, 0.5), n_restarts=12, n_steps=2500, seed=0):
-    """Circular layout (the one of plot_grn, clockwise from the upper left) whose order of the nodes has few crossing edges.
+    """Place the nodes on a circle in an order in which few edges cross.
 
-    n_nodes : number of nodes (0 ... n_nodes - 1);  edges : iterable of (source, target), self-loops and the direction ignored.
-    The order is searched by simulated annealing (swapping two nodes) on the number of crossing chords, with a small extra cost for the circular distance
-    between linked nodes so that neighbours stay next to each other. Returns {node: (x, y)}, to be passed to plot_grn as fixed_pos (the same dict can be used for several panels).
+    The order is found by simulated annealing: two nodes are swapped again and again, and a swap is kept if fewer edges cross or, less often,
+    if not. Linked nodes are also kept close to each other. The result is good, but not always the best possible.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of nodes, numbered from 0.
+    edges : iterable of (source, target)
+        Direction and self-loops do not matter.
+    radius : float
+    centre : (float, float)
+        Radius and centre of the circle. The defaults are those of `plot_grn`.
+    n_restarts, n_steps : int
+        Number of searches, and of swaps in each. More can give fewer crossings but take longer.
+    seed : int
+        Makes the search repeatable.
+
+    Returns
+    -------
+    dict {node: array (x, y)}
+        For ``fixed_pos`` of `plot_grn`. Use the same one to draw several networks of the same genes.
     """
     chords = sorted({tuple(sorted((int(a), int(b)))) for a, b in edges if a != b})
     rng = np.random.default_rng(seed)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loads the final count matrix of every dataset of the transcriptomic distance figure (Figure 4).
+"""Loads the final count matrix of every dataset of the transcriptomic distance figure.
 
 Used by : pca_on_top_5000_variable_genes.py and distance_of_clonal_and_random_pairs.py.
 Use     : final_counts(name) -> counts (cells x genes), cell ids, gene names, observation table with a column "sample". Names: the keys of LOADERS.

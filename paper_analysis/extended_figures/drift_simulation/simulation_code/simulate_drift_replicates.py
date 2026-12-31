@@ -11,6 +11,7 @@ Model    : 12,000 clones per replicate, each replicate with its own burn-in:
 Output   : member columns = those of the drift set (cell_id, time_step, gene columns, clone_id, replicate, state).
 Settings : drift_settings.json in this folder. Its paths use TWINFER_PROJECT_ROOT (set by env.sh).
 Run      : sbatch run_simulate_drift_replicates.sbatch; by hand: python3 simulate_drift_replicates.py <task>.
+Seeds    : from the setting `seed`, the network and the replicate number; the result does not depend on the number of threads.
 Steps    : see paper_analysis/simulate_and_compress.py.
 Requires : the twinfer package, numba, pandas.
 """
@@ -25,7 +26,7 @@ sys.path.insert(1, os.path.join(HERE, "..", "..", ".."))               # paper_a
 from simulate_and_compress import read_settings, run_task
 
 SETTINGS = read_settings(os.path.join(HERE, "drift_settings.json"),
-                         ["input_dir", "output_dir", "n_cells", "n_replicates", "replicates_per_task", "workers", "cores_per_worker"])
+                         ["input_dir", "output_dir", "n_cells", "n_replicates", "replicates_per_task", "workers", "cores_per_worker", "seed"])
 NETWORKS = [("X_Y", "connectivity_matrix_X_Y.txt"), ("X_to_Y", "connectivity_matrix_X_to_Y.txt")]
 NAMES = [f"drift_{n}" for n, _ in NETWORKS]                            # archive names of the analysis
 K_ON = {"burnin": 0.66, "low": 0.12, "high": 1.66}                     # k_on before division and at the end of the two ramps
@@ -39,9 +40,10 @@ def simulate_replicate(c, k, raw):
     from twinfer.simulation.gillespie_drift import (
         read_input_matrix, generate_reaction_network_from_matrix, generate_initial_state_from_genes, assign_parameters_to_genes,
         add_interaction_terms, setup_gillespie_params_from_reactions, gillespie_simulation_all_cells,
-        gillespie_meanfield_K_all_cells, convert_samples_to_df)
+        gillespie_meanfield_K_all_cells, convert_samples_to_df, random_seeds)
     net, matrix = NETWORKS[c]
     n_cells = int(SETTINGS["n_cells"])
+    mother_seeds, twin_seeds = random_seeds(n_cells, int(SETTINGS["seed"]), c, k)
     # ---- reactions and parameters
     n_genes, conn = read_input_matrix(os.path.join(SETTINGS["input_dir"], matrix))
     reactions_df, gene_list = generate_reaction_network_from_matrix(conn)
@@ -65,7 +67,7 @@ def simulate_replicate(c, k, raw):
     live_K = reg_idx >= 0
     # ---- 1. burn-in of the parents (fixed K, k_on 0.66); only the final state is kept
     parents = np.repeat(np.asarray(pop0, dtype=np.int64).reshape(-1, 1), n_cells, axis=1)
-    burn = gillespie_simulation_all_cells(update_prop, update_matrix, parents, np.array([0.0, float(BURNIN_HOURS)]), np.zeros(n_cells, dtype=np.int64))
+    burn = gillespie_simulation_all_cells(update_prop, update_matrix, parents, np.array([0.0, float(BURNIN_HOURS)]), np.zeros(n_cells, dtype=np.int64), mother_seeds)
     final = burn[:, -1, :]                                             # (parents, species) at division
     # ---- 2. division into the two branches, 3. drift
     clones = np.arange(n_cells)
@@ -80,7 +82,8 @@ def simulate_replicate(c, k, raw):
         flags = np.zeros(2 * len(ids), dtype=np.int64)
         out = gillespie_meanfield_K_all_cells(update_prop, update_matrix, pop, rep_time, flags, np.asarray(k_on_idx, dtype=np.int64),
                                               int(reg_idx), int(g1p), int(g2i), float(k_add_e), 1.0, float(hill_n), float(factor),
-                                              float(BURNIN_HOURS), float(TAU), float(BURNIN_HOURS), float(DT_K))
+                                              float(BURNIN_HOURS), float(TAU), float(BURNIN_HOURS), float(DT_K),
+                                              np.concatenate([twin_seeds[ids], twin_seeds[n_cells + ids]]))
         outs.append(out)
         clone_ids.append(np.tile(ids, 2))
         sisters.append(np.repeat([1, 2], len(ids)))
@@ -91,7 +94,7 @@ def simulate_replicate(c, k, raw):
     path = os.path.join(raw, f"drift_{net}_replicate_{k}_{datetime.now().strftime('%d%m%Y_%H%M%S')}.csv")
     df.to_csv(path, index=False)
     info = dict(network=net, n_cells=n_cells, k_on=K_ON, tau=TAU, burnin_hours=BURNIN_HOURS, twin_time=TWIN_TIME, dt_K=DT_K, live_K=live_K,
-                parameter_rows=[0, 1], connectivity_matrix=matrix)
+                parameter_rows=[0, 1], connectivity_matrix=matrix, seed=int(SETTINGS["seed"]))
     return path, info
 
 

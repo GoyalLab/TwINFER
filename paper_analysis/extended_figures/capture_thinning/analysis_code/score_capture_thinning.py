@@ -1,4 +1,4 @@
-"""Capture thinning and cell-level capture variation of the Figure 2 simulations: score the stored 12,000-clone replicates after
+"""Capture thinning and cell-level capture variation of the simulations: score the stored 12,000-clone replicates after
 changing the mRNA counts the way sequencing would, and see how the z-scores shift.
 
 Measurement models (every measured cell = one row = one cell at one time point; the two sisters are measured independently):

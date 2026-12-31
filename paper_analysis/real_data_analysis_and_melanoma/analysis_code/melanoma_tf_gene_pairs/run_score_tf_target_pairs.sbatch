@@ -6,7 +6,7 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=24:00:00
-# Figure 4 (real_data_analysis_and_melanoma), melanoma TF-target pairs: score_tf_target_pairs.py, one part per array task.
+# real_data_analysis_and_melanoma, melanoma TF-target pairs: score_tf_target_pairs.py, one part per array task.
 #   tasks 0-31  = treated (vemurafenib) parts 0-31 of 32 (plan.csv: 372.7 CPU-h in total -> ~11.6 h per part; largest single TF 3.2 h)
 #   tasks 32-33 = untreated parts 0-1 of 2 (3.9 CPU-h in total)
 # Before: python3 score_tf_target_pairs.py --dataset treated --plan ; same for untreated (writes plan.csv; login node, a few minutes).

@@ -2,7 +2,7 @@
 (extended figure: effect_time_cross_correlation).
 
 Figure   : extended_figures / effect_time_cross_correlation (triangle heatmaps, plot_code/plot_cross_correlation_time_pairs.py).
-Data     : Figure 2 (causal_direction_inference) 12,000-clone replicates, final_figure_data/causal_direction_inference/simulation_data/
+Data     : causal_direction_inference 12,000-clone replicates, final_figure_data/causal_direction_inference/simulation_data/
            <scenario>.tar.gz: X_rep_Y (repression, x -| y) and X_to_Y (activation, x -> y), replicate `replicate` of the settings; all time points
            0-48 h. x = gene_1_mRNA, y = gene_2_mRNA.
 Design   : the cross group of the package (sample_cells_once, split 1 : 1 : 2, seed 101010 + replicate): 6000 clones, one sister (chosen at random by

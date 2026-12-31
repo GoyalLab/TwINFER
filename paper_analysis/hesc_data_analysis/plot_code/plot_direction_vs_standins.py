@@ -37,7 +37,7 @@ for i, (_, r) in enumerate(R.iterrows()):
     ax.text(s, i - .38, f"{s:.0f}%", ha="center", va="bottom", fontsize=6.5, color=GREY)
     ax.text(132, i, f"{r.p:.3f}" if r.p < .0995 else f"{r.p:.2f}", va="center", ha="center")
 ax.text(132, -.75, "$p$", ha="center", va="center")
-ax.set_xlim(-108, 142); ax.set_ylim(3.45, -1.0); ax.set_yticks(range(4)); ax.set_yticklabels([{"GENIE3": "GENIE3 (jitter)"}.get(m, m) for m in R.index])
+ax.set_xlim(-108, 142); ax.set_ylim(3.45, -1.0); ax.set_yticks(range(4)); ax.set_yticklabels(R.index)
 ax.set_xticks([-100, -50, 0, 50, 100]); ax.set_xticklabels([100, 50, 0, 50, 100])
 ax.spines["bottom"].set_bounds(-100, 100); [ax.spines[k].set_visible(False) for k in ("top", "right", "left")]
 ax.set_xlabel(f"share of calls (%)\nbars: {int(calls.iloc[0])} calls per method"); ax.xaxis.set_label_coords(108 / 250, -.12)

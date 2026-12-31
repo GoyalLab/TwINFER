@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Venn diagram of the top-1000 co-expression, shared and unshared TF-target pair lists, vemurafenib-treated and untreated melanoma (Figure 4).
+"""Venn diagram of the top-1000 co-expression, shared and unshared TF-target pair lists, vemurafenib-treated and untreated melanoma.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4).
+Figure   : real_data_analysis_and_melanoma.
 Produces : melanoma_venn_top1000.pdf (+ .png), 160 pt wide. Two area-proportional three-circle Venn
            diagrams side by side (vemurafenib-treated, untreated): co-expression |z_rho| (blue), shared |z_rho_s| (orange), unshared
            |z_rho_Delta| (yellow). Every circle is one list of 1000 pairs, so the label of a region is its pairs as % of one list; no outlines.

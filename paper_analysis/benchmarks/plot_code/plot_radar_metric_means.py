@@ -53,7 +53,7 @@ COLOR = {
 
 
 STYLE = {}                                                                         # line styles; default solid
-LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
+LABEL = {"GENIE3_JITTER": "GENIE3", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 AXES = ["Undirected\nunsigned", "Undirected\nsigned", "Directed\nunsigned", "Directed\nsigned"]
 METRICS = {"auprc": None, "topk_f1": None}
 PAGE = 230.0 / 72.0

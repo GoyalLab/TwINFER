@@ -7,10 +7,10 @@
 | `analysis_code/run_score_capture_libsize.sbatch` | SLURM / shell launcher |
 | `analysis_code/run_score_capture_thinning.sbatch` | SLURM / shell launcher |
 | `analysis_code/score_capture_libsize.py` | Cell-level capture factor with a real library-size normalisation (log1p CP10k over many genes) instead of the ideal division by the known factor s_cell (score_capture_thinning.py, conditions *_norm). |
-| `analysis_code/score_capture_thinning.py` | Capture thinning and cell-level capture variation of the Figure 2 simulations: score the stored 12,000-clone replicates after changing the mRNA counts the way sequencing would, and see how the z-scores shift. |
-| `plot_code/plot_capture_thinning.py` | Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor. |
+| `analysis_code/score_capture_thinning.py` | Capture thinning and cell-level capture variation of the simulations: score the stored 12,000-clone replicates after changing the mRNA counts the way sequencing would, and see how the z-scores shift. |
+| `plot_code/plot_capture_thinning.py` | Distribution plots: how the z-scores of the simulations shift under capture thinning and a cell-level capture factor. |
 | `plot_code/plot_heterogeneity_capture_paper.py` | Paper-style box plots: how capture variation and CP10k normalisation change the heterogeneity_vs_regulation z-scores. |
-| `plot_code/plot_mrna_distributions.py` | Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py. |
+| `plot_code/plot_mrna_distributions.py` | Per-cell mRNA count distributions of the simulations under the capture conditions of score_capture_thinning.py. |
 
 ## plot_capture_thinning.py
 
@@ -36,7 +36,7 @@
 
 ## Run
 
-Inputs are the stored 12,000-clone replicates of Figure 2 (`final_figure_data/<figure>/simulation_data/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/final_figure_data/capture_thinning/analysis_data/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
+Inputs are the stored 12,000-clone replicates (`final_figure_data/<figure>/simulation_data/*.tar.gz`). The tables are written to `$TWINFER_PROJECT_ROOT/final_figure_data/capture_thinning/analysis_data/` and the plots to `$TWINFER_PROJECT_ROOT/final_plots/capture_thinning/` (defaults of the scripts; both can be changed with `--out-dir` / `--data-dir`).
 
 ```bash
 source env.sh                                 # from the repository root

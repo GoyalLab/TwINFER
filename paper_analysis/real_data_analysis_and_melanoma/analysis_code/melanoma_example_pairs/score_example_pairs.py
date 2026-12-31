@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Shared / unshared decomposition of 16 example TF-target pairs in vemurafenib-treated and untreated melanoma (Figure 4).
+"""Shared / unshared decomposition of 16 example TF-target pairs in vemurafenib-treated and untreated melanoma.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4): plot data of plot_code/plot_melanoma_example_pairs.py.
+Figure   : real_data_analysis_and_melanoma: plot data of plot_code/plot_melanoma_example_pairs.py.
 Pairs    : 9 "unshared" pairs (unshared part >> shared part) and 7 "shared" pairs (shared >> unshared), see PAIRS.
 Scoring  : twinfer infer_with_twinfer(setting="single_time_point") with the package settings, set explicitly: variance="exact" (exact within-clone SD of
            rho_Delta) and include_singletons=False (only cells of clones with >= 2 cells, so rho = rho_s + rho_Delta x sqrt((1 - h_x)(1 - h_y))). Values: CP10k (counts x 1e4 /

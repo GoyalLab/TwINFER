@@ -1,6 +1,6 @@
 # identifying_motifs
 
-Figure 2: "Twin cross-correlations distinguish between triplet motifs".
+"Twin cross-correlations distinguish between triplet motifs".
 
 Three genes in three motifs (regulator → target):
 

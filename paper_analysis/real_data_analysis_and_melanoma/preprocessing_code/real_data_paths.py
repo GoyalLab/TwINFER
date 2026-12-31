@@ -1,12 +1,11 @@
-"""Where the data of Figure 4 (real_data_analysis_and_melanoma) lives: the one place the preprocessing scripts take their paths from.
+"""Where the data of real_data_analysis_and_melanoma lives: the one place the preprocessing scripts take their paths from.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4), preprocessing_code.
-Purpose  : every build script imports these constants instead of writing absolute paths. Raw inputs are read through the symbolic links in
-           raw_data/; rebuilt outputs are written to
-           REBUILD, never to final_data, so that a rerun can be compared with the final files without overwriting them.
+Figure   : real_data_analysis_and_melanoma, preprocessing_code.
+Purpose  : every build script imports these constants instead of writing absolute paths. Raw inputs are read from raw_data/;
+           rebuilt outputs are written to REBUILD, never to final_data, so that a rerun can be compared with the final files without overwriting them.
 Layout   : <PROJECT_ROOT>/final_figure_data/real_data_analysis_and_melanoma/
-             raw_data/      links to the raw downloads
-             final_data/    links to the final objects
+             raw_data/      raw downloads (folders, or links to them)
+             final_data/    final data, one folder per dataset
              input_folder/  small input tables
              analysis_data/preprocessing_rebuild/   output of the build scripts when they are rerun (REBUILD)
 Environment variables (all optional)
@@ -26,7 +25,7 @@ RAW = os.environ.get("REAL_DATA_RAW", os.path.join(FIGURE, "raw_data"))
 INPUT = os.path.join(FIGURE, "input_folder")
 REBUILD = os.environ.get("REAL_DATA_REBUILD", os.path.join(FIGURE, "analysis_data", "preprocessing_rebuild"))
 
-# %% raw data (links, see raw_data/)
+# %% raw data (see raw_data/)
 FATEMAP_RAW = os.path.join(RAW, "FateMap_GEO_and_barcode_tables")             # GEO GSE233766 matrices, starcode barcode tables
 WATERMELON_RAW = os.path.join(RAW, "Watermelon_cellranger_and_barcodes")
 LARRY_RAW = os.path.join(RAW, "LARRY_authors_zips_and_barcode_fastq")

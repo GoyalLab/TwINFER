@@ -50,8 +50,8 @@ plt.rcParams["lines.scale_dashes"] = False                         # dash length
 
 BEELINE = ["GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 SIGNED_BEELINE = ["SPEARMAN", "PPCOR", "SCSGL"]
-LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
-CHOSEN_LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}
+LABEL = {"GENIE3_JITTER": "GENIE3", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
+CHOSEN_LABEL = {"GENIE3_JITTER": "GENIE3", "GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}
 OK, WRONG, MISSED = "#111111", "#8d2c2d", "#999999"
 MISSED_STYLE = (0, (4, 3))
 WRONG_STYLE = ":"

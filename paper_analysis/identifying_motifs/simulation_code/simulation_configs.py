@@ -1,4 +1,4 @@
-"""Settings of the three triplet motifs of the identifying_motifs figure (Figure 2).
+"""Settings of the three triplet motifs of the identifying_motifs figure.
 
 Used by: simulate_replicates.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs` returns the three configurations (index = configuration number):

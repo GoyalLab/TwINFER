@@ -244,7 +244,7 @@ def load_hesc(tp):
 
 def load_michaels(sample):
     """Michaels et al. 2024 human T-cell progenitors, sample "T1" (day 5) / "T2" (day 10): the cells and clones
-    of the final Figure 5 (QC h5ads: mito <= 20 %, >= 200 genes, integer counts; clone labels
+    of real_data_analysis_and_melanoma (QC h5ads: mito <= 20 %, >= 200 genes, integer counts; clone labels
     cell_to_clone.csv); library = all genes of the cell."""
     d = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma", "final_data")
     h5 = os.path.join(d, "t_cell_Michaels_counts", f"michaels_{sample}_qc.h5ad")

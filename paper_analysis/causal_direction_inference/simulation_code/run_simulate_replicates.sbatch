@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figure 2 (causal_direction_inference): the four scenarios simulated for this figure, 100 replicates of 12,000 clones each, stored as
+# causal_direction_inference: the four scenarios simulated for this figure, 100 replicates of 12,000 clones each, stored as
 # <output_dir>/<scenario>.tar.gz (simulate_replicates.py; settings in simulation_settings.json, models in simulation_configs.py).
 # X_Y and X_to_Y come from the heterogeneity_vs_regulation run (heterogeneity_vs_regulation/simulation_code/run_simulate_replicates.sbatch); each task links
 # their archives into output_dir once they exist.

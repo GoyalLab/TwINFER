@@ -4,7 +4,7 @@ BEELINE methods that are not in the main benchmark figures, on the benchmark sim
 
 | Method | Code used | Time points | Shown in |
 |---|---|---|---|
-| GENIE3 (default) | `paper_analysis/benchmarks/beeline/` | 1 h + 20 h | `additional_methods_*.pdf` |
+| GENIE3 (unjittered), the default | `paper_analysis/benchmarks/beeline/` | 1 h + 20 h | `additional_methods_*.pdf` |
 | LEAP | CRAN archive, version 0.2 | 1 h + 20 h, 48 h | `additional_methods_*.pdf`, `additional_methods_48h_*.pdf` |
 | SCRIBE | github.com/cole-trapnell-lab/Scribe, dd2fe60 | 1 h + 20 h, 48 h | `additional_methods_*.pdf`, `additional_methods_48h_*.pdf` |
 | GRISLI | github.com/PCAubin/GRISLI, fc7ac01 | 1 h + 20 h, 48 h | `additional_methods_*.pdf`, `additional_methods_48h_*.pdf` |
@@ -16,6 +16,8 @@ BEELINE methods that are not in the main benchmark figures, on the benchmark sim
 The 48 h data have 500 cells at each of 48 hours, so 24,000 cells per simulation as in the main benchmark. They are for the methods that order cells in time. TwINFER uses two time points only, and its 1 h + 20 h score is the reference in the 48 h figures. SINGE and SINCERITIES need more than two time points. GRNVBEM gives no usable posterior in part of the fits (1 h + 20 h: 60 of 70 real and 497 of 670 synthetic fits gave a result), so it is compared with co-expression on the fits that gave a result. SCSGL with the densities of its authors' resampling approach is in `../scsgl_densities/`.
 
 `radar_plots/` has a radar plot of every `additional_methods_*.pdf` figure (`*_radar.pdf`), from the same tables. Each axis is one real network, or one synthetic network type (mean over its networks); the numbers are explained in `$TWINFER_PROJECT_ROOT/final_plots/benchmarks/synthetic_network/radar/synthetic_radar_axes_key.pdf`, written by `paper_analysis/benchmarks/synthetic_network/plot_code/plot_radar_synthetic_networks.py`. The dashed line is a random ranking. The plotted values are in `plot_data/additional_methods_*_radar.csv`.
+
+`line_plots/` has one line per network, with the median and the interquartile range (IQR, 25th to 75th percentile) over the networks. `all_methods_*_lines.pdf`: 1 h + 20 h, the methods of the main figures and the additional ones; GENIE3 is the run with jitter shown in the main figures, GENIE3 (unjittered) the default. `additional_methods_48h_*_lines.pdf`: the methods of the 48 h bar plots. Synthetic networks are coloured by network set. The dashed line is a random ranking (top-k F1: the median base rate; in the bar plots the mean). The plotted values are in `plot_data/*_lines.csv`, the medians and quartiles in `plot_data/*_lines_summary.csv`.
 
 | Folder | Contents |
 |---|---|

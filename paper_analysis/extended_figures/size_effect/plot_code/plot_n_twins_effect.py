@@ -11,7 +11,7 @@ Y axes   : z_rho and z_rho_s share the same y-axis limits.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF); filled grey boxes with black edges,
            outliers shown, light y grid, dotted zero line, dashed lines at +-|z| of the two-sided p-values in P_VALUES.
 
-Scenarios: X,Y; X->Y; X->Y 2 states; X,Y 2 states (the order of the paper's figure 2).
+Scenarios: X,Y; X->Y; X->Y 2 states; X,Y 2 states (the order of heterogeneity_vs_regulation).
 Plotted values: plot_data/n_twins_effect/z_scores_n_twins_plot_data.csv and p_value_lines.csv.
 
 Usage    : python3 plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
@@ -42,7 +42,7 @@ P_VALUES = [0.01]                                                            # d
 P_DASHES = [(0, (5, 3))]
 
 
-SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]     # order of the paper's figure 2
+SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]     # order of heterogeneity_vs_regulation
 LABELS = ["1", "2", "3", "4"]                                               # heterogeneity_vs_regulation inference scenarios 1-4
 XLABEL = "scenarios"
 PLOTS = [("z_rho", r"z-score of" "\n" r"co-expression $z_{\hat{\rho}}$", "z_rho_effect_n_twin.pdf"),

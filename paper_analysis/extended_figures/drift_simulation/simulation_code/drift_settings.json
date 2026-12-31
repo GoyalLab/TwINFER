@@ -8,7 +8,8 @@
     "n_replicates        : replicates per network (100 in the figure).",
     "replicates_per_task : replicates simulated by one SLURM array task. Tasks = 2 networks x ceil(n_replicates / replicates_per_task):",
     "                   with 100 / 10 that is 20 tasks, --array=0-19 in run_simulate_drift_replicates.sbatch.",
-    "workers, cores_per_worker : replicates run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task."
+    "workers, cores_per_worker : replicates run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task.",
+    "seed             : random seed (integer >= 0). The stored archives were simulated without a seed: a new run has the same distributions, not the same numbers."
   ],
   "input_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/input_folder",
   "output_dir": "$TWINFER_PROJECT_ROOT/final_figure_data/extended_figures/drift_simulation/simulation_data_regenerated",
@@ -16,5 +17,6 @@
   "n_replicates": 100,
   "replicates_per_task": 10,
   "workers": 2,
-  "cores_per_worker": 10
+  "cores_per_worker": 10,
+  "seed": 101010
 }

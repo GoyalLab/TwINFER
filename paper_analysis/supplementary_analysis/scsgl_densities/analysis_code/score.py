@@ -6,7 +6,6 @@ Output : replicates.csv (every dataset) and network_means.csv (per network: mean
 Usage  : source env.sh; python3 score.py [--partial]      (python with the twinfer package)"""
 
 import json
-import os
 import sys
 from pathlib import Path
 import numpy as np

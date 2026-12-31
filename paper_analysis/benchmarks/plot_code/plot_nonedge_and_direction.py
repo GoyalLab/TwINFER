@@ -34,8 +34,8 @@ from paper_analysis.benchmarks.real_network.plot_code import plot_radar_real_net
 
 # %% Settings
 METHODS = ["GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
-NAME = {"GRNBOOST2": "GRNBoost2", "GENIE3_JITTER": "GENIE3 (jitter)"}
-ORDER_RIGHT = ["TwINFER", "GENIE3 (jitter)", "GRNBoost2", "SCODE"]                # the methods that give a direction
+NAME = {"GRNBOOST2": "GRNBoost2", "GENIE3_JITTER": "GENIE3"}
+ORDER_RIGHT = ["TwINFER", "GENIE3", "GRNBoost2", "SCODE"]                # the methods that give a direction
 FONT, H = 6, 150.0                                                               # font size and page height in pt
 BOTTOM, HEIGHT = 62.0, 80.0                                                      # bottom and height of the panels in pt
 
@@ -106,6 +106,7 @@ def directed_by_type(name, folder, order_right):
         d = pd.read_csv(plot_data / "summary_directed_by_type.csv").rename(columns={"network_type": "type"})
     else:
         d = pd.read_csv(plot_data / "summary_directed_by_network.csv").rename(columns={"network": "type"})
+    d = d[d.method.isin(["TwINFER"] + METHODS)]                                  # without the unjittered GENIE3, which would get the same label
     d["group"] = d.method.map(lambda m: key(m))
     d = d[d.group.isin(order_right)][["group", "type", "topk_precision", "n_runs"]].rename(columns={"topk_precision": "precision"})
     rnd = pd.read_csv(plot_data / f"{name}_radar_metric_means_topk_f1.csv", index_col=0).loc["Random", "Directed unsigned"]

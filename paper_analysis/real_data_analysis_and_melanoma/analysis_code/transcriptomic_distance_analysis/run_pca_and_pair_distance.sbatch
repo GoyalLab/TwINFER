@@ -7,7 +7,7 @@
 #SBATCH -t 04:00:00
 #SBATCH --array=0-7
 #SBATCH --job-name=real_data_distance
-# Figure 4 (real_data_analysis_and_melanoma), transcriptomic distance analysis: 5,000-HVG PCA (50 PCs) and clonal / random pair distances
+# real_data_analysis_and_melanoma, transcriptomic distance analysis: 5,000-HVG PCA (50 PCs) and clonal / random pair distances
 # for ONE dataset per array task (the 9 datasets below; PEtracer E9.5 needs the large-memory job run_pca_and_pair_distance_petracer_E9.5.sbatch).
 # Output: analysis_data/transcriptomic_distance_analysis/{pca5k,pair_distance}/ ; afterwards run build_distance_plot_data.py and plot_code/plot_transcriptomic_distance.py.
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"

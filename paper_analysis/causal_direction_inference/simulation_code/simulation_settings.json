@@ -1,7 +1,7 @@
 {
   "_comment": [
     "Paths may contain environment variables such as $TWINFER_PROJECT_ROOT (set by env.sh).",
-    "Settings of the Figure 2 simulations (simulate_replicates.py). This is the only file to edit; the model settings of the four",
+    "Settings of the causal_direction_inference simulations (simulate_replicates.py). This is the only file to edit; the model settings of the four",
     "scenarios are in simulation_configs.py.",
     "input_dir           : connectivity matrices and median_parameter.csv (simulation_example_input_data/ of this repository).",
     "output_dir          : new folder for <scenario>.tar.gz, read by the analysis with --simulation-dir.",

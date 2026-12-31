@@ -14,9 +14,9 @@ Stochastic simulation (Gillespie algorithm) of gene expression on a regulatory n
 * a connectivity matrix: a text file with one row and one column per gene, `matrix[i, j]` = effect of gene i on gene j (positive = activation, negative = repression, 0 = no link);
 * a parameter sheet: one row per gene with the promoter switching rates, production rates and half-lives of mRNA and protein, and the regulation parameters.
 
-For the command line, the parameter sheet also needs two columns: `pair_id` (number of the parameter set) and `gene_id` (1, 2, ... = the gene's position in the connectivity matrix). `--row_to_start` and `--row_to_end` are `pair_id` values.
+To simulate many parameter sets, the command line reads two more columns of the parameter sheet: `pair_id` (number of the parameter set) and `gene_id` (1, 2, ... = the gene's position in the connectivity matrix). `--row_to_start` and `--row_to_end` are `pair_id` values. A set needs one row per gene of the network; sets with too few rows are skipped with a warning, or stop the run with an error if no set can be simulated. A set that is already in the output folder is skipped, and reported, if the network name, the number of cells, the seed and the other settings are the same.
 
-Examples of both are in [`simulation_example_input_data/`](../../../simulation_example_input_data/).
+Examples of both are in [`simulation_example_input_data/`](../../../simulation_example_input_data/): `median_parameter.csv` has six parameter sets (`pair_id` 0-5) for two genes. `process_param_set` takes row numbers instead, for example `[0, 0]`, and does not use the two columns.
 
 **Output**: a table with one row per cell and time point: `cell_id`, `time_step` (hours after division), `<gene>_mRNA`, `<gene>_protein`, `replicate` (1 or 2 = which sister), `clone_id` (the twin pair). This is the input of `twinfer.inference.coexpression_decomposition_z_scores.infer_with_twinfer` for one time point; for two time points, pass it through `sample_cells_once` first. An example is in [`simulation_example_output_data/`](../../../simulation_example_output_data/).
 

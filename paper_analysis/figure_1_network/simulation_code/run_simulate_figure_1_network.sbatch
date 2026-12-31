@@ -1,5 +1,5 @@
 #!/bin/bash
-# 14-gene network of Figure 1: 10 replicates of 12,000 clones (simulate_figure_1_network.py, settings in simulation_settings.json), one replicate per array task.
+# 14-gene network: 10 replicates of 12,000 clones (simulate_figure_1_network.py, settings in simulation_settings.json), one replicate per array task.
 #
 # Compute  : measured with 52 CPUs: 3 h 53 min - 4 h 05 min per replicate. A replicate that times out is lost (no checkpoint); resubmit it with --array=<k>.
 # Memory   : 65.6 GB peak (12,000 clones x 6,000 h x 56 species x 8 bytes, doubled by the conversion to a table); 80 GB requested.

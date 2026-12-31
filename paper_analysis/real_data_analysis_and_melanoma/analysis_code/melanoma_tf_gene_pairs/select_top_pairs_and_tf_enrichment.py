@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Top-1000 TF-target pair lists of the two melanoma datasets, their Venn diagram and the TF enrichment of each list (Figure 4).
+"""Top-1000 TF-target pair lists of the two melanoma datasets, their Venn diagram and the TF enrichment of each list.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4): plot data of plot_code/plot_melanoma_venn.py and plot_code/plot_melanoma_tf_enrichment.py.
+Figure   : real_data_analysis_and_melanoma: plot data of plot_code/plot_melanoma_venn.py and plot_code/plot_melanoma_tf_enrichment.py.
 Datasets : treated (vemurafenib) and untreated melanoma; named FM01 and FM06 in GEO, melanoma_treated_FM01 and melanoma_untreated_FM06 in the saved data folders.
 Steps    : 1. Pairs = candidate pairs scored in BOTH datasets (score_tf_target_pairs.py), in the order of the treated file. A pair of
               two TFs (A-B and B-A, same correlation) is kept once.

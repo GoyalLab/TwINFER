@@ -15,7 +15,7 @@
 #                6,000 cells, 1500 h burn-in, twins for 48 h after division, sampled hourly. One output file per parameter set.
 #                Parameters come from parameters_3genes_positive_reg_pi_on_r_add_scaled.csv; the network from connectivity_matrix_X_Y.txt (sheet: input_folder, network: simulation_example_input_data of the repository).
 # Array tasks : task k simulates parameter sets 600k ... 600k+599 (set 24,999 is the last), so --array=0-41 covers all 25,000 sets.
-#                Sets whose output file already exists are skipped, so a stopped array can simply be resubmitted.
+#                Sets already simulated with the same settings are skipped, so a stopped array can simply be resubmitted.
 # Environment : OUT_ROOT           output root (default final_figure_data/parameter_scan/simulation_data/parameter_scan_raw);
 #                                  files go to $OUT_ROOT/X_Y/ and logs to $OUT_ROOT/logs/
 #               SAVE_BEFORE_DIVISION=1  also write the large simulation_before_division_* file (default: not written)

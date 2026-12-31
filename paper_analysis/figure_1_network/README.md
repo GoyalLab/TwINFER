@@ -1,6 +1,6 @@
 # figure_1_network
 
-Simulation of the 14-gene network of Figure 1: 10 replicates of 12,000 clones. Only the simulation is here; the figure itself is a drawing of the network.
+Simulation of the 14-gene network: 10 replicates of 12,000 clones. Only the simulation is here; the figure itself is a drawing of the network.
 
 Network (all activations; gene 9 is isolated): 1 → 2, 1 → 3, 2 → 4; 5 → 6, 5 → 7, 6 → 7, 6 → 8; 10 → 11, 11 → 12, 12 → 13, 12 → 14, 13 ↔ 14. The connectivity matrix is `simulation_example_input_data/connectivity_matrix_figure_1_network.txt`.
 

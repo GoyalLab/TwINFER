@@ -22,7 +22,7 @@ from twinfer.utils.paths import get_data_root
 ROOT = get_data_root().parent
 DATA = ROOT / "final_figure_data/supplementary_analysis/compute_needs/plot_data"
 OUT = ROOT / "final_plots/supplementary_analysis/compute_needs"
-NAME = {"GENIE3_JITTER": "GENIE3 (jitter)", "GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}
+NAME = {"GENIE3_JITTER": "GENIE3", "GRNBOOST2": "GRNBoost2", "SPEARMAN": "co-expression"}
 CELLS, GENES = 24000, 6                                                        # fixed number of cells (left) and genes (right)
 TIMES = {1: "1 s", 10: "10 s", 60: "1 min", 600: "10 min", 3600: "1 h"}
 LIMITS = (0.7, 20000)

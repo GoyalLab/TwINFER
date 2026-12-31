@@ -1,6 +1,6 @@
 # The other network-inference methods
 
-Runs the methods TwINFER is compared with on the synthetic and real benchmark networks, and on the network of Figure 1. The scripts are adapted from [BEELINE](https://github.com/Murali-group/Beeline) (commit 37464085, GPL-3.0).
+Runs the methods TwINFER is compared with on the synthetic and real benchmark networks, and on the 14-gene network (figure_1_network). The scripts are adapted from [BEELINE](https://github.com/Murali-group/Beeline) (commit 37464085, GPL-3.0).
 
 | Method | Code used | Settings |
 |---|---|---|
@@ -11,7 +11,7 @@ Runs the methods TwINFER is compared with on the synthetic and real benchmark ne
 | GRNBoost2, GENIE3 | arboreto 0.1.6 | default |
 | GENIE3 (jitter) | arboreto 0.1.6 | counts + a random number between 1e-5 and 1e-3 |
 
-GENIE3 (jitter) is our addition. Many cells have the same low count, and GENIE3 scores no better than chance on such ties. The very small random number breaks the ties without changing the order of different counts. The main figures show GENIE3 (jitter), the supplement the default GENIE3.
+GENIE3 (jitter) is our addition. Many cells have the same low count, and GENIE3 scores no better than chance on such ties. The very small random number breaks the ties without changing the order of different counts. The main figures show GENIE3 (jitter), labelled GENIE3, the supplement the default GENIE3.
 
 Co-expression (Spearman correlation) is computed by `../analysis_code/compute_spearman_baseline.py`.
 

@@ -10,7 +10,7 @@ import pandas as pd
 from numba import set_num_threads
 
 from twinfer.simulation.gillespie_simulations import (
-    add_interaction_terms, assign_parameters_to_genes, divide_mother_cell_content, generate_initial_state_from_genes,
+    add_interaction_terms, assign_parameters_to_genes, check_one_row_per_gene, divide_mother_cell_content, generate_initial_state_from_genes,
     generate_reaction_network_from_matrix, is_steady_state, read_input_matrix, resolve_all_k_add,
     setup_gillespie_params_from_reactions, validate_simulation_inputs)
 
@@ -33,8 +33,7 @@ class Network:
     def __init__(self, rows, config):
         self.mode = config.get("combinatorial_interaction_type", "additive")
         n_genes, self.connectivity = read_input_matrix(config["path_to_connectivity_matrix"])
-        if len(rows) < n_genes:
-            raise ValueError(f"the network has {n_genes} genes, but only {len(rows)} parameter rows were given")
+        check_one_row_per_gene(rows, n_genes, config["path_to_connectivity_matrix"])
         self.reactions, self.genes = generate_reaction_network_from_matrix(self.connectivity, combinatorial_interaction_type=self.mode)
         parameters = assign_parameters_to_genes(config["param_csv"], self.genes, rows)
         n_matrix = np.zeros((n_genes, n_genes)) if config.get("n_matrix") is None else np.array(config["n_matrix"], dtype=float)

@@ -40,7 +40,7 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
 METHODS = ["TwINFER", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR", "SCODE", "SCSGL"]
 COLOR = {"TwINFER": "#2a78d6", "GENIE3_JITTER": "#eb6834", "GRNBOOST2": "#1baf7a", "SPEARMAN": "#eda100",
          "PIDC": "#e87ba4", "PPCOR": "#008300", "SCODE": "#4a3aa7", "SCSGL": "#e34948"}
-LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
+LABEL = {"GENIE3_JITTER": "GENIE3", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 METHODS_DIRECTED = METHODS
 SCHEMES = {"t20_all": r"TwINFER $|z_{\hat{\rho}_{\Delta}}|$",
            "directed": r"TwINFER $|\hat{\rho}^{\dagger}_{x(t_{1}) \to y(t_{2})}| - |\hat{\rho}_{s}|$"}   # scheme: legend name of TwINFER

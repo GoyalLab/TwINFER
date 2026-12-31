@@ -1,4 +1,23 @@
-"""Simulate twin cells of a gene regulatory network with the Gillespie algorithm."""
+"""Simulate twin cells of a gene regulatory network with the Gillespie algorithm.
+
+Each gene has a promoter that switches on and off, mRNA and protein. The protein of a regulator changes the rate at which the promoter of
+its target switches on. One simulation has three steps:
+    1. mother cells run until gene expression is at steady state
+    2. every mother cell divides into two sisters (twins)
+    3. both sisters run on independently, and their molecules are recorded
+
+Example
+    from twinfer.simulation.gillespie_simulations import process_param_set
+    path = process_param_set([0, 0], "rows_0_0", settings)      # row of the parameter sheet for each gene; settings: see process_param_set
+
+Command line, for many parameter sets
+    python3 -m twinfer.simulation.gillespie_simulations --help
+
+Names used below
+    k_on, k_off    rates at which the promoter switches on and off, per hour
+    k_add          largest change of k_on by a regulator, per hour
+    K, n           protein level at which a regulator has half of its effect, and the Hill exponent (steepness)
+"""
 # %% Imports
 import os
 import uuid
@@ -14,27 +33,28 @@ import gc
 from numba.typed import List
 from joblib import Parallel, delayed
 from tqdm import tqdm
-import glob
 import ast
 from scipy.optimize import curve_fit
 # %% Input utilities
 
 def read_input_matrix(path_to_matrix: str) -> (int, np.ndarray):
-    """
-    Reads an input matrix from a specified file path and returns its dimensions and content.
+    """Read a connectivity matrix from a text file.
 
-    Args:
-        path_to_matrix (str): The file path to the matrix file. The file should contain
-                              a comma-separated matrix of integers.
+    Parameters
+    ----------
+    path_to_matrix : str
+        File with one row and one column per gene, separated by commas, in whole numbers. ``matrix[i, j]`` is the effect of gene i on gene j:
+        positive = activation, negative = repression, 0 = none.
 
-    Returns:
-        tuple: A tuple containing:
-            - int: The number of rows in the matrix.
-            - np.ndarray: The matrix as a NumPy array. If the matrix is a single value,
-                          it is reshaped into a 1x1 array.
+    Returns
+    -------
+    n_genes : int
+    matrix : array, genes x genes
 
-    Raises:
-        ValueError: If the file cannot be loaded.
+    Raises
+    ------
+    ValueError
+        If the file cannot be read.
     """
     try:
         matrix = np.loadtxt(path_to_matrix, dtype=int, delimiter=',')
@@ -45,27 +65,33 @@ def read_input_matrix(path_to_matrix: str) -> (int, np.ndarray):
         raise ValueError(f"Error loading matrix from {path_to_matrix}: {e}")
 
 
-def assign_parameters_to_genes(csv_path, gene_list, rows=None):
-    """
-    Assigns parameters to a list of genes based on values from a CSV file.
+def assign_parameters_to_genes(csv_path, gene_list, rows):
+    """Give every gene one row of the parameter sheet.
 
-    This function reads a CSV file containing parameter values, selects rows 
-    either randomly or based on the provided indices, and assigns the parameters 
-    to the specified genes. It calculates additional parameters such as 
-    degradation rates for mRNA and protein based on their respective half-lives.
+    The half-lives are turned into degradation rates, ln(2) / half-life. If the sheet has pi_on instead of k_off (pi_on = fraction of time the
+    promoter is on without regulation), k_off is computed from it.
 
-    Args:
-        csv_path (str): Path to the CSV file containing parameter values. 
-                        The file should have columns including 'mrna_half_life' 
-                        and 'protein_half_life'.
-        gene_list (list): List of gene names to which parameters will be assigned.
-        rows (list, optional): List of row indices to select from the CSV file. 
-                               If None, rows are randomly selected with replacement. 
-                               Defaults to None.
+    Parameters
+    ----------
+    csv_path : str
+        The parameter sheet. Its first column is the row number; the others are k_on, k_off or pi_on, mrna_half_life, protein_half_life,
+        k_prod_mRNA, k_prod_protein and, for the regulation, n_<gene>_to_<gene> and k_add_<gene>_to_<gene>.
+    gene_list : list of str
+    rows : list of int
+        Row number for each gene, in the order of ``gene_list``. A row can be used for several genes. Rows beyond the number of genes
+        are ignored.
 
-    Returns:
-            param_dict (dict): A dictionary mapping parameter names (formatted 
-                                 as "{parameter_gene}") to their values.
+    Returns
+    -------
+    dict {"{name}": value}
+        The names keep their braces, as in the reaction rates: "{k_on_gene_1}" for a gene, "{n_gene_1_to_gene_2}" for a regulation.
+
+    Raises
+    ------
+    ValueError
+        If the file does not exist or has neither k_off nor pi_on.
+    KeyError
+        If a row number is not in the sheet.
     """
     try:
         df = pd.read_csv(csv_path, index_col=0)
@@ -100,27 +126,33 @@ def assign_parameters_to_genes(csv_path, gene_list, rows=None):
 
 
 def _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_interaction_type="additive"):
-    """
-    The single definition of a gene's regulated activation rate k_on_eff
-    (formulas below), as a string in the parameter placeholders and
-    <gene>_protein. The reactions, the K calculation and is_steady_state all use
-    this string, so they cannot disagree.
+    """Rate at which the promoter of one gene switches on, including its regulators, as text.
 
-    H = protein**n / (K**n + protein**n) is the Hill term of a regulator.
+    This is the only definition of the regulation: the reactions, the calculation of K and `is_steady_state` all use it, so they cannot
+    disagree.
 
-    - no regulator: k_on
-    - one regulator: k_on +/- k_add*H
-    - two same-sign regulators, OR or AND: k_on +/- k_add*pre_factor*(r1*h1 + r2*h2 + r12*h1*h2)/(1 + h1 + h2 + h1*h2),
-      h = (protein/K)**n, pre_factor = 0.5*xi with xi = 4/3 (OR), 4 (AND)
-    - every other case with two or more regulators (additive): k_on + sum(sign*k_add_edge*H/n_same_sign),
-      n_same_sign = number of regulators with that sign.
+    With H = protein^n / (K^n + protein^n) for a regulator, and h = (protein / K)^n:
+        no regulator                                   k_on
+        one regulator                                  k_on +/- k_add H
+        two regulators of the same sign, "OR"          k_on +/- (2/3) k_add (h1 + h2 + h1 h2) / (1 + h1 + h2 + h1 h2)
+        two regulators of the same sign, "AND"         k_on +/- 2 k_add (h1 h2) / (1 + h1 + h2 + h1 h2)
+        all other cases with two or more ("additive")  k_on + sum over the regulators of (sign k_add H / number of regulators with that sign)
 
-    The mean of k_add_edge over the regulators of one sign is the gene's total k_add for that sign:
-    together they saturate at that mean. Unequal k_add_edge values only divide this total between
-    them, as weights k_add_edge/sum(k_add_edge).
+    In the additive case, regulators of the same sign together reach the mean of their k_add. A regulated rate is never below 0; this limit is
+    applied to the whole sum, so that repression can also lower k_on itself.
 
-    Regulated genes are floored at 0 after everything is summed: flooring the
-    regulatory term alone would stop repression from going below the baseline.
+    Parameters
+    ----------
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+    j : int
+        Position of the gene.
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
+
+    Returns
+    -------
+    str
+        With parameter names in braces and the protein counts as <gene>_protein.
     """
     curr_gene = gene_list[j]
     kon_term = f"{{k_on_{curr_gene}}}"
@@ -186,16 +218,21 @@ def _k_on_eff_expression(connectivity_matrix, gene_list, j, combinatorial_intera
 
 
 def _compile_k_on_eff(expression, param_dict, overrides=None):
-    """
-    Compile an expression of _k_on_eff_expression with the numbers from param_dict.
-    A missing k_add counts as 0, a missing Hill exponent as 2 and a missing K as 1.
-    overrides: {placeholder prefix: value}, e.g. {"{K_": 1.0} sets every K to 1.
+    """Fill the numbers into the text of `_k_on_eff_expression` and compile it, for `_evaluate_k_on_eff`.
+
+    Parameters
+    ----------
+    expression : str
+    param_dict : dict {"{name}": value}
+        If missing, k_add counts as 0, n as 2 and K as 1; any other missing parameter raises KeyError.
+    overrides : dict {start of a name: value}, optional
+        Use this value for all names that start like this, e.g. ``{"{K_": 1.0}`` for every K.
     """
     defaults = {"{k_add_": 0.0, "{n_": 2.0, "{K_": 1.0}
     overrides = overrides or {}
 
     def value(match):
-        """Value that replaces one ``{name}`` of the rate expression: an override with a matching prefix, else the entry of ``param_dict``, else a default with a matching prefix; KeyError if none applies."""
+        """The number for one name in braces: from ``overrides``, otherwise from ``param_dict``, otherwise the default."""
         key = match.group(0)
         for prefix, number in overrides.items():
             if key.startswith(prefix):
@@ -211,44 +248,32 @@ def _compile_k_on_eff(expression, param_dict, overrides=None):
 
 
 def _evaluate_k_on_eff(compiled_expression, proteins):
-    """Evaluate a compiled k_on_eff. proteins: {"<gene>_protein": number or array}."""
+    """Value of a rate compiled by `_compile_k_on_eff`. ``proteins``: {"<gene>_protein": number, or array with one value per cell}."""
     return eval(compiled_expression, {"max": np.maximum}, proteins)
 
 
 def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray,
                                           combinatorial_interaction_type:str = "additive"):
-    """
-    Generate a reaction network from a given connectivity matrix.
+    """List the reactions of a network: six per gene.
 
-    This function constructs a reaction network based on gene interactions defined 
-    in the input connectivity matrix. It generates reactions for gene activation/inactivation, 
-    regulation, mRNA production/degradation, and protein production/degradation 
-    for each gene in the network.
+    They are: promoter on (its rate includes the regulators, see `_k_on_eff_expression`), promoter off, and production and degradation of mRNA
+    and of protein.
 
-    Args:
-        connectivity_matrix (np.ndarray): A square matrix representing gene interactions. 
-            Each element connectivity_matrix[i, j] indicates the regulatory effect of gene i 
-            on gene j. Positive values represent activation, negative values represent 
-            repression, and zero indicates no interaction.
+    Parameters
+    ----------
+    connectivity_matrix : array, genes x genes
+        ``matrix[i, j]`` is the effect of gene i on gene j: positive = activation, negative = repression, 0 = none.
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
+        How two regulators of the same sign act together.
 
-    Returns:
-        Tuple[pd.DataFrame, List[str]]:
-            - reactions_df (pd.DataFrame): A DataFrame containing the reaction network. 
-              Each row represents a reaction with the following columns:
-                - 'species1': The species involved in the reaction.
-                - 'change1': The change in the count of 'species1'.
-                - 'species2': The second species involved in the reaction (if applicable).
-                - 'change2': The change in the count of 'species2'.
-                - 'time': Placeholder for reaction time (currently set to "-").
-                - 'propensity': The propensity function for the reaction.
-            - gene_list (List[str]): A list of gene names generated from the connectivity matrix.
-
-    Notes:
-        - The propensity functions for reactions are defined using a set of predefined templates.
-        - Parameters for each reaction are dynamically generated based on the gene and interaction 
-          matrix information.
-        - The function aggregates reactions with identical species and changes into a single row 
-          with combined propensity functions.
+    Returns
+    -------
+    reactions_df : pandas.DataFrame
+        One row per reaction:
+        species1, change1, species2, change2 = the species that change and by how much ("-" if there is only one);
+        propensity = the rate as text, with parameter names in braces, e.g. "{k_off_gene_1}*gene_1_A"; time = not used.
+    gene_list : list of str
+        gene_1, gene_2, ... in the order of the matrix.
     """
     n_genes = connectivity_matrix.shape[0]
     gene_list = [f"gene_{i+1}" for i in range(n_genes)]
@@ -301,25 +326,12 @@ def generate_reaction_network_from_matrix(connectivity_matrix: np.ndarray,
     return reactions_df, gene_list                                      
 
 def generate_initial_state_from_genes(gene_list):
-    """
-    Generate the initial state for a list of genes.
+    """Molecules of one cell at the start: every promoter off, no mRNA, no protein.
 
-    This function creates a DataFrame representing the initial state of species
-    associated with each gene in the provided list. For each gene, the following
-    species are initialized:
-    - `<gene>_A`: Active state, initialized with a count of 0.
-    - `<gene>_I`: Inactive state, initialized with a count of 1.
-    - `<gene>_mRNA`: Messenger RNA, initialized with a count of 0.
-    - `<gene>_protein`: Protein, initialized with a count of 0.
-
-    Args:
-        gene_list (list of str): A list of gene names for which the initial states
-                                 are to be generated.
-
-    Returns:
-        pandas.DataFrame: A DataFrame containing the initial states of the species
-                          for each gene. Each row represents a species with its
-                          name (`species`) and initial count (`count`).
+    Returns
+    -------
+    pandas.DataFrame
+        Columns species and count, with four species per gene: <gene>_A (promoter on), <gene>_I (promoter off), <gene>_mRNA and <gene>_protein.
     """
     states = []
     for g in gene_list:
@@ -332,22 +344,27 @@ def generate_initial_state_from_genes(gene_list):
     return pd.DataFrame(states)
 
 def assign_k_values_matrix(param_dict, connectivity_matrix, gene_list, K_to_use):
-    """
-    Assign k-values for every regulatory interaction using a K matrix.
+    """Use given values of K, one for every regulation.
 
     Parameters
     ----------
-    gene_list : list of gene names
-    connectivity_matrix : numpy array (n_genes x n_genes)
-        Nonzero entries indicate regulatory edges.
-    param_dict : dict
-        Dictionary where {k_src_to_tgt} keys will be replaced.
-    K_to_use : numpy array (n_genes x n_genes)
-        K-value matrix, where K_to_use[i, j] is K(src -> tgt).
+    param_dict : dict {"{name}": value}
+        Changed in place.
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+    K_to_use : array, genes x genes
+        ``K_to_use[i, j]`` belongs to the effect of gene i on gene j. Other entries are ignored.
 
     Returns
     -------
-    param_dict : updated dict with new {k_src_to_tgt} values.
+    K_values : array
+        The values used, one per regulation.
+    param_dict : dict
+
+    Raises
+    ------
+    ValueError
+        If the matrix has the wrong shape, or a K is missing, 0 or negative.
     """
 
     n_genes = len(gene_list)
@@ -397,22 +414,28 @@ def assign_k_values_matrix(param_dict, connectivity_matrix, gene_list, K_to_use)
 def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list,
                                       target_hill=0.5, scale_K=None,
                                       combinatorial_interaction_type="additive"):
-    """
-    Calculate steady-state protein levels and assign K values for gene interactions.
+    """Set K of every regulation to the expected protein level of the regulator, so that regulators work in the middle of their range.
 
-    Args:
-        param_dict (dict): Dictionary containing parameters for gene regulation.
-        connectivity_matrix (numpy.ndarray): Matrix representing gene interactions.
-        gene_list (list): List of gene names.
-        target_hill (float, optional): Hill function value used to scale regulatory
-                                       effects. Default is 0.5.
-        scale_K (numpy.ndarray, optional): Scaling matrix for K values. If None,
-                                           defaults to a matrix of ones.
-        combinatorial_interaction_type (str): One of 'additive', 'AND', 'OR'.
-    Returns:
-        tuple:
-            - protein_levels (numpy.ndarray): Steady-state protein levels per gene.
-            - param_dict (dict): Updated dictionary with assigned K values.
+    The expected level is the mean protein count at steady state if all regulators of the gene have the fraction ``target_hill`` of their
+    full effect.
+
+    Parameters
+    ----------
+    param_dict : dict {"{name}": value}
+        Changed in place. Needs k_add (`resolve_all_k_add`).
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+    target_hill : float
+        Between 0 and 1.
+    scale_K : array, genes x genes, optional
+        Factors by which the values of K are multiplied. Default: 1.
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
+
+    Returns
+    -------
+    protein_levels : array
+        Expected protein level of every gene, at least 0.1.
+    param_dict : dict
     """
     n_genes = len(gene_list)
     if scale_K is None:
@@ -450,33 +473,21 @@ def generate_K_from_steady_state_calc(param_dict, connectivity_matrix, gene_list
     return protein_levels, param_dict
 
 def validate_k_add_matrix(k_add_matrix, connectivity_matrix, gene_list):
-    """
-    Validate the shape and values of a per-edge k_add matrix before it is used
-    in add_interaction_terms.
+    """Check a matrix of k_add values and return it as an array of floats.
 
-    Only entries corresponding to actual regulatory edges (where
-    connectivity_matrix[i, j] != 0) are checked. NaN is permitted for such
-    entries and signals that the value is unset, so the caller can fall back
-    to a CSV-provided value or the sign-based default (6.0 / 0.8). Entries
-    with no corresponding edge are never checked.
+    Parameters
+    ----------
+    k_add_matrix : array, genes x genes
+        ``k_add_matrix[i, j]`` belongs to the effect of gene i on gene j. It is always positive: the sign of the effect comes from the
+        connectivity matrix. Entries without a regulation are not checked.
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+        For the error messages.
 
-    Args:
-        k_add_matrix (array-like): Matrix of shape (n_genes, n_genes) where
-                                   k_add_matrix[i, j] is the per-edge k_add
-                                   magnitude for the interaction gene_i -> gene_j.
-                                   Use NaN for edges where no explicit value is
-                                   supplied.
-        connectivity_matrix (np.ndarray): Square matrix representing gene
-                                          interactions. Non-zero entries mark
-                                          regulatory edges.
-        gene_list (list): List of gene names, used only for error messages.
-
-    Returns:
-        np.ndarray: The validated matrix, cast to float.
-
-    Raises:
-        ValueError: If the matrix shape does not match (n_genes, n_genes),
-                   or if a non-NaN value at an existing edge is <= 0.
+    Raises
+    ------
+    ValueError
+        If the matrix has the wrong shape, or a value is missing, 0 or negative.
     """
     n = len(gene_list)
     k_add_matrix = np.asarray(k_add_matrix, dtype=float)
@@ -505,41 +516,40 @@ def resolve_all_k_add(param_dict, connectivity_matrix, gene_list,
                       k_add_list=None, k_add_matrix=None, use_csv_k_add=True,
                       default_pos=6.0, default_neg=0.8, verbose=True,
                       combinatorial_interaction_type="additive"):
-    """
-    Resolves k_add values for every gene/edge and writes them to param_dict.
-    Removes any unused k_add keys so param_dict only contains values that
-    are actually referenced downstream. Sole function responsible for
-    writing {k_add_...} keys.
+    """Decide which k_add every regulation gets, and write it into ``param_dict``.
 
-    Genes with 1 regulator, or 2 same-sign regulators in OR/AND mode, use a
-    single per-gene value ({k_add_<gene>}), resolved in order: k_add_list ->
-    k_add_matrix (all regulators must be specified; averaged if 2) ->
-    existing/CSV direct value in param_dict -> average of per-edge CSV values
-    -> sign-based default.
+    A value can come from several places; the first one found is used.
+        genes with one regulator, or two of the same sign with "OR" / "AND" (one value per gene)
+            k_add_list, k_add_matrix (mean of the regulators), k_add_<gene> in the sheet, k_add_<gene>_to_<gene> in the sheet (mean), default
+        two regulators of the same sign with "additive" (one value per regulation)
+            k_add_list, k_add_matrix, k_add_<gene> in the sheet, k_add_<gene>_to_<gene> in the sheet, default
+        all other genes (one value per regulation)
+            k_add_matrix, k_add_<gene>_to_<gene> in the sheet, default
 
-    All other genes use a per-edge value ({k_add_<src>_to_<tgt>}), resolved in
-    order: k_add_matrix -> existing/CSV value in param_dict -> sign-based
-    default. Additive same-sign pairs also accept a per-gene value, which
-    applies to both edges: k_add_list first, and an existing/CSV {k_add_<gene>}
-    before the per-edge value.
+    Values of k_add that are not used are removed from ``param_dict``, so that it shows what was simulated.
 
-    Args:
-        param_dict (dict): Parameter dictionary, updated in place.
-        connectivity_matrix (np.ndarray): Gene interaction matrix.
-        gene_list (list): List of gene names.
-        k_add_list (array-like, optional): Per-gene k_add values (length
-                                           n_genes). NaN = not set.
-        k_add_matrix (array-like, optional): Per-edge k_add matrix
-                                             (n_genes, n_genes). NaN = not set.
-        use_csv_k_add (bool): Whether to use k_add values already present in
-                              param_dict (default True).
-        default_pos (float): Default k_add for activating edges.
-        default_neg (float): Default k_add for repressing edges.
-        verbose (bool): Print a summary of sources used and keys removed.
-        combinatorial_interaction_type (str): One of 'additive', 'AND', 'OR'.
+    Parameters
+    ----------
+    param_dict : dict {"{name}": value}
+        From `assign_parameters_to_genes`. Changed in place.
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+    k_add_list : list of float, optional
+        One value per gene. NaN = not given.
+    k_add_matrix : array, genes x genes, optional
+        One value for every regulation, see `validate_k_add_matrix`.
+    use_csv_k_add : bool
+        False: ignore the values of the parameter sheet.
+    default_pos, default_neg : float
+        Default for activation and for repression.
+    verbose : bool
+        Print where every value came from.
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
 
-    Returns:
-        dict: The updated param_dict.
+    Returns
+    -------
+    dict
+        ``param_dict``
     """
     n = len(gene_list)
     k_add_list = np.full(n, np.nan) if k_add_list is None else np.array(k_add_list, dtype=float)
@@ -636,30 +646,28 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                           n_matrix=None, scale_K=None,
                           use_given_K=None, K_to_use=None,
                           combinatorial_interaction_type="additive"):
-    """
-    Sets the Hill exponent (n) for every regulatory edge and calculates
-    steady-state K values. k_add must already be resolved in param_dict
-    (see resolve_all_k_add) — this function does not handle k_add itself.
+    """Add the Hill exponent n and K of every regulation to ``param_dict``. k_add has to be there already (`resolve_all_k_add`).
 
-    Parameters:
-        param_dict (dict): Dictionary to store/read interaction parameters.
-                           Must already contain {k_add_...} keys.
-        connectivity_matrix (numpy.ndarray): Matrix representing interactions
-                                            between genes. Non-zero values
-                                            indicate an interaction.
-        gene_list (list): List of gene names corresponding to the rows and
-                          columns of the connectivity matrix.
-        n_matrix (numpy.ndarray, optional): Matrix specifying the Hill exponent
-                                            'n' for each interaction. Defaults
-                                            to a matrix filled with 2.0.
-        scale_K (numpy.ndarray, optional): Scaling matrix for K values.
-        use_given_K (bool, optional): If True, use K_to_use matrix instead of
-                                      steady-state calc.
-        K_to_use (numpy.ndarray, optional): Matrix of K values to use directly.
-        combinatorial_interaction_type (str): One of 'additive', 'AND', 'OR'.
+    Parameters
+    ----------
+    param_dict : dict {"{name}": value}
+        Changed in place.
+    connectivity_matrix : array, genes x genes
+    gene_list : list of str
+    n_matrix : array, genes x genes, optional
+        Hill exponents. Default: 2.
+    scale_K : array, genes x genes, optional
+        Factors for the calculated values of K.
+    use_given_K : bool, optional
+        True: take K from ``K_to_use``. Otherwise, or if ``K_to_use`` is missing, K is calculated (`generate_K_from_steady_state_calc`).
+    K_to_use : array, genes x genes, optional
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
 
-    Returns:
-        tuple: (protein_levels, updated param_dict)
+    Returns
+    -------
+    levels : array
+        Expected protein level of every gene or, with given K, the values of K.
+    param_dict : dict
     """
     n = len(gene_list)
     if n_matrix is None:
@@ -679,10 +687,7 @@ def add_interaction_terms(param_dict, connectivity_matrix, gene_list,
                                                  combinatorial_interaction_type=combinatorial_interaction_type)
 
 def validate_reactions_against_species(reactions_df, species_index):
-    """
-    Validates that every species referenced in species1/species2 across all
-    reactions is present in species_index.
-    """
+    """Raise ValueError if a reaction changes a species that is not in ``species_index``."""
     known = set(species_index.keys())
     missing = set()
     for _, row in reactions_df.iterrows():
@@ -697,28 +702,32 @@ def validate_reactions_against_species(reactions_df, species_index):
 def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
                                           reactions: pd.DataFrame,
                                           param_dictionary: dict):
-    """
-    Sets up the parameters required for Gillespie simulation based on initial states, reaction definitions, 
-    and a parameter dictionary. This function generates the initial population, update matrix, 
-    and a compiled function for updating propensities.
-    Args:
-        init_states (pd.DataFrame): A DataFrame containing the initial states of species. 
-                                    Must include columns 'species' and 'count'.
-        reactions (pd.DataFrame): A DataFrame defining the reactions. 
-                                  Must include columns 'species1', 'species2', 'change1', 'change2', and 'propensity'.
-        param_dictionary (dict): A dictionary mapping parameter names to their values, 
-                                 used for substituting placeholders in propensity formulas.
-    Returns:
-        tuple: A tuple containing:
-            - pop0 (np.ndarray): Initial population counts as a NumPy array of integers.
-            - update_matrix (np.ndarray): A matrix defining the changes in species counts for each reaction.
-            - update_propensities (function): A compiled function for updating propensities using numba.
-            - species_index (dict): A dictionary mapping species names to their indices
-    Raises:
-        ValueError: If any placeholders in the propensity formulas are missing from the parameter dictionary.
-    Notes:
-        - The function dynamically generates and compiles a propensity update function using numba for performance.
-        - Species names and parameters in the propensity formulas are replaced with their respective indices and values.
+    """Turn the reaction table into the arrays and the compiled function that the simulation needs.
+
+    Parameters
+    ----------
+    init_states : pandas.DataFrame
+        From `generate_initial_state_from_genes`.
+    reactions : pandas.DataFrame
+        From `generate_reaction_network_from_matrix`.
+    param_dictionary : dict {"{name}": value}
+        A number for every name in braces in the reaction rates.
+
+    Returns
+    -------
+    pop0 : array of int
+        Molecules of each species at the start.
+    update_matrix : array, reactions x species
+        Change of each species in each reaction.
+    update_propensities : function (prop, pop, t)
+        Compiled with numba. Writes the rate of every reaction into ``prop``, for the molecule counts ``pop`` at time ``t``.
+    species_index : dict {species: position}
+        Position of every species in ``pop``.
+
+    Raises
+    ------
+    ValueError
+        If a name in a reaction rate has no value.
     """
     species_index = {s:i for i,s in enumerate(init_states['species'])}
     validate_reactions_against_species(reactions, species_index)
@@ -765,20 +774,21 @@ def setup_gillespie_params_from_reactions(init_states: pd.DataFrame,
 
 def convert_samples_to_df(samples: np.ndarray, species_index: dict,
                               types=('mRNA','protein', "_A", "_I"), time_points=None) -> pd.DataFrame:
-    """
-    Extracts mRNA and protein data from simulation samples and organizes it into a pandas DataFrame.
-    Parameters:
-        samples (np.ndarray): A 3D numpy array of shape (n_cells, n_time, n_species) containing simulation data.
-                              Each entry represents the count of a species at a given cell and time step.
-        species_index (dict): A dictionary mapping species names to their respective indices in the samples array.
-        types (tuple, optional): A tuple of strings specifying the types of species to extract (e.g., 'mRNA', 'protein').
-                                 Defaults to ('mRNA', 'protein')
-        time_points (np.ndarray, optional): Time of every measurement in hours, one per entry of the second axis of samples.
-    Returns:
-        pd.DataFrame: A pandas DataFrame containing the extracted data. The DataFrame includes the following columns:
-                      - 'cell_id': The ID of the cell (integer).
-                      - 'time_step': The time of the measurement in hours (time_points); without time_points, 0, 1, 2, ...
-                      - Columns for each extracted species, named according to the species_index keys.
+    """Turn the simulated counts into a table with one row per cell and time point.
+
+    Parameters
+    ----------
+    samples : array, cells x times x species
+    species_index : dict {species: position}
+    types : tuple of str
+        Which species to keep, by the end of their name. Default: mRNA, protein and the two promoter states.
+    time_points : array, optional
+        Time of each measurement in hours. Default: 0, 1, 2, ...
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns cell_id, time_step (hours) and one per species.
     """
     n_cells, n_time, _ = samples.shape
     sel = [(name,idx) for name,idx in species_index.items()
@@ -800,21 +810,24 @@ def convert_samples_to_df(samples: np.ndarray, species_index: dict,
 def gillespie_simulation_all_cells(update_propensities, update_matrix,
                                    pop0_mat, time_points, verbose_flags, cell_seeds=None):
     
-    """Gillespie simulation of every cell (numba, parallel over cells): at each of ``time_points`` the molecule counts of the cell are stored.
+    """Simulate every cell with the Gillespie algorithm and record its molecules at the given times. Cells run in parallel (numba).
 
     Parameters
     ----------
-    update_propensities : numba function ``(prop, pop, t)`` that fills the reaction propensities.
-    update_matrix : (n_reactions, n_species) change of each species per reaction.
-    pop0_mat : (n_species, n_cells) starting counts.
-    time_points : sorted times at which the state is recorded.
-    verbose_flags : (n_cells,) array set to 1 for a cell whose propensities stayed zero (stuck cell).
-    cell_seeds : optional (n_cells,) array of unsigned integers, one random seed per cell. The result then does not depend on the
-        number of threads. None (default): numba's own random state, a different result in every run.
+    update_propensities, update_matrix
+        From `setup_gillespie_params_from_reactions`.
+    pop0_mat : array, species x cells
+        Molecules of every cell at the start.
+    time_points : array
+        Times to record, in hours and in increasing order. The simulation starts at the first one.
+    verbose_flags : array, one value per cell
+        Set to 1 for a cell in which no reaction is possible any more; its last state is then used for the remaining times.
+    cell_seeds : array of unsigned 32-bit integers, optional
+        One random seed per cell; the result then does not depend on the number of threads. Default: a different result in every run.
 
     Returns
     -------
-    (n_cells, n_time_points, n_species) integer counts.
+    array of int, cells x times x species
     """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
@@ -873,7 +886,24 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
                                    promoter_indices,
                                    event_times_all, event_genes_all, event_states_all,
                                    log_pi_on, cell_seeds=None):
-    """As ``gillespie_simulation_all_cells`` (serial over cells), and with ``log_pi_on`` also records every promoter switch of the genes in ``promoter_indices`` (time, gene index, new state) in the preallocated ``event_times_all``, ``event_genes_all`` and ``event_states_all`` lists. Returns the sampled counts, (n_cells, n_time_points, n_species)."""
+    """As `gillespie_simulation_all_cells`, and also record every time a promoter switches on or off. Cells run one after the other, so it is slower.
+
+    Parameters
+    ----------
+    update_propensities, update_matrix, pop0_mat, time_points, verbose_flags, cell_seeds
+        See `gillespie_simulation_all_cells`.
+    promoter_indices : array
+        From `get_promoter_indices`.
+    event_times_all, event_genes_all, event_states_all : numba lists
+        Empty lists from `allocate_event_logs`; filled here with the time of every switch, the position of the gene and the new state (1 = on).
+    log_pi_on : bool
+        False: record no switches.
+
+    Returns
+    -------
+    samples : array of int, cells x times x species
+    event_times_all, event_genes_all, event_states_all
+    """
     n_species, n_cells = pop0_mat.shape
     n_time = time_points.shape[0]
     n_rxns = update_matrix.shape[0]
@@ -951,30 +981,28 @@ def gillespie_simulation_all_cells_with_event_log(update_propensities, update_ma
 # %% Steady state
 
 def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01, min_r2=0.80):
-    """
-    Per-gene relaxation-curve steady-state check of the burn-in.
+    """Check whether the mean level of one gene has stopped changing.
 
-    1. If the observed trajectory is already flat,
-           (max(y) - min(y)) / mean(y) <= flat_tol
-       classify it as steady directly.
-    2. Otherwise fit y(t) = P_inf + (P0 - P_inf) * exp(-(t/tau)**beta) and
-       find the time at which the fit is within steady_tol of P_inf.
-    3. Classify as steady if R2 >= min_r2 and that arrival time is no later
-       than the final observed time point.
+    The gene is at steady state if one of these is true:
+        1. the level is flat: highest minus lowest value is at most ``flat_tol`` of the mean
+        2. the level approaches a final value and is already close to it. The curve P_inf + (P0 - P_inf) exp(-(t / tau)^beta) is fitted; the fit
+           must be good (R2 >= min_r2) and be within ``steady_tol`` of P_inf before the last time point
 
-    Args:
-        y (np.ndarray): 1-D trajectory (e.g. population-mean protein level
-            over time) for one gene, shape (n_time,).
-        time_points (np.ndarray): Time values matching y, shape (n_time,).
-        steady_tol (float): Relative distance from the fitted asymptotic
-            level used to define steady state.
-        flat_tol (float): Maximum relative range for the trajectory to be
-            classified directly as flat.
-        min_r2 (float): Minimum R2 required when extrapolation is needed.
+    Parameters
+    ----------
+    y : array
+        Mean level at each time point.
+    time_points : array
+        In hours.
+    steady_tol, flat_tol : float
+        Tolerances, as fractions.
+    min_r2 : float
 
-    Returns:
-        dict: Method, P_inf, Tau, Beta, R2, t_steady, Relative Range,
-            Final Distance, Steady State? (bool).
+    Returns
+    -------
+    dict
+        "Steady State?" (bool), "Method" ("flat window", "fit" or "fit failed"), the fitted values "P_inf", "Tau", "Beta" and "R2", "t_steady"
+        (time at which steady state is reached), "Relative Range" and "Final Distance" (from P_inf, as a fraction). Values without a fit are NaN.
     """
     y = np.asarray(y, dtype=float)
     time_points = np.asarray(time_points, dtype=float)
@@ -997,7 +1025,7 @@ def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01,
     P0 = float(y[0])
 
     def relaxation_model(t_fit, P_inf, tau, beta):
-        """Stretched-exponential relaxation from the first value ``P0`` to ``P_inf``."""
+        """Level at time ``t_fit``: from ``P0`` at the start to ``P_inf``, with time constant ``tau`` and shape ``beta`` (1 = exponential)."""
         return P_inf + (P0 - P_inf) * np.exp(-np.power(np.maximum(t_fit, 0.0) / tau, beta))
 
     tail_n = max(3, len(y) // 5)
@@ -1050,43 +1078,32 @@ def _relaxation_steady_state_fit(y, time_points, steady_tol=0.01, flat_tol=0.01,
 def is_steady_state(samples, time_points, param_dict=None, interaction_matrix=None,
                     gene_list=None, verbose=True, combinatorial_interaction_type="additive",
                     flat_tol=0.01, steady_tol=0.01, min_r2=0.80):
-    """
-    Check if simulation has reached steady state and matches expected protein levels.
+    """Check whether the mother cells have reached steady state. Every gene has to pass one of two tests.
 
-    Two independent per-gene criteria, combined with OR: a gene counts as
-    steady if it satisfies either one.
-      1. Param-based match: the observed mean protein level over the last
-         `last_n` time points is within 1% of the theoretical steady-state
-         level predicted from the kinetic rate constants, for >=80% of
-         those time points.
-      2. Relaxation-curve check (_relaxation_steady_state_fit): flat-trajectory short-circuit, else fit
-         P(t) = P_inf + (P0-P_inf)*exp(-(t/tau)**beta) to the gene's full
-         mean-protein trajectory and check the fit reaches steady_tol of
-         P_inf, with R2 >= min_r2, by the last time point. This catches
-         genes that have genuinely relaxed to a stable level but don't
-         closely match the mean-field theoretical approximation (e.g. due
-         to bursting noise or higher-order regulatory effects the
-         analytical formula doesn't fully capture), and keeps the
-         simulation's own burn-in check consistent with the
-         downstream inference-side steady-state check.
+        1. Expected level: in at least 80 % of the last 100 time points, the mean protein level is within 1 % of the level expected from the rate
+           constants and the regulators in each cell.
+        2. No more change: the mean protein level over the whole simulation is flat or has reached its final value
+           (`_relaxation_steady_state_fit`). This finds genes that are stable at a level that the approximate formula of test 1 misses.
 
-    Args:
-        samples (np.ndarray): Shape (n_cells, n_time, n_species)
-        time_points (np.ndarray): Time values
-        param_dict (dict): All kinetic + interaction parameters
-        interaction_matrix (np.ndarray): (n_genes, n_genes) connectivity matrix
-        gene_list (list): Ordered list of gene names
-        verbose (bool): Whether to print diagnostics
-        combinatorial_interaction_type (str): One of 'additive', 'AND', 'OR'
-        flat_tol (float): Relative-range tolerance for the relaxation
-            check's flat-trajectory short-circuit.
-        steady_tol (float): Relative distance from the fitted asymptotic
-            level used to define steady state in the relaxation check.
-        min_r2 (float): Minimum R2 required when extrapolation is needed in
-            the relaxation check.
+    Parameters
+    ----------
+    samples : array, cells x times x species
+    time_points : array
+        In hours.
+    param_dict : dict {"{name}": value}
+    interaction_matrix : array, genes x genes
+        The connectivity matrix.
+    gene_list : list of str
+    verbose : bool
+        Print the result of every gene.
+    combinatorial_interaction_type : {"additive", "OR", "AND"}
+    flat_tol, steady_tol, min_r2 : float
+        Settings of test 2.
 
-    Returns:
-        bool: True if steady state is reached
+    Returns
+    -------
+    bool
+        True if all genes are at steady state.
     """
     _, n_time, n_species = samples.shape
 
@@ -1179,25 +1196,25 @@ def is_steady_state(samples, time_points, param_dict=None, interaction_matrix=No
 
 # %% Wrapping functions 
 def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cells=1000, pop0_mat = None, cell_seeds = None):
-    """
-    Simulates the dynamics of a population of cells using the Gillespie algorithm.
+    """Simulate cells that all start in the same state, or each in its own.
 
-    Parameters:
-        update_propensities (callable): A function to compute the propensities for reactions.
-        update_matrix (numpy.ndarray): The stoichiometry matrix defining the system's reactions.
-        pop0 (numpy.ndarray): Initial population vector for all species (shape: [n_species]).
-        time_points (numpy.ndarray): Array of time points at which to sample the population.
-        n_cells (int, optional): Number of cells to simulate. Defaults to 1000.
-        cell_seeds (numpy.ndarray, optional): One random seed per cell, see `gillespie_simulation_all_cells`.
+    Prints a warning for every cell in which no reaction is possible any more.
 
-    Returns:
-        numpy.ndarray: A 3D array containing the simulated population data. 
-                       Shape: [n_species, len(time_points), n_cells].
+    Parameters
+    ----------
+    update_propensities, update_matrix, pop0
+        From `setup_gillespie_params_from_reactions`.
+    time_points : array
+        Times to record, in hours and in increasing order.
+    n_cells : int
+    pop0_mat : array, species x cells, optional
+        Start state of every cell, used instead of ``pop0``.
+    cell_seeds : array of unsigned 32-bit integers, optional
+        One random seed per cell. Default: a different result in every run.
 
-    Notes:
-        - The function uses a JIT-compiled helper function `gillespie_simulation_all_cells` for efficient simulation.
-        - Warnings are printed for cells that encounter issues during simulation:
-            - Cell stuck due to zero propensities for too long.
+    Returns
+    -------
+    array of int, cells x times x species
     """
     n_species = pop0.shape[0]
     # Allow a caller-supplied per-cell initial population (n_species, n_cells) to
@@ -1222,7 +1239,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
     return samples
 
 def get_promoter_indices(species_index, gene_list):
-    """Indices of the active (ON) promoter species ``<gene>_A`` of every gene of ``gene_list``."""
+    """Positions of the switched-on promoter (<gene>_A) of every gene in ``species_index``, as an array."""
     promoter_indices = []
     for g in gene_list:
         key = f"{g}_A"   # the active/ON promoter state
@@ -1230,17 +1247,17 @@ def get_promoter_indices(species_index, gene_list):
     return np.array(promoter_indices, dtype=np.int64)
 
 def save_promoter_events(event_times, event_genes, event_states):
-    """
-    Convert Numba event logs into a tidy DataFrame and return the DataFrame.
+    """Turn the recorded promoter switches into a table. Nothing is written to disk.
 
     Parameters
     ----------
-    event_times : List[List[float]]
-        Per-cell list of times when promoter switched.
-    event_genes : List[List[int]]
-        Per-cell list of gene indices corresponding to each event.
-    event_states : List[List[int]]
-        Per-cell list of new promoter states (0 or 1).
+    event_times, event_genes, event_states : lists with one list per cell
+        From `gillespie_simulation_all_cells_with_event_log`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per switch: cell, gene (position, from 0), time (hours) and new_state (1 = on, 0 = off).
     """
     
     rows = []
@@ -1263,7 +1280,7 @@ def save_promoter_events(event_times, event_genes, event_states):
     return df
 
 def allocate_event_logs(n_cells):
-    """Empty numba lists, one per cell, for the times, genes and states of the promoter-switch events."""
+    """Three numba lists for `gillespie_simulation_all_cells_with_event_log` (times, genes, states), each with one empty list per cell."""
     event_times_all  = List()
     event_genes_all  = List()
     event_states_all = List()
@@ -1283,7 +1300,27 @@ def divide_mother_cell_content(
     p_major=0.5,          # 0.6 means 60/40, 0.7 means 70/30
     randomize_polarity=True,
 ):
-    """Split the content of mother cells into two daughters: mRNA and protein counts are divided binomially from twice the mother's count (daughter 1 gets fraction ``p_major`` or ``1 - p_major``, randomised per cell unless ``randomize_polarity`` is False); all other species (promoters) are copied. Returns (twin_1, twin_2)."""
+    """Divide mother cells into two sisters by sharing out their mRNA and protein at random.
+
+    Every mother first doubles its molecules, and each molecule then goes to one of the sisters by chance (binomial). With equal shares, both
+    sisters have the count of the mother on average. The promoter states are copied.
+
+    Parameters
+    ----------
+    mother_states : array, species x cells
+    species_index : dict {species: position}
+    seed : int, optional
+    partition_suffixes : tuple of str
+        End of the names of the species that are shared out.
+    p_major : float
+        Share of one of the sisters. 0.5 = equal division; 0.6 = one sister gets 60 % on average.
+    randomize_polarity : bool
+        True: chance decides for every mother which sister gets ``p_major``. False: always the first.
+
+    Returns
+    -------
+    twin_1, twin_2 : arrays, species x cells
+    """
     rng = np.random.default_rng(seed)
 
     mother_states = mother_states.astype(np.int64)
@@ -1324,20 +1361,14 @@ def divide_mother_cell_content(
     return twin_1, twin_2
 
 def validate_no_stuck_cells(verbose_flags, label=""):
-    """
-    Raises if any cell was flagged as stuck (zero propensities for too long)
-    during simulation, rather than letting it pass silently into output CSVs.
-    """
+    """Raise RuntimeError if no reaction was possible any more in some cells (``verbose_flags`` = 1). ``label`` names the run in the message."""
     n_stuck = int(verbose_flags.sum())
     if n_stuck > 0:
         stuck_ids = np.where(verbose_flags == 1)[0].tolist()
         raise RuntimeError(f"{label}: {n_stuck} cell(s) got stuck during simulation: {stuck_ids}")
     return True
 def validate_connectivity_matrix(connectivity_matrix):
-    """
-    Validates that connectivity_matrix is square, contains no self-loops, and
-    has only finite values.
-    """
+    """Raise ValueError if the matrix is not square or has missing or infinite values. Autoregulation (diagonal entries) is allowed."""
     if connectivity_matrix.ndim != 2 or connectivity_matrix.shape[0] != connectivity_matrix.shape[1]:
         raise ValueError(f"connectivity_matrix must be square, got shape {connectivity_matrix.shape}")
     if not np.isfinite(connectivity_matrix).all():
@@ -1346,7 +1377,7 @@ def validate_connectivity_matrix(connectivity_matrix):
 
 def validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
                                update_prop, update_matrix, reactions_df, species_index):
-    """Run every input check (connectivity matrix, parameters, initial population, reactions, propensities); returns True or raises ValueError."""
+    """Run all checks of the input before a simulation. Raises ValueError at the first problem, otherwise returns True."""
     validate_connectivity_matrix(connectivity_matrix)
     validate_param_dict(full_param_dict)
     validate_pop0(pop0, species_index)
@@ -1356,10 +1387,9 @@ def validate_simulation_inputs(connectivity_matrix, full_param_dict, pop0,
 
 def validate_param_dict(param_dict, required_positive_prefixes=("k_on_", "k_off_",
                         "k_prod_mRNA_", "k_deg_mRNA_", "k_prod_protein_", "k_deg_protein_")):
-    """
-    Validates that param_dict contains no NaN values, and that known
-    rate-constant parameters (k_on, k_off, production/degradation rates) are
-    strictly positive.
+    """Raise ValueError if a parameter is NaN or if a rate constant is 0 or negative.
+
+    ``required_positive_prefixes``: start of the names of the rate constants.
     """
     for key, val in param_dict.items():
         if isinstance(val, (int, float)) and np.isnan(val):
@@ -1371,11 +1401,18 @@ def validate_param_dict(param_dict, required_positive_prefixes=("k_on_", "k_off_
     return True
 
 def validate_propensities_nonnegative(update_propensities, pop0, n_rxns, n_perturbations=20, seed=0):
-    """
-    Sanity-checks that update_propensities never returns a negative value.
-    Evaluates at pop0 and at several randomly perturbed populations (to catch
-    sign errors that only manifest at nonzero regulator protein counts).
-    Raises ValueError on the first negative propensity found.
+    """Raise ValueError if a reaction rate is negative.
+
+    The rates are computed for the start state and for ``n_perturbations`` random states with more molecules, because a wrong sign in the
+    regulation only shows when the regulators are present.
+
+    Parameters
+    ----------
+    update_propensities : function
+    pop0 : array of int
+    n_rxns : int
+        Number of reactions.
+    n_perturbations, seed : int
     """
     rng = np.random.default_rng(seed)
     prop = np.zeros(n_rxns, dtype=np.float64)
@@ -1397,10 +1434,7 @@ def validate_propensities_nonnegative(update_propensities, pop0, n_rxns, n_pertu
                             f"at perturbed population {pop_test}")
     return True
 def validate_pop0(pop0, species_index):
-    """
-    Validates that the initial population vector is non-negative and
-    integer-valued (required for a valid Gillespie state).
-    """
+    """Raise ValueError if the start state has negative counts or is not made of whole numbers."""
     if (pop0 < 0).any():
         bad = [name for name, idx in species_index.items() if pop0[idx] < 0]
         raise ValueError(f"pop0 has negative counts for species: {bad}")
@@ -1408,29 +1442,66 @@ def validate_pop0(pop0, species_index):
         raise ValueError(f"pop0 must be integer-typed, got dtype {pop0.dtype}")
     return True
     
+def check_one_row_per_gene(rows, n_genes, matrix_path):
+    """Raise ValueError if there are fewer parameter rows than genes in the network. ``matrix_path`` names the network in the message."""
+    if len(rows) < n_genes:
+        raise ValueError(f"too few parameter rows: the network {os.path.basename(str(matrix_path))} has {n_genes} genes, but only {len(rows)} row(s) "
+                         f"were given: {list(rows)}. Give one row of the parameter file per gene; a row can be used more than once, "
+                         f"for example {[0] * n_genes}")
+
 # --- Worker for a single parameter set ---
 def process_param_set(rows, label, base_config):
-    """
-    Processes a set of parameters for a Gillespie simulation, running the simulation for a specified number of cells and handling the results.
+    """Simulate twins for one parameter set and save them as a table.
+
+    The number of threads is set beforehand with ``numba.set_num_threads``.
 
     Parameters
     ----------
-    rows : list
-        A list of parameter rows to be processed.
+    rows : list of int
+        Row of the parameter sheet for each gene, e.g. [0, 0] for two genes with the parameters of row 0.
     label : str
-        A label for identifying the simulation run.
+        Start of the file name, e.g. "rows_0_0".
     base_config : dict
-        A dictionary containing common parameters such as paths, connectivity matrix, and simulation settings.
+        Always needed::
+
+            path_to_connectivity_matrix, param_csv           the network and the parameter sheet
+            n_cells                                          number of mother cells = number of twin pairs
+            simulation_time_before_division                  hours until the division; long enough to reach steady state
+            twin_simulation_time_after_division              hours after the division
+            twin_measurement_resolution                      hours between two recorded times after the division
+            output_folder, log_file                          the output folder has to exist
+            type                                             name of the network, used in the file names
+
+        Optional::
+
+            seed (None)                                      whole number >= 0 for a repeatable run
+            combinatorial_interaction_type ("additive")      or "OR", "AND": how two regulators of the same sign act together
+            k_add_list, k_add_matrix, use_csv_k_add (True)   regulation strengths, see `resolve_all_k_add`
+            n_matrix                                         Hill exponents; 0 = from the sheet, or 2
+            use_given_K (False), K_to_use, scale_K           values of K, see `add_interaction_terms`
+            divide_binomial (False), p_major (0.5)           share out the molecules at random (`divide_mother_cell_content`) instead of
+                                                             giving both sisters an exact copy of the mother
+            pop0_mat                                         start state of every mother cell (species x cells), or a function
+                                                             (species_index, gene_list, n_cells) that returns it
+            save_before_division (True)                      also save the mother cells (large file); "if_not_steady" = only if the steady-state
+                                                             check fails
+            log_pi_on (False)                                also save every promoter switch after the division (slower)
 
     Returns
     -------
     str
-        The file path of the saved DataFrame containing the results of the simulation.
+        Path of the twin table, <output_folder>/df_<label>_<time>_ncells_<n_cells>_<type>_<id>.csv. One row per cell and time point: cell_id,
+        time_step (hours after the division), the molecule counts, replicate (1 or 2 = which sister) and clone_id (the twin pair).
+
+        The settings and all parameters are added to ``log_file`` as one line. If the mother cells are not at steady state, a warning is printed
+        and written to error_log.jsonl in the same folder; the simulation continues.
 
     Raises
     ------
-    AssertionError
-        If the number of parameter rows is less than the number of genes.
+    ValueError
+        If there are fewer rows than genes, or a setting or parameter is not valid.
+    RuntimeError
+        If no reaction is possible any more in one of the twins.
     """
     # base_config contains common parameters: paths, k_add_list, n_matrix, time_points
     # Unpack base_config
@@ -1459,14 +1530,14 @@ def process_param_set(rows, label, base_config):
     print(f"Combinatorial interaction type: {combinatorial_interaction_type}")
     # Build reactions and parameters for this row set
     n_genes, connectivity_matrix = read_input_matrix(path_to_connectivity_matrix)
-    assert len(rows) >= n_genes, "The number of parameter rows entered is less than the number of genes"
+    check_one_row_per_gene(rows, n_genes, path_to_connectivity_matrix)
     reactions_df, gene_list = generate_reaction_network_from_matrix(connectivity_matrix, combinatorial_interaction_type=combinatorial_interaction_type)
     
     init_states = generate_initial_state_from_genes(gene_list)
     param_dict = assign_parameters_to_genes(param_csv, gene_list, rows)
 
-    if n_matrix is None:
-        n_matrix = np.zeros((n_genes, n_genes))
+    # A copy, because missing values are filled in below and the settings are used again for the next parameter set.
+    n_matrix = np.zeros((n_genes, n_genes)) if n_matrix is None else np.array(n_matrix, dtype=float)
 
     # fill n_matrix per edge from param_dict, if values were pre-supplied (e.g. via CSV)
     for j in range(n_genes):
@@ -1599,6 +1670,7 @@ def process_param_set(rows, label, base_config):
         "type": base_config['type'],
         "timestamp": timestamp,
         "seed": seed,
+        "settings": compared_settings(base_config),
         "param_dict": full_param_dict,
         "steady_state": steady_state.tolist() if hasattr(steady_state, 'tolist') else list(steady_state)
 
@@ -1609,20 +1681,120 @@ def process_param_set(rows, label, base_config):
     return f"{base_config['output_folder']}/df_{prefix}.csv"
 
 #%%
-def check_if_file_exists(rows, output_folder, type_name):
+# --- Choosing the parameter sets to simulate (command line) ---
+# Settings that must be the same for a finished simulation to count as the one asked for, with their defaults
+COMPARED_SETTINGS = {"simulation_time_before_division": None, "twin_simulation_time_after_division": None, "twin_measurement_resolution": None,
+                     "param_csv": None, "path_to_connectivity_matrix": None, "combinatorial_interaction_type": "additive", "divide_binomial": False,
+                     "p_major": 0.5, "log_pi_on": False, "use_csv_k_add": True, "use_given_K": False, "k_add_list": None, "k_add_matrix": None,
+                     "n_matrix": None, "K_to_use": None, "scale_K": None, "scale_k": None}
+
+
+def compared_settings(config):
+    """The settings that `find_finished_simulations` compares, ready for the log file. Of the two input files, only the name is kept."""
+    settings = {}
+    for name, default in COMPARED_SETTINGS.items():
+        value = config.get(name)
+        value = default if value is None else value
+        if name in ("param_csv", "path_to_connectivity_matrix") and value is not None:
+            value = os.path.basename(str(value))
+        settings[name] = np.asarray(value).tolist() if isinstance(value, (list, tuple, np.ndarray, np.generic)) else value
+    return settings
+
+
+def find_finished_simulations(config):
+    """Find simulations in the output folder that were made with the same settings.
+
+    The network name (type) and the number of cells are taken from the file name; the seed and the settings in `COMPARED_SETTINGS` from the
+    line of the run in the log file. If that line is missing, the seed counts as not set. A setting that the line does not have is not compared.
+
+    Parameters
+    ----------
+    config : dict
+        Settings of the new run, as for `process_param_set`.
+
+    Returns
+    -------
+    dict {label: path}
+        The label names the parameter rows, e.g. "row_0_1".
     """
-    Check if a file for the given parameter set already exists
+    records = {}
+    if os.path.exists(config["log_file"]):
+        with open(config["log_file"]) as log:
+            for line in log:
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:         # a line that another process is still writing
+                    continue
+                records[record.get("id")] = {"seed": record.get("seed"), "settings": record.get("settings", {})}
+    wanted = compared_settings(config)
+    name = re.compile(rf"df_(row(?:_\d+)+)_\d{{8}}_\d{{6}}_ncells_{config['n_cells']}_{re.escape(config['type'])}_([0-9a-f]{{8}})\.csv")
+    finished = {}
+    for file in sorted(os.listdir(config["output_folder"])):
+        match = name.fullmatch(file)
+        if match is None:
+            continue
+        record = records.get(match.group(2), {"seed": None, "settings": {}})
+        same_settings = all(wanted[key] == value for key, value in record["settings"].items() if key in wanted)
+        if record["seed"] == config.get("seed") and same_settings:
+            finished[match.group(1)] = os.path.join(config["output_folder"], file)
+    return finished
+
+
+def select_parameter_sets(parameters, n_genes, config):
+    """Choose the parameter sets that still have to be simulated.
+
+    Left out, with a message: sets that are already simulated with the same settings, and sets with too few rows or not in the sheet.
+
+    Parameters
+    ----------
+    parameters : pandas.DataFrame
+        The parameter sheet with one row per gene: pair_id = number of the set, gene_id = position of the gene in the set.
+    n_genes : int
+        Number of genes in the network. Further rows of a set are ignored.
+    config : dict
+        Settings as for `process_param_set`, and row_to_start and row_to_end: the first and last pair_id, both included.
+
+    Returns
+    -------
+    list of (rows, label)
+        Input of `process_param_set`.
+
+    Raises
+    ------
+    SystemExit
+        If no set can be simulated because of too few or missing rows.
     """
-    # File names written by process_param_set
-    row_pattern = "_".join(map(str, rows))
-    pattern = f"{output_folder}/df_row_{row_pattern}_*_{type_name}_*.csv"
-    
-    # Check if any files match this pattern
-    existing_files = glob.glob(pattern)
-    
-    if existing_files:
-        return True
-    return False
+    finished = find_finished_simulations(config)
+    selected, too_few, missing, done = [], [], [], []
+    for pair in range(config["row_to_start"], config["row_to_end"] + 1):
+        rows = parameters[parameters["pair_id"] == pair].sort_values("gene_id").index.tolist()[:n_genes]
+        label = f"row_{'_'.join(map(str, rows))}"
+        if not rows:
+            missing.append(pair)
+        elif len(rows) < n_genes:
+            too_few.append(pair)
+        elif label in finished:
+            done.append(pair)
+            print(f"parameter set {pair}: already simulated with these settings, skipped: {finished[label]}")
+        else:
+            selected.append((rows, label))
+    # Say what is wrong with the sets that cannot be simulated.
+    sheet, network = (os.path.basename(str(config[name])) for name in ("param_csv", "path_to_connectivity_matrix"))
+    listed = lambda pairs: ", ".join(map(str, pairs[:20])) + (", ..." if len(pairs) > 20 else "")
+    problems = []
+    if too_few:
+        problems.append(f"too few genes in parameter set(s) {listed(too_few)}: the network {network} has {n_genes} genes, so a set needs {n_genes} rows "
+                        f"in {sheet} (gene_id 1 to {n_genes}), one per gene")
+    if missing:
+        problems.append(f"parameter set(s) {listed(missing)} not found: {sheet} has no row with this pair_id")
+    if problems and not selected and not done:
+        raise SystemExit("ERROR: nothing to simulate.\n  " + "\n  ".join(problems))
+    for problem in problems:
+        print(f"WARNING, skipped: {problem}")
+    print(f"{len(selected)} parameter set(s) to simulate, {len(done)} already simulated, {len(too_few) + len(missing)} skipped")
+    return selected
+
+
 #%%
 # --- Main execution with parallel parameter sets ---
 if __name__ == "__main__":
@@ -1777,31 +1949,10 @@ if __name__ == "__main__":
     start_pair = base_config["row_to_start"]  # row_to_start and row_to_end are values of pair_id
     end_pair = base_config["row_to_end"]
     print(f"start_pair: {start_pair}, end_pair: {end_pair}")
-    row_list = []
-    labels = []
+    param_sets = select_parameter_sets(df, n_genes, base_config)
 
-    for pair in range(start_pair, end_pair + 1):
-
-        subset = df[df["pair_id"] == pair].sort_values("gene_id")
-        rows = subset.index.tolist()
-    
-        # Ensure only complete groups are taken
-        rows_to_use = rows[:n_genes]
-        if len(rows) >= n_genes:
-            if len(rows) > n_genes:
-                print(f"pair {pair}: {len(rows)} rows found, using first {n_genes}: {rows_to_use}")
-            if not check_if_file_exists(rows_to_use, base_config["output_folder"], base_config["type"]):
-                row_list.append(rows_to_use)
-                labels.append(f"row_{'_'.join(map(str, rows_to_use))}")
-        else:
-            print(f"pair {pair}: only {len(rows)} rows found, need {n_genes}. Skipping.")
-            break
-        
-    param_sets = list(zip(row_list, labels))
     def process_param_set_with_numba_config(rows, label, config):
-        """
-        Wrapper function that configures numba threads and then processes the parameter set
-        """
+        """Set the number of threads of this process, then simulate one parameter set."""
         set_num_threads(base_config['number_of_cores_per_parameter'])
         print(f"Worker process - Numba threads set to: {get_num_threads()}")
         

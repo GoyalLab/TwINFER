@@ -1,7 +1,7 @@
 {
   "_comment": [
     "Paths may contain environment variables such as $TWINFER_PROJECT_ROOT (set by env.sh).",
-    "Settings of the Figure 2 simulations (simulate_replicates.py). This is the only file to edit; the model settings of the three",
+    "Settings of the identifying_motifs simulations (simulate_replicates.py). This is the only file to edit; the model settings of the three",
     "motifs are in simulation_configs.py.",
     "input_dir        : connectivity matrices and median_parameter.csv (simulation_example_input_data/ of this repository).",
     "output_dir       : new folder for <motif>.tar.gz (the analysis reads final_figure_data/identifying_motifs/simulation_data/).",

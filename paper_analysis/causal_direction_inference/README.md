@@ -1,6 +1,6 @@
 # causal_direction_inference
 
-Figure 2: "Twin cross-correlations allow inference of causal relations".
+"Twin cross-correlations allow inference of causal relations".
 
 Two genes X and Y in six scenarios: no link (X, Y), X → Y, X ⊣ Y, X ⊣ Y and Y ⊣ X, X ⊣ Y and Y → X, X → Y and Y → X.
 Each replicate has 12,000 clones. The clones are split at random 1 : 1 : 2 into:

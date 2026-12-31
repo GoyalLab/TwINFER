@@ -42,7 +42,7 @@ METHODS = ["TwINFER", "GENIE3_JITTER", "GRNBOOST2", "SPEARMAN", "PIDC", "PPCOR",
 COLOR = {}                                             # set by load_mean_metrics_style
 GRADE = []                                             # competitors, weakest first (set by load_mean_metrics_style)
 RANDOM_COLOR, RANDOM_LS = "#8C8C8C", (0, (4, 2))       # random ranking
-LABEL = {"GENIE3_JITTER": "GENIE3 (jitter)", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
+LABEL = {"GENIE3_JITTER": "GENIE3", "SPEARMAN": "co-expression", "GRNBOOST2": "GRNBoost2"}
 
 
 # %% Functions

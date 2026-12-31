@@ -1,6 +1,6 @@
 # PEtracer (mouse embryos, E7.5-E10.0): the authors' files
 
-**Raw data**: Zenodo record 23088914, files `E<day>-R<replicate>.h5td` (counts, embedding and lineage tree per embryo). Figure 4 uses E9.5 (R1-R3 together).
+**Raw data**: Zenodo record 23088914, files `E<day>-R<replicate>.h5td` (counts, embedding and lineage tree per embryo). The transcriptomic distance figure uses E9.5 (R1-R3 together).
 No preprocessing: the files are used as published. `bash download_petracer.sh` downloads the three E9.5 files (44 GB), continues a stopped
 download and checks the md5 sums of Zenodo.
 

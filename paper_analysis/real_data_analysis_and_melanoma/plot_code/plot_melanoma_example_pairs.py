@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Shared (rho_s) vs unshared (rho_Delta) part of 16 example TF-target pairs in vemurafenib-treated and untreated melanoma (Figure 4).
+"""Shared (rho_s) vs unshared (rho_Delta) part of 16 example TF-target pairs in vemurafenib-treated and untreated melanoma.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4).
+Figure   : real_data_analysis_and_melanoma.
 Produces : melanoma_example_pairs_treated.pdf (+ .png): |rho_Delta term| (x) vs |rho_s| (y), the same range on both axes, dashed y = x;
            every pair labelled next to its point (no leader lines).
            rho_Delta term = rho_Delta sqrt((1 - h_x)(1 - h_y)) (column rho_minus_rho_s), the unshared part that adds to rho_s to give the co-expression.

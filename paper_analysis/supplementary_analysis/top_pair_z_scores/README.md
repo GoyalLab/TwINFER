@@ -17,6 +17,9 @@ Every human transcription factor of Lambert et al. (2018) is paired with every g
 source env.sh                                   # from the repository root
 cd paper_analysis/supplementary_analysis/top_pair_z_scores/analysis_code
 DATA=$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/top_pair_z_scores/analysis_data
+INPUT=$TWINFER_PROJECT_ROOT/final_figure_data/real_data_analysis_and_melanoma/input_folder
+NAMES=$INPUT/gene_name_tables                   # detected genes of each dataset, HGNC and MGI tables
+python3 match_gene_names.py $NAMES/dataset_genes.json $NAMES/hgnc_complete_set.txt $NAMES/MRK_List1.rpt $NAMES/HOM_MouseHumanSequence.rpt $INPUT/gene_names_to_match.csv
 sbatch --array=0-9 run_score_all_tf_gene_pairs.sbatch standard full
 python3 top100_figure_filters.py hESC_15h       # for each dataset
 python3 ranking_tables_pdf.py rank hESC_15h $DATA

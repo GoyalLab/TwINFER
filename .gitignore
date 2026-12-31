@@ -20,5 +20,8 @@ docs/tutorials/*.ipynb
 # results written by the tutorials
 tutorials/tutorial_output/
 
+# Arial: your own copy, not free to redistribute
+package/twinfer/plotting/assets/fonts/
+
 # your own copy of env.sh.example
 /env.sh

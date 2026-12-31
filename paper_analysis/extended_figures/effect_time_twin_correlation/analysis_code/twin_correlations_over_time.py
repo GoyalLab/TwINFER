@@ -1,7 +1,7 @@
 """Twin correlations rho, rho_s and rho_Delta at every measurement time after division (extended figure: effect_time_twin_correlation).
 
 Figure   : extended_figures / effect_time_twin_correlation (plot_code/plot_twin_correlations_over_time.py).
-Data     : the Figure 2 (heterogeneity_vs_regulation) simulations, final_figure_data/heterogeneity_vs_regulation/simulation_data/
+Data     : the heterogeneity_vs_regulation simulations, final_figure_data/heterogeneity_vs_regulation/simulation_data/
            <config>.tar.gz, all time points 0-48 h. Scenarios: X_Y (single state) = X, Y; X_to_Y (single state) = X -> Y; X_Y (two states) = X, Y with
            two states (3000 clones of the low-k_on and 3000 of the high-k_on simulation). x = gene_1_mRNA, y = gene_2_mRNA.
 Cells    : exactly those of the heterogeneity_vs_regulation analysis (twin_coexpression_decomposition_z_scores.py): replicate k = the first 6000 clones of simulation k,

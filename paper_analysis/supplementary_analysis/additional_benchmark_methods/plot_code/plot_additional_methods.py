@@ -1,17 +1,24 @@
 """Supplementary figures of the additional benchmark methods.
 
 additional_methods_*    bar = mean over the networks, error bar = standard error, dot = one network, dashed line = random ranking.
-                        Two time points (1 h and 20 h): LEAP, SCRIBE, GRISLI and the default GENIE3.
+                        Two time points (1 h and 20 h): LEAP, SCRIBE, GRISLI and GENIE3 (unjittered), the default GENIE3.
+                        The main figures show GENIE3 with jitter, which breaks tied counts.
                         48 hours (names with _48h): the methods that order cells in time. TwINFER uses two time points in both figures.
 radar_plots/*_radar     the same data as additional_methods_*, one outline per method, dashed line = random ranking.
                         Real networks: one axis per network. Synthetic networks: one axis per network type (mean over its networks);
                         the axes are numbered as in synthetic_radar_axes_key.pdf of the main benchmark.
+line_plots/*_lines      line with dots = one network, coloured by network (real) or network set (synthetic); black = median and interquartile
+                        range (25th to 75th percentile) over the networks; dashed line = random ranking.
+                        all_methods_*: two time points, the methods of the main figures and the additional ones.
+                        additional_methods_48h_*: the same data as the bar plots.
 grnvbem_*               Two time points: GRNVBEM against co-expression, one point per network. Open circles: GRNVBEM gave no result in any simulation.
 Every figure exists for AUPRC x base rate and, with the ending _topk_f1, for top-k F1.
 
 Input     <data>/plot_data/{additional_methods_two_time_points,additional_methods_48_hours,grnvbem_two_time_points}.csv    written by make_plot_data.py
-Output    final_plots/supplementary_analysis/additional_benchmark_methods/*.pdf and radar_plots/*.pdf
+          <benchmarks>/{synthetic,real}_network/plot_data/replicates_directed.csv    scores of the main methods, for the line plots
+Output    final_plots/supplementary_analysis/additional_benchmark_methods/*.pdf, radar_plots/*.pdf and line_plots/*.pdf
           <data>/plot_data/additional_methods_*_radar.csv    plotted values of the radar plots
+          <data>/plot_data/*_lines.csv and *_lines_summary.csv    plotted values of the line plots, and their medians and quartiles
 Example   source env.sh; python3 plot_additional_methods.py
 """
 # %% Imports
@@ -29,10 +36,12 @@ from twinfer.utils.paths import get_data_root
 # %% Settings
 ROOT = get_data_root().parent
 DATA = ROOT / "final_figure_data/supplementary_analysis/additional_benchmark_methods/plot_data"
+BENCHMARKS = ROOT / "final_figure_data/benchmarks"
 OUT = ROOT / "final_plots/supplementary_analysis/additional_benchmark_methods"
 # For each data set: the ending of the file names, the methods in the order of the bars, and the left and bottom margin in pt.
-DATA_SETS = {"two_time_points": ("", ["TwINFER", "co-expression", "LEAP", "SCRIBE", "GRISLI", "GENIE3"], (38, 50)),
+DATA_SETS = {"two_time_points": ("", ["TwINFER", "co-expression", "LEAP", "SCRIBE", "GRISLI", "GENIE3"], (38, 60)),
              "48_hours": ("_48h", ["TwINFER", "co-expression", "LEAP", "SCRIBE", "SCODE", "GRISLI", "SINGE", "SINCERITIES"], (46, 70))}
+NAME = {"GENIE3": "GENIE3 (unjittered)"}                                       # the GENIE3 of the main figures has jitter
 COLOR = {"TwINFER": "#C97B2E"}                                                 # TwINFER orange as in the main benchmark figures, the others grey
 LINE, PANEL_HEIGHT, BAR = 0.5, 85.0, 118 / 6                                   # line width, height of the bar plots and width per bar in pt
 SCATTER_WIDTH, STRIP = 105.6, 0.25                                             # scatter: page width in pt; height of the strip with the failed networks
@@ -43,6 +52,16 @@ RADAR_COLOR = {"TwINFER": "#C97B2E", "co-expression": "#F9B4D4", "LEAP": "#EE86B
 RADAR_WIDTH = 310.0                                                            # page width in pt, with the legend
 RADAR_SIZE = 230.0                                                             # page height in pt, and width without the legend
 RADAR_FONT = 6                                                                 # font size in pt
+
+# Line plots
+MAIN_NAME = {"SPEARMAN": "co-expression", "GENIE3_JITTER": "GENIE3", "GRNBOOST2": "GRNBoost2", "GENIE3": "GENIE3 (unjittered)"}    # names in the main benchmark tables
+ALL_METHODS = ["TwINFER", "co-expression", "GRNBoost2", "PPCOR", "GENIE3", "PIDC", "SCSGL", "SCODE", "LEAP", "SCRIBE", "GRISLI", "GENIE3 (unjittered)"]
+NETWORK_COLOR = {"mCAD": "#4477AA", "VSC": "#EE6677", "HSC": "#228833", "GSD": "#8E5BA6", "B_cell_activation": "#66CCEE", "EMT": "#CCBB44", "Pluripotent": "#E58FC0"}
+SET_STYLE = {"six_gene_random_networks": ("six-gene random", "#4477AA"), "cycle_networks": ("cycle", "#228833"),
+             "cycle_chain_autoreg_networks": ("cycle + chain + autoregulation", "#D77FB4")}
+LINES_STEP, LINES_HEIGHT = 19.0, 105.0                                         # width per method and height of the panel in pt
+LINES_LEFT, LINES_BOTTOM, LINES_TOP = 46, 72, 6                                # margins in pt
+LINES_LEGEND = {"Real": 92, "Synthetic": 128}                                  # width of the legend in pt
 
 
 # %% Functions
@@ -127,6 +146,72 @@ def radar(d, path, column, order, names, network_set):
     save(fig, ax, path)
 
 
+def all_methods_table(additional):
+    """Scores of the main and the additional methods on two time points, per network (mean over its simulations), and the set of each synthetic network."""
+    tables = []
+    for network_set in ("Synthetic", "Real"):
+        runs = pd.read_csv(BENCHMARKS / f"{network_set.lower()}_network/plot_data/replicates_directed.csv").rename(columns={"auprc_x": "auprc_x_base_rate"})
+        if network_set == "Synthetic":
+            sets = runs.drop_duplicates("network").set_index("network")["set"]
+        means = runs.groupby(["network", "method"], as_index=False)[["auprc_x_base_rate", "topk_f1", "base_rate"]].mean()
+        tables.append(means.assign(network_set=network_set, method=means.method.replace(MAIN_NAME)))
+    main = pd.concat(tables)
+    additional = additional.assign(method=additional.method.replace(NAME))
+    return pd.concat([main, additional[~additional.method.isin(main.method)]]), sets
+
+
+def lines(d, path, column, order, names, network_set, sets):
+    """One line per network across the methods, with the median and interquartile range over the networks.
+
+    Synthetic networks are coloured by network set and shifted sideways, each by the same amount at every method, so that the dots overlap less.
+    The dashed line is a random ranking: 1 for AUPRC x base rate, the median base rate of the networks for top-k F1.
+    """
+    real = network_set == "Real"
+    wide = d.pivot(index="network", columns="method", values=column)[order]
+    assert wide.notna().all().all(), f"{path.name}: a method has no score on some networks"
+    x, values = np.arange(len(order)), wide.to_numpy()
+    low, median, high = np.percentile(values, [25, 50, 75], axis=0)
+    wide.to_csv(DATA / f"{path.stem}.csv")
+    pd.DataFrame({"median": median, "percentile_25": low, "percentile_75": high}, index=wide.columns).to_csv(DATA / f"{path.stem}_summary.csv")
+
+    if real:
+        color, shift, drawing_order = NETWORK_COLOR, dict.fromkeys(wide.index, 0.0), list(NETWORK_COLOR)
+        entries = [(n.replace("B_cell_activation", "B cell activation"), c) for n, c in NETWORK_COLOR.items()]
+        line, dot = dict(lw=0.8, alpha=0.6), dict(s=12, alpha=1, linewidths=0.4, zorder=5)
+    else:
+        color = {n: SET_STYLE[sets[n]][1] for n in wide.index}
+        shift = dict(zip(wide.index, np.random.default_rng(1).uniform(-0.16, 0.16, len(wide))))
+        drawing_order = list(np.random.default_rng(0).permutation(wide.index))              # random, so that no set covers another
+        entries = [(f"{label} (n = {(sets[wide.index] == s).sum()})", c) for s, (label, c) in SET_STYLE.items()]
+        line, dot = dict(lw=0.35, alpha=0.28), dict(s=4, alpha=0.75, linewidths=0.2, zorder=3)
+
+    legend_width = LINES_LEGEND[network_set]
+    width, height = LINES_LEFT + 4 + LINES_STEP * (len(order) + 0.2) + legend_width, LINES_BOTTOM + LINES_HEIGHT + LINES_TOP
+    fig = plt.figure(figsize=(width / 72, height / 72))
+    ax = fig.add_axes([LINES_LEFT / width, LINES_BOTTOM / height, (width - LINES_LEFT - 4 - legend_width) / width, LINES_HEIGHT / height])
+    for n in drawing_order:
+        ax.plot(x + shift[n], wide.loc[n], color=color[n], solid_joinstyle="round", zorder=2, **line)
+        ax.scatter(x + shift[n], wide.loc[n], color=color[n], edgecolors="white", **dot)
+    handles = [plt.Line2D([], [], color=c, lw=0.8, marker="o", ms=3.4, mec="white", mew=0.4, label=label) for label, c in entries]
+    handles += [plt.Line2D([], [], color="black", lw=1.2, solid_capstyle="round", label="median and IQR"),
+                plt.Line2D([], [], color="#8C8C8C", lw=LINE, ls=(0, (4, 3)), label="random ranking")]
+    ax.legend(handles=handles, loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=6, handlelength=1.8, labelspacing=0.55,
+              handletextpad=0.6, borderaxespad=0)
+    for i in x:
+        ax.plot([i - 0.3, i + 0.3], [median[i], median[i]], color="black", lw=1.2, solid_capstyle="round", zorder=6)
+        ax.errorbar(i, median[i], yerr=[[median[i] - low[i]], [high[i] - median[i]]], color="black", lw=0.6, capsize=1.8, capthick=0.6, zorder=6)
+    random = d[d.method == "TwINFER"].base_rate.median() if column == "topk_f1" else 1
+    ax.axhline(random, color="#8C8C8C", lw=LINE, ls=(0, (4, 3)), zorder=3)
+    ax.set_xticks(x)
+    ax.set_xticklabels(names, rotation=45, ha="right", rotation_mode="anchor")
+    ax.set_xlim(-0.6, len(order) - 0.4)
+    ax.set_ylim(0, 1.05 if column == "topk_f1" else 1.05 * values.max())
+    ax.set_ylabel("directed\ntop-k F1" if column == "topk_f1" else "directed AUPRC\n× base rate")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    save(fig, ax, path)
+
+
 def save(fig, ax, path):
     """Save the figure as PDF and close it."""
     ax.set_facecolor("none")
@@ -185,10 +270,12 @@ def scatter_f1(d, path):
 if __name__ == "__main__":
     fs.illustrator_style({"font.size": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 6, "axes.linewidth": LINE, "xtick.major.width": LINE, "ytick.major.width": LINE,
                           "xtick.major.size": 2, "ytick.major.size": 2, "xtick.major.pad": 2, "ytick.major.pad": 2, "axes.labelpad": 2})
-    (OUT / "radar_plots").mkdir(parents=True, exist_ok=True)
+    for folder in ("radar_plots", "line_plots"):
+        (OUT / folder).mkdir(parents=True, exist_ok=True)
+    all_methods, sets = all_methods_table(pd.read_csv(DATA / "additional_methods_two_time_points.csv"))
     for data_set, (ending, order, margins) in DATA_SETS.items():
         methods = pd.read_csv(DATA / f"additional_methods_{data_set}.csv")
-        names = ["TwINFER (1 h, 20 h)" if m == "TwINFER" and ending else m for m in order]
+        names = ["TwINFER (1 h, 20 h)" if m == "TwINFER" and ending else NAME.get(m, m) for m in order]
         for network_set in ("Synthetic", "Real"):
             m, name = methods[methods.network_set == network_set], ending + "_" + network_set.lower()
             chance = m[m.method == "TwINFER"].base_rate.mean()
@@ -196,6 +283,12 @@ if __name__ == "__main__":
             bars(m, OUT / f"additional_methods{name}_topk_f1.pdf", "topk_f1", chance, "directed\ntop-k F1", order, names, margins)
             radar(m, OUT / "radar_plots" / f"additional_methods{name}_radar.pdf", "auprc_x_base_rate", order, names, network_set)
             radar(m, OUT / "radar_plots" / f"additional_methods{name}_topk_f1_radar.pdf", "topk_f1", order, names, network_set)
+            if data_set == "two_time_points":                                  # the line plots of two time points also have the main methods
+                m, order_lines, names_lines, stem = all_methods[all_methods.network_set == network_set], ALL_METHODS, ALL_METHODS, f"all_methods{name}"
+            else:
+                order_lines, names_lines, stem = order, names, f"additional_methods{name}"
+            lines(m, OUT / "line_plots" / f"{stem}_lines.pdf", "auprc_x_base_rate", order_lines, names_lines, network_set, sets)
+            lines(m, OUT / "line_plots" / f"{stem}_topk_f1_lines.pdf", "topk_f1", order_lines, names_lines, network_set, sets)
     grnvbem = pd.read_csv(DATA / "grnvbem_two_time_points.csv")
     for network_set in ("Synthetic", "Real"):
         g = grnvbem[grnvbem.network_set == network_set]

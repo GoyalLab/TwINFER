@@ -24,7 +24,7 @@ SETTINGS = read_settings(os.path.join(HERE, "simulation_settings.json"),
                           "cores_per_worker"])
 CONFIGS = get_base_configs(SETTINGS["input_dir"], SETTINGS["output_dir"], int(SETTINGS["cores_per_worker"]), n_cells=int(SETTINGS["n_cells"]))
 NAMES = [c["type"] for c in CONFIGS]                                   # archive names = scenario names of the analysis
-FROM_FIGURE_2 = ["X_Y", "X_to_Y"]
+FROM_HETEROGENEITY_VS_REGULATION = ["X_Y", "X_to_Y"]
 
 
 # %% Functions
@@ -45,7 +45,7 @@ def simulate_replicate(c, k, raw):
 def link_heterogeneity_archives():
     """Link X_Y.tar.gz and X_to_Y.tar.gz (and their manifests) of the heterogeneity_vs_regulation run into output_dir, once they exist there."""
     os.makedirs(SETTINGS["output_dir"], exist_ok=True)
-    for name in FROM_FIGURE_2:
+    for name in FROM_HETEROGENEITY_VS_REGULATION:
         for f in (f"{name}.tar.gz", f"manifest_{name}.csv"):
             source, link = os.path.join(SETTINGS["heterogeneity_output_dir"], f), os.path.join(SETTINGS["output_dir"], f)
             if os.path.exists(source) and not os.path.lexists(link):

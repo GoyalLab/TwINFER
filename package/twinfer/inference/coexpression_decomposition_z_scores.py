@@ -115,24 +115,30 @@ def infer_with_twinfer(table, genes, time_points=None, setting="auto", seed=0,
     Returns
     -------
     pandas.DataFrame
-        One row per gene pair (gene_x, gene_y, t1, and t2 with two time points) and the columns below.
-        One time point: N_clones clones used, N_twin_clones those with at least two cells. Two time points: N_twin_clones_t1 and N_twin_clones_t2 clones with at least
-        two cells at the first (t1) and at the second time (t2), N_cross clones with cells at both.
+        One row per gene pair, with gene_x, gene_y, t1 (and t2 with two time points), the number of clones and the scores.
 
-        rho, rho_s, rho_Delta        the correlations explained at the top of this file
-        z_rho                        large: the genes are co-expressed
-        z_rho_s                      large: the genes vary together between clones (shared state)
-        z_rho_Delta                  large: the genes vary together within clones (regulation)
-        q_rho, q_rho_s, q_rho_Delta  their p-values corrected for many pairs (correction="bh")
-        inference_scenario           1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity
+        Number of clones::
 
-        With two time points these columns end in _t1 (first time) and _t2 (second time), and the direction is added (xy = gene_x to gene_y,
-        yx = gene_y to gene_x):
+            N_clones                           one time point: clones used
+            N_twin_clones                      one time point: clones with at least two cells
+            N_twin_clones_t1, N_twin_clones_t2 two time points: clones with at least two cells at the first and at the second time
+            N_cross                            two time points: clones with cells at both
 
-        rho_dag_xy, rho_dag_yx       twin cross-correlations
-        z_rho_dag_xy, z_rho_dag_yx           their z-scores
-        z_rho_dag_minus_rho_s_xy/_yx z-score of |rho_dag| - |rho_s|: large when the first gene at t1 predicts the second gene at t2 better than the shared
-                                     state alone explains
+        Scores. With two time points these columns end in _t1 (first time) and _t2 (second time)::
+
+            rho, rho_s, rho_Delta              the correlations explained at the top of this file
+            z_rho                              large: the genes are co-expressed
+            z_rho_s                            large: the genes vary together between clones (shared state)
+            z_rho_Delta                        large: the genes vary together within clones (regulation)
+            q_rho, q_rho_s, q_rho_Delta        their p-values corrected for many pairs (correction="bh")
+            inference_scenario                 1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity
+
+        Direction, only with two time points (xy = gene_x to gene_y, yx = gene_y to gene_x)::
+
+            rho_dag_xy, rho_dag_yx             twin cross-correlations
+            z_rho_dag_xy, z_rho_dag_yx         their z-scores
+            z_rho_dag_minus_rho_s_xy, _yx      z-score of |rho_dag| - |rho_s|: large when the first gene at t1 predicts the second gene
+                                               at t2 better than the shared state alone explains
 
         With method="numerical", rho_kept is the fraction of rho that the bootstrap for z_rho_s could keep (1 = all). z_rho_s is NaN, with a
         warning, if the bootstrap is not possible for a pair.

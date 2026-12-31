@@ -68,7 +68,7 @@ def ranked_edge_lists(result, scores=None, time=None, significant_rho_only=True,
     time : number, optional
         Two time points: the one whose scores are used, as given in time_points of infer_with_twinfer, e.g. 20. Default: the second one.
     significant_rho_only, fdr, z_rho_threshold : bool, float, float
-        List only co-expressed pairs: q_rho <= fdr if the result has q-values, otherwise |z_rho| > z_rho_threshold.
+        List only co-expressed pairs: q_rho <= fdr if the result has q-values, otherwise ``|z_rho|`` > z_rho_threshold.
     top : int, optional
         Keep only the first `top` rows of each list.
     z_rho_dag_threshold, z_rho_dag_minus_rho_s_threshold : float

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulate the 14-gene network of Figure 1 (connectivity_matrix_figure_1_network.txt): 10 replicates of 12,000 clones.
+"""Simulate the 14-gene network (connectivity_matrix_figure_1_network.txt): 10 replicates of 12,000 clones.
 
 Figure   : figure_1_network (simulation only).
 Network  : 1 -> 2, 1 -> 3, 2 -> 4;  5 -> 6, 5 -> 7, 6 -> 7, 6 -> 8;  10 -> 11, 11 -> 12, 12 -> 13, 12 -> 14, 13 <-> 14 (all activations; genes 9 is isolated).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Twin-clone co-expression decomposition z-scores of every candidate TF-target pair of one melanoma dataset (Figure 4, melanoma panels).
+"""Twin-clone co-expression decomposition z-scores of every candidate TF-target pair of one melanoma dataset (melanoma panels).
 
-Figure   : real_data_analysis_and_melanoma (Figure 4): input of the Venn diagram and the TF enrichment plots (select_top_pairs_and_tf_enrichment.py).
+Figure   : real_data_analysis_and_melanoma: input of the Venn diagram and the TF enrichment plots (select_top_pairs_and_tf_enrichment.py).
 Datasets : treated = vemurafenib-treated melanoma, untreated melanoma (FateMap, Goyal et al.; named FM01 and FM06 in GEO); cells with a clone barcode only.
 Candidates
          : every TF of the Lambert et al. list (TF_names_v_1.01.txt) detected in >= 5 % of the barcoded cells, paired with every gene

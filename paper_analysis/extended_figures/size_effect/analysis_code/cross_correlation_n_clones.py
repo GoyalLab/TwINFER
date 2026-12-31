@@ -1,7 +1,7 @@
 """Effect of the number of clones on the twin cross-correlation of the causal_direction_inference scenarios (extended figure: size effect).
 
 Figure   : extended_figures / size_effect (companion of plot_code/plot_n_twins_effect.py, which shows the same for the heterogeneity_vs_regulation twin statistics).
-Data     : the Figure 2 (causal_direction_inference) 12,000-clone replicates, final_figure_data/causal_direction_inference/simulation_data/
+Data     : the causal_direction_inference 12,000-clone replicates, final_figure_data/causal_direction_inference/simulation_data/
            <scenario>.tar.gz, replicates 0-99 of the six scenarios (X_Y, X_to_Y, X_rep_Y, X_and_Y_both_repress, X_rep_Y_Y_to_X, X_and_Y), time
            points 1 h and 20 h. Gene X = gene_1_mRNA, gene Y = gene_2_mRNA.
 Design   : only the twin cross-correlation is computed, so every clone can be a cross clone (one sister measured at t1 = 1 h, the other at t2 = 20 h).

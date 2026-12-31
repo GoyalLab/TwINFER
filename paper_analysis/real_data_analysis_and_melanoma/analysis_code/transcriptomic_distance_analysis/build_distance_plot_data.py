@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Collect the pair distances of the Figure 4 panels into the plot data of the transcriptomic distance figure.
+"""Collect the pair distances of the panels into the plot data of the transcriptomic distance figure.
 
-Figure   : real_data_analysis_and_melanoma (Figure 4), clonal-pair vs random-pair transcriptomic distance, one panel per dataset.
+Figure   : real_data_analysis_and_melanoma, clonal-pair vs random-pair transcriptomic distance, one panel per dataset.
 Purpose  : no plotting and no new statistics beyond what the plot shows. For each panel it takes the clonal and the random pairs (with the pair
            cap and sampling seed of distance_of_clonal_and_random_pairs.py), divides every distance by the median clonal-pair distance of that panel
            (so the median clonal pair = 1, column dist_norm) and writes two tables that plot_code/plot_transcriptomic_distance.py reads.

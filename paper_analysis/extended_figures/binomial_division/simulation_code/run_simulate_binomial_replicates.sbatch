@@ -1,5 +1,5 @@
 #!/bin/bash
-# Figure 2 (heterogeneity_vs_regulation), binomial division: the six single-state / two-state configurations, 100 replicates of 12,000 clones
+# heterogeneity_vs_regulation, binomial division: the six single-state / two-state configurations, 100 replicates of 12,000 clones
 # each, with the mother's mRNA and protein counts split binomially (p 0.5) between the sisters instead of copied. Stored as
 # <output_dir>/<configuration>.tar.gz. Runs the heterogeneity_vs_regulation script paper_analysis/heterogeneity_vs_regulation/simulation_code/simulate_replicates.py
 # (models in its simulation_configs.py) with the settings file binomial_settings.json next to this launcher (extended_figures/binomial_division/simulation_code/).

@@ -1,6 +1,6 @@
-# Preprocessing: from raw data to the matrices of Figure 4
+# Preprocessing: from raw data to the matrices of the real-data figure
 
-These scripts turn the raw data of each dataset into the cell x gene count matrix and the clone (or sister-pair) labels that the Figure 4
+These scripts turn the raw data of each dataset into the cell x gene count matrix and the clone (or sister-pair) labels that the real-data
 analyses read (`../analysis_code/`). One folder per dataset; each folder's README lists the source of the raw data, the scripts in run order
 and what they produce.
 

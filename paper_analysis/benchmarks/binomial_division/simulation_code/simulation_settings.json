@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Settings of simulate_binomial_division.py. Paths may contain environment variables such as $TWINFER_PROJECT_ROOT (set by env.sh).",
+    "synthetic_settings : settings file of simulate_synthetic_networks.py; says which synthetic simulations exist and where they are.",
+    "real_input, real_networks, real_replicates : finished simulations of simulate_real_networks.py.",
+    "synthetic_output, real_output : new folders for the results. The input is only read.",
+    "n_clones : clones (twin pairs) to use, the first ones of every simulation.   twin_hours : hours after the division, saved every hour.",
+    "seed : every simulation gets its own random numbers from this number and its name.   threads : cores per simulation."
+  ],
+  "synthetic_settings": "$TWINFER_CODE_ROOT/paper_analysis/benchmarks/synthetic_network/simulation_code/simulation_settings.json",
+  "synthetic_output": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data_binomial/network_configurations",
+  "real_input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks",
+  "real_output": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data_binomial/real_networks",
+  "real_networks": ["mCAD", "VSC", "HSC", "GSD", "B_cell_activation", "EMT", "Pluripotent"],
+  "real_replicates": 10,
+  "n_clones": 12000,
+  "twin_hours": 48,
+  "seed": 20261231,
+  "threads": 52
+}

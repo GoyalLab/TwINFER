@@ -1,4 +1,4 @@
-"""Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor.
+"""Distribution plots: how the z-scores of the simulations shift under capture thinning and a cell-level capture factor.
 
 Input    : the tables of score_capture_thinning.py in --data-dir (<analysis>_<condition>.csv).
 Plots    : one PDF (+ PNG preview) per analysis and series, rows = statistics, x = scenario (heterogeneity_vs_regulation, causal_direction_inference) or motif : gene pair (identifying_motifs),

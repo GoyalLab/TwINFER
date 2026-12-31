@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PCA distance between clonal pairs vs random pairs, per sample and per (sample, cell type).
 
-Figure: transcriptomic distance (Figure 4). Paths: TWINFER_PROJECT_ROOT (required); QCV_FIN / QCV_OUT: other input / output folder.
+Figure: transcriptomic distance. Paths: TWINFER_PROJECT_ROOT (required); QCV_FIN / QCV_OUT: other input / output folder.
 
 usage: distance_of_clonal_and_random_pairs.py <dataset> [<dataset> ...] | combine
 Input : <OUT>/pca5k/<dataset>_pca5k.npz (from pca_on_top_5000_variable_genes.py: top-5000-HVG PCA, 50 PCs) + clone / sample / cell-type labels (META below).

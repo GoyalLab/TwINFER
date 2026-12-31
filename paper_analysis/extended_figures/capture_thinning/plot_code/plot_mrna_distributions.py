@@ -1,4 +1,4 @@
-"""Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py.
+"""Per-cell mRNA count distributions of the simulations under the capture conditions of score_capture_thinning.py.
 
 The observed counts are made with score_capture_thinning.measure and the same seeds as the scoring ([analysis, condition index, configuration
 index, replicate]), so these are the counts that were scored. Only count conditions are shown (no normalised ones):
