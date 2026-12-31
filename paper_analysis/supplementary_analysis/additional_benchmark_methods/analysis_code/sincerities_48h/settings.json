@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "SINCERITIES (Papili Gao et al. 2017; authors' R code v2.0, github.com/CABSEL/SINCERITIES commit a908026, unmodified) on the 48-hour inputs of the other methods. The only file to edit.",
+    "Individual cells, 500 per hour, all 48 measured hours: no averaging and no pooling of hours (BEELINE's wrapper would pool them into 10 bins).",
+    "distance 1 = Kolmogorov-Smirnov, method 1 = ridge, noDIAG 0, SIGN 1: the settings of the authors' MAIN.R, also used by BEELINE. SINCERITIES needs at least 5 time points, so it cannot run on 1 h + 20 h."
+  ],
+  "code_dir": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/sincerities/authors_code",
+  "output": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/analysis_data/sincerities_48h/outputs",
+  "r_library": "$TWINFER_PROJECT_ROOT/code/Beeline/r_lib",
+  "distance": 1, "method": 1, "noDIAG": 0, "SIGN": 1,
+  "replicates": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "designs": {
+    "real_48h": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/real_48h",
+    "synthetic_48h": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/synthetic_48h"
+  }
+}

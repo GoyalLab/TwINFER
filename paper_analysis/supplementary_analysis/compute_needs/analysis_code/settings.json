@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "Settings of measure_compute_needs.py. Paths are relative to the project folder, except the settings file of the other methods.",
+    "output       : input_data/, analysis_data/ and plot_data/ are written here.",
+    "beeline      : settings file with the software and the parameters of the other methods, the same as in the benchmark.",
+    "methods      : slowest first, because the tasks start in this order.",
+    "data_sets    : the networks. source = folder with GroundTruthNetwork.csv and replicate<k>/. sisters = how the cell numbers give the clone:",
+    "               'half' (the sister of cell c is cell c + number of clones) or 'adjacent' (cells 2c and 2c + 1 are sisters).",
+    "               cells = numbers of cells to measure; the full data have 24000."
+  ],
+  "output": "final_figure_data/supplementary_analysis/compute_needs",
+  "beeline": "$TWINFER_CODE_ROOT/paper_analysis/benchmarks/beeline/settings.json",
+  "methods": ["SCODE", "GENIE3_JITTER", "GRNBOOST2", "SCSGL", "PIDC", "TwINFER", "PPCOR", "SPEARMAN"],
+  "replicates": [0, 1, 2],
+  "data_sets": {
+    "Pluripotent": {
+      "source": "final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/two_time_points/Pluripotent",
+      "sisters": "adjacent", "cells": [24000]
+    },
+    "grn_n10_e10_c5_a0_pos50_network0": {
+      "source": "final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/cycle_chain_autoreg_networks/grn_n10_e10_c5_a0_pos50_network0",
+      "sisters": "half", "cells": [24000]
+    },
+    "grn_n6_e9_pos50_sign_ratio_network0": {
+      "source": "final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/six_gene_random_networks/grn_n6_e9_pos50_sign_ratio_network0",
+      "sisters": "half", "cells": [24000, 12000, 6000, 3000]
+    },
+    "cycle_g3": {
+      "source": "final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20/cycle_networks/cycle_g3",
+      "sisters": "half", "cells": [24000]
+    }
+  }
+}

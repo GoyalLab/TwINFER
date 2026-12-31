@@ -1,0 +1,38 @@
+{
+  "_comment": [
+    "LEAP and SCRIBE on all 48 hours: the inputs of the SCODE 48-hour run (24,000 cells, 500 per hour, hours 1-48). The only file to edit.",
+    "Packages and settings as in ../leap_scribe, so only the time points differ. Cells of the same hour are in random order (seed + replicate).",
+    "methods : LEAP; SCRIBE = delay 5 cells, as in the other run (nearly always the same hour); SCRIBE_1h = delay 500 cells = one hour."
+  ],
+  "output": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/analysis_data/leap_scribe_48h/outputs",
+  "leap": {
+    "library": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/leap_scribe/rlib_leap",
+    "max_lag_prop": 0.3333333333333333
+  },
+  "scribe": {
+    "library": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/leap_scribe/rlib_scribe",
+    "scribe_rscript": "$TWINFER_PROJECT_ROOT/code/Beeline/conda_envs/scribe/bin/Rscript",
+    "delay": {
+      "SCRIBE": 5,
+      "SCRIBE_1h": 500
+    },
+    "cores_above_15_genes": 4
+  },
+  "seed": 0,
+  "replicates": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "designs": {
+    "real_48h": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/real_48h",
+    "synthetic_48h": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/synthetic_48h"
+  }
+}

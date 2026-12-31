@@ -1,0 +1,64 @@
+{
+  "_comment": [
+    "GRISLI, GRNVBEM and SINGE (authors' newest code, unmodified, MATLAB R2018a) on the benchmark inputs of the other methods. The only file to edit.",
+    "1 h + 20 h : GRISLI and GRNVBEM. SINGE returns no network with two time points.   48 hours (24,000 cells, 500 per hour, inputs of the SCODE 48-hour run) : GRISLI and SINGE.",
+    "grisli  : L = lasso steps (at most the number of genes; 10 = BEELINE), R and alpha_min = the example values in the authors' Compute_A_app_wo_ref.m.",
+    "singe   : singe_hyperparameters.txt = the authors' default_hyperparameters.txt, unchanged: 20 settings x 10 replicates. Input log(1 + counts), as USAGE.md advises for counts with --family gaussian.",
+    "cells_per_time : null = all cells. SINGE stores a cells x cells matrix per lag, so it gets 50 cells per hour.   seed : random order within a time (seed + replicate), as in the LEAP / SCRIBE run."
+  ],
+  "code_dir": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/matlab_methods",
+  "output": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/analysis_data/matlab_methods/outputs",
+  "grisli": {
+    "L": 10,
+    "R": 1500,
+    "alpha_min": 0.3
+  },
+  "cells_per_time": {
+    "GRISLI": null,
+    "GRNVBEM": null,
+    "SINGE": 50
+  },
+  "seed": 0,
+  "replicates": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "designs": {
+    "real_two_time_points": {
+      "methods": [
+        "GRISLI",
+        "GRNVBEM"
+      ],
+      "path": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/two_time_points"
+    },
+    "synthetic_t1_t20": {
+      "methods": [
+        "GRISLI",
+        "GRNVBEM"
+      ],
+      "path": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20"
+    },
+    "real_48h": {
+      "methods": [
+        "GRISLI",
+        "SINGE"
+      ],
+      "path": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/real_48h"
+    },
+    "synthetic_48h": {
+      "methods": [
+        "GRISLI",
+        "SINGE"
+      ],
+      "path": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/input_data/synthetic_48h"
+    }
+  }
+}

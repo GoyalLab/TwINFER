@@ -1,0 +1,15 @@
+{
+  "_comment": ["SCSGL with the densities of the authors' surrogate-data procedure, all networks and replicates. The only file to edit.",
+    "scsgl     : the authors' newest code (commit 7fb2a01, 2022-04-27), used unmodified.   kernel : correlation, as in the benchmark.",
+    "percentile: p = 5 in the authors' supplement (section 2).   shuffles : k; the supplement gives no number.",
+    "designs   : input = cells given to every method; default = stored benchmark results with densities 0.45 / 0.45."],
+  "scsgl": "$TWINFER_CODE_ROOT/paper_analysis/benchmarks/beeline/beeline_core/Algorithms/SCSGL/scSGL",
+  "output": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/scsgl_densities/analysis_data",
+  "kernel": "correlation", "percentile": 5, "shuffles": 100, "seed": 0, "replicates": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "designs": {
+    "real_same_time": {"input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/same_time", "default": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/analysis_data/beeline_output/same_time", "directed": false},
+    "real_two_time_points": {"input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/two_time_points", "default": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/analysis_data/beeline_output/two_time_points", "directed": true},
+    "synthetic_same_time": {"input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t20_all", "default": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t20_all", "directed": false},
+    "synthetic_two_time_points": {"input": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20", "default": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/analysis_data/beeline_output/t1_t20", "directed": true}
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "_comment": [
+    "Settings of the LEAP / SCRIBE benchmark run (run_leap_scribe.py). The only file to edit.",
+    "Code   : the authors' own packages, called with their defaults by run_leap.R and run_scribe.R (not BEELINE's wrappers). LEAP 0.2 from the CRAN archive; Scribe from",
+    "         https://github.com/cole-trapnell-lab/Scribe, newest commit dd2fe60. Built into rlib_leap and rlib_scribe; scribe_rscript = R 4.1 environment with monocle 2.",
+    "leap   : max_lag_prop 1/3 = default and recommended maximum.   scribe : delay 5 cells, as in the authors' example of calculate_conditioned_rdi.",
+    "         cores_above_15_genes : SCRIBE takes about 6 s per gene pair, so the large networks use this many processes (same values).",
+    "seed : cells with the same measurement time are put in random order (seed + replicate) before both methods. In the input files sisters can be neighbours,",
+    "               so a lag of one cell would correlate a cell with its own sister. The cells themselves are the ones every other method gets."
+  ],
+  "output": "$TWINFER_PROJECT_ROOT/final_figure_data/supplementary_analysis/additional_benchmark_methods/analysis_data/leap_scribe/outputs",
+  "leap": {
+    "library": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/leap_scribe/rlib_leap",
+    "max_lag_prop": 0.3333333333333333
+  },
+  "scribe": {
+    "library": "$TWINFER_PROJECT_ROOT/envs/additional_benchmark_methods/leap_scribe/rlib_scribe",
+    "scribe_rscript": "$TWINFER_PROJECT_ROOT/code/Beeline/conda_envs/scribe/bin/Rscript",
+    "delay": 5,
+    "cores_above_15_genes": 4
+  },
+  "seed": 0,
+  "replicates": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "designs": {
+    "real_two_time_points": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/two_time_points",
+    "real_same_time": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/beeline_input/real_networks/same_time",
+    "synthetic_t1_t20": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t1_t20",
+    "synthetic_t20_all": "$TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/synthetic_network/simulation_data/beeline_input/t20_all"
+  }
+}

@@ -22,6 +22,3 @@ tutorials/tutorial_output/
 
 # your own copy of env.sh.example
 /env.sh
-
-# Supplementary analysis: not published yet (remove this line to publish it)
-/paper_analysis/supplementary_analysis/
