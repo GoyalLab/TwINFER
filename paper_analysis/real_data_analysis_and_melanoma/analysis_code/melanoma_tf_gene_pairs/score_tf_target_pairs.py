@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Twin-clone covariance decomposition z-scores of every candidate TF-target pair of one melanoma dataset (Figure 4, melanoma panels).
+"""Twin-clone co-expression decomposition z-scores of every candidate TF-target pair of one melanoma dataset (Figure 4, melanoma panels).
 
 Figure   : real_data_analysis_and_melanoma (Figure 4): input of the Venn diagram and the TF enrichment plots (select_top_pairs_and_tf_enrichment.py).
-Datasets : treated = vemurafenib-treated melanoma, untreated melanoma (FateMap, Goyal et al.; named FM01 and FM06 in GEO and in the saved folders); cells with a clone barcode only.
+Datasets : treated = vemurafenib-treated melanoma, untreated melanoma (FateMap, Goyal et al.; named FM01 and FM06 in GEO); cells with a clone barcode only.
 Candidates
          : every TF of the Lambert et al. list (TF_names_v_1.01.txt) detected in >= 5 % of the barcoded cells, paired with every gene
            detected in >= 5 % of the barcoded cells, except MALAT1, NEAT1 and the mitochondrial genes (MT-*) and except the TF itself.
            treated: 775 TFs x 10,373 targets = 8,038,300 pairs; untreated: 613 TFs x 9,085 targets = 5,568,492 pairs.
-Scoring  : twinfer.inference.covariance_decomposition_z_scores.clone_twin_stats_matrix on CP10k values (counts x 1e4 / total counts of
+Scoring  : twinfer.inference.coexpression_decomposition_z_scores.clone_twin_stats_matrix on CP10k values (counts x 1e4 / total counts of
            the cell), variance="exact", include_singletons=False (cells of clones with >= 2 cells), one call per TF over all its targets.
            Within-clone shuffles (only for p_rho_Delta of pairs with n_eff < 20) use seed 7500 + index of the TF in the sorted TF list.
 Outputs  : <out-dir>/<DATASET>/tf_target_pair_z_scores.csv.gz   one row per candidate pair, TFs in alphabetical order, targets in the
@@ -37,11 +37,11 @@ import scipy.io as sio
 REPO = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "package"))
 from twinfer.inference.analytical_z_scores import weighted_ranks
-from twinfer.inference.covariance_decomposition_z_scores import CloneStructure, N_EFF_MIN, clone_twin_stats_matrix, drop_singletons
+from twinfer.inference.coexpression_decomposition_z_scores import CloneStructure, N_EFF_MIN, clone_twin_stats_matrix, drop_singletons
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
-STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; used for the saved data folders
+STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; part of the names of the saved data folders
 TF_FILE = os.path.join(FIGURE_DATA, "input_folder", "TF_names_v_1.01.txt")
 TF_OLD_NAMES = os.path.join(FIGURE_DATA, "input_folder", "TF_old_gene_names.csv")     # TFs of the list that the data has under an older symbol
 DETECTION_MIN = 0.05                                     # fraction of barcoded cells with >= 1 count, for TFs and targets
@@ -62,7 +62,7 @@ def log(*message):
 def load(dataset):
     """Counts of the barcoded cells (cells x genes, CSC), gene names, clone labels and the CP10k factor of every cell."""
     study = STUDY_NAME[dataset]
-    folder = os.path.join(FIGURE_DATA, "final_data", f"{study}_data", "qc_filtered")
+    folder = os.path.join(FIGURE_DATA, "final_data", f"melanoma_{dataset}_{study}", "qc_filtered")
     X = sio.mmread(os.path.join(folder, f"{study.lower()}_qc_counts.mtx"))
     genes = np.array(open(os.path.join(folder, "genes.txt")).read().split())
     obs = pd.read_csv(os.path.join(folder, "obs_metadata.csv"), index_col=0, dtype={"replicate": str})
@@ -91,7 +91,7 @@ def main():
     """Command line: ``--plan`` lists the pairs and parts, ``--part I`` scores one part, ``--combine`` joins the parts, ``--tfs`` scores the given TFs as a test."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", required=True, choices=sorted(STUDY_NAME))
-    ap.add_argument("--out-dir", default=os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_enrichment_gsea"))
+    ap.add_argument("--out-dir", default=os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_gene_pairs"))
     ap.add_argument("--tf-old-names", default=TF_OLD_NAMES, help="columns gene (symbol in the data) and current_symbol (from HGNC)")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--plan", action="store_true")
@@ -100,7 +100,7 @@ def main():
     mode.add_argument("--tfs", help="comma-separated TFs: test mode")
     ap.add_argument("--n-parts", type=int)
     a = ap.parse_args()
-    out = os.path.join(a.out_dir, STUDY_NAME[a.dataset])
+    out = os.path.join(a.out_dir, f"melanoma_{a.dataset}_{STUDY_NAME[a.dataset]}")
     os.makedirs(out, exist_ok=True)
 
     X, genes, clone, factor = load(a.dataset)

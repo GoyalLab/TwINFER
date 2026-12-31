@@ -729,11 +729,11 @@ def is_steady_state(samples, time_points, window_frac=0.1, param_dict=None, inte
 
     # --- Verbose output ---
     if verbose:
-        print("\n🧪 Steady-state check:")
-        print(f"  ➤ Max rel mean change over last {window} steps: {rel_mean_change.max():.4e}")
-        print(f"  ➤ Max rel std change  over last {window} steps: {rel_std_change.max():.4e}")
-        print(f"  ➤ Steady by param-based match OR relaxation fit: {steady_match}")
-        print("  ➤ Per-gene fraction of time points within 1% of expected protein:")
+        print("\nSteady-state check:")
+        print(f"  - Max rel mean change over last {window} steps: {rel_mean_change.max():.4e}")
+        print(f"  - Max rel std change  over last {window} steps: {rel_std_change.max():.4e}")
+        print(f"  - Steady by param-based match OR relaxation fit: {steady_match}")
+        print("  - Per-gene fraction of time points within 1% of expected protein:")
         for gene, frac, matched, relaxation in zip(gene_list, frac_within_1pct_per_gene, match_per_gene, relaxation_results):
             if matched:
                 status = "pass (theory match)"
@@ -772,7 +772,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
     samples = gillespie_simulation_all_cells(update_propensities, update_matrix, pop0_mat, time_points, verbose_flags)
     for cell in range(n_cells):
         if verbose_flags[cell] == 1:
-            print(f"⚠️ WARNING: Cell {cell} got stuck (zero propensities).")
+            print(f"WARNING: Cell {cell} got stuck (zero propensities).")
     return samples
 #%%
 def process_param_set(rows, label, base_config):
@@ -836,7 +836,7 @@ def process_param_set(rows, label, base_config):
     print("Starting base simulation")
     base_samples = run_simulation(update_prop, update_matrix, pop0, time_points, n_cells)
     if not is_steady_state(samples=base_samples, time_points=time_points, param_dict=full_param_dict, interaction_matrix=connectivity_matrix, gene_list=gene_list):
-        print(f"⚠️ Base simulation for {label} may not be steady. Please check it and increase simulation_time_before_division if needed.")
+        print(f"WARNING: Base simulation for {label} may not be steady. Please check it and increase simulation_time_before_division if needed.")
 
     # ---- 2. division, 3. drift
     print("Simulating twins")
@@ -877,7 +877,7 @@ def check_if_file_exists(rows, output_folder, type_name):
     """
     Check if a file for the given parameter set already exists
     """
-    # Create the pattern that matches your existing filename format
+    # File names written by process_param_set
     row_pattern = "_".join(map(str, rows))
     pattern = f"{output_folder}/df_row_{row_pattern}_*_{type_name}_*.csv"
     
@@ -982,7 +982,7 @@ if __name__ == "__main__":
             print(f"Warning: scale_k matrix shape {base_config['scale_k'].shape} doesn't match expected {expected_shape}")
     
     
-    start_pair = base_config["row_to_start"]  # row_to_start now refers to pair_id
+    start_pair = base_config["row_to_start"]  # row_to_start and row_to_end are values of pair_id
     end_pair = base_config["row_to_end"]
     print(f"start_pair: {start_pair}, end_pair: {end_pair}")
     row_list = []
@@ -1003,7 +1003,6 @@ if __name__ == "__main__":
             print(f"pair {pair}: only {len(rows)} rows found, need {n_genes}. Stopping.")
             break
     param_sets = list(zip(row_list, labels))
-    # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):
         """
         Wrapper function that configures numba threads and then processes the parameter set
@@ -1011,10 +1010,9 @@ if __name__ == "__main__":
         set_num_threads(base_config['number_of_cores_per_parameter'])
         print(f"Worker process - Numba threads set to: {get_num_threads()}")
         
-        # Call your original processing function
+        # Call simulation function
         return process_param_set(rows, label, config)
 
-    # Use joblib instead of concurrent.futures
     from joblib import Parallel, delayed
     from tqdm import tqdm
 

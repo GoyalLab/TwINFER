@@ -26,8 +26,6 @@ Clones can have any size. Every pair of cells within a clone counts, and every c
     rho_dag    each cell at the first time with each cell of its clone at the second time
     rho_s      each cell with every other cell of its clone, at the second time
 """
-import warnings
-
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -129,17 +127,17 @@ def exact_shuffle_p_rho_Delta(structure, rx, ry, seed=0, key=(0, 0), max_shuffle
     groups = {n: (np.array(p_, int), np.array(x_), np.array(y_)) for n, (p_, x_, y_) in groups.items()}
     # The small margin keeps shuffles equal to the real value from being missed by rounding.
     bound = abs(obs) * (1 - 1e-12)
-    events = int((np.abs(_null_sums(s._shuffle_bank, twin_terms, groups)) >= bound).sum()); n_shuffles = SHUFFLE_START
+    events = int((np.abs(_null_sums(s._shuffle_bank, twin_terms, groups)) >= bound).sum()); n_shuffles_used = SHUFFLE_START
     # Very small p-value: add shuffles until enough are as large as the real value, or the maximum is reached.
-    if events < SHUFFLE_MIN_EVENTS and n_shuffles < max_shuffles:
+    if events < SHUFFLE_MIN_EVENTS and n_shuffles_used < max_shuffles:
         rng = np.random.default_rng([seed, int(key[0]), int(key[1]), 1])
         sub2 = (np.arange(len(twin_terms[0])), twin_terms[1])
         subg = {n: (np.arange(len(p_)), x_, y_) for n, (p_, x_, y_) in groups.items()}
         sizes = {2: len(sub2[0])} | {n: len(p_) for n, (p_, _, _) in subg.items()}
-        while events < SHUFFLE_MIN_EVENTS and n_shuffles < max_shuffles:
+        while events < SHUFFLE_MIN_EVENTS and n_shuffles_used < max_shuffles:
             perms = _draw_permutations(rng, sizes, SHUFFLE_CHUNK)
-            events += int((np.abs(_null_sums(perms, sub2, subg)) >= bound).sum()); n_shuffles += SHUFFLE_CHUNK
-    return (1 + events) / (n_shuffles + 1), n_shuffles
+            events += int((np.abs(_null_sums(perms, sub2, subg)) >= bound).sum()); n_shuffles_used += SHUFFLE_CHUNK
+    return (1 + events) / (n_shuffles_used + 1), n_shuffles_used
 
 
 # --------------------------------------------------------------------------------------------------
@@ -226,59 +224,6 @@ def shuffle_twin_cross_correlation_null(ranks_t1, ranks_t2, spread_t1, spread_t2
         for _ in range(n_draws):
             draws.add(ranks_t1.T @ ranks_t2[rng.permutation(len(ranks_t2))] / scale)
         return draws.result()
-
-
-def bootstrap_null_rho_s(x, y, clone, n_draws, seed=0):
-    """rho_s of one gene pair when the genes share no state, for clones of any size. `bootstrap_rho_s` is the same for twin pairs.
-
-    Parameters
-    ----------
-    x, y, clone : arrays
-        One value per cell. Every clone needs at least two cells.
-    n_draws, seed : int
-        Number of draws, and the seed that makes them repeatable.
-
-    Returns
-    -------
-    (mean, standard deviation, fraction of rho that could be kept). Raises ValueError if the weights cannot be found.
-    """
-    x, y, clone = (np.unique(values, return_inverse=True)[1].ravel() for values in (x, y, clone))
-    size = np.bincount(clone)
-    if size.min() < 2:
-        raise ValueError("Every clone needs at least two cells.")
-    n = len(size)
-    pairs = size * (size - 1.0)
-
-    def ranks(codes, weights):
-        """Ranks of the cells, mean 0 and variance 1, when each clone counts as often as its weight."""
-        mass = np.bincount(codes, weights=(weights / size)[clone])
-        if np.count_nonzero(mass) < 2:
-            raise ValueError("Cannot rank a constant gene in the weighted sample.")
-        mass /= mass.sum()
-        centred = np.cumsum(mass) - 0.5 * mass - 0.5
-        return (centred / np.sqrt(mass @ centred ** 2))[codes]
-
-    def per_clone(values):
-        return np.bincount(clone, weights=values, minlength=n)
-
-    def terms_of(weights):
-        """What each clone adds to rho_s, rho, h_x and h_y (the four columns)."""
-        rx, ry = ranks(x, weights), ranks(y, weights)
-        sx, sy, sxy = per_clone(rx), per_clone(ry), per_clone(rx * ry)
-        # The products of a cell with itself are taken out of the pairs between cells.
-        return np.column_stack(((sx * sy - sxy) / pairs, sxy / size, (sx ** 2 - per_clone(rx ** 2)) / pairs, (sy ** 2 - per_clone(ry ** 2)) / pairs))
-
-    p, info = _fit(terms_of, n)
-    rng = np.random.default_rng(seed)
-    draws = np.empty(n_draws)
-    for i in range(n_draws):
-        counts = rng.multinomial(n, p)
-        rx, ry = ranks(x, counts), ranks(y, counts)
-        draws[i] = counts @ ((per_clone(rx) * per_clone(ry) - per_clone(rx * ry)) / pairs) / n
-    sd = draws.std(ddof=1)
-    if not sd > 0:
-        raise ValueError("No variation in bootstrap rho_s, cannot standardize.")
-    return draws.mean(), sd, info["rho_fraction"]
 
 
 # --------------------------------------------------------------------------------------------------
@@ -558,25 +503,6 @@ def benchmark_twin_cross_correlation_scores(cells_t1, cells_t2, twins, stats, pa
 # --------------------------------------------------------------------------------------------------
 # Bootstrap: rho_s without a shared state
 # --------------------------------------------------------------------------------------------------
-def _scores(codes, weights):
-    """Ranks of the weighted twin pairs, with mean 0 and variance 1. codes: the values as whole numbers 0, 1, ...; weights: one per pair."""
-    # Each sister carries half the weight of its pair. Equal values form a group and get its middle rank.
-    mass = np.bincount(codes.ravel(), weights=np.repeat(weights, 2))
-    if np.count_nonzero(mass) < 2:
-        raise ValueError("Cannot rank a constant gene in the weighted sample.")
-    mass /= mass.sum()
-    centered = np.cumsum(mass) - 0.5 * mass - 0.5
-    return (centered / np.sqrt(mass @ (centered ** 2)))[codes]
-
-
-def _products(rx, ry):
-    """What each twin pair adds to rho_s, rho, h_x and h_y (the four columns)."""
-    a, b = rx.T
-    c, d = ry.T
-    # rho_s: X and Y in different sisters; rho: in the same sister; h: one gene in both sisters.
-    return np.column_stack(((a*d + b*c)/2, (a*c + b*d)/2, a*b, c*d))
-
-
 def _search_fraction(fit_at, rho):
     """Find the largest fraction f of the co-expression that can be kept while rho_s is 0. Returns f and the fit.
 
@@ -605,13 +531,7 @@ def _search_fraction(fit_at, rho):
     return lo, best
 
 
-def _twice_centered_midranks(codes):
-    """Centred ranks times two, as whole numbers and so without rounding."""
-    counts = np.bincount(codes.ravel())
-    return (2 * counts.cumsum() - counts - codes.size)[codes]
-
-
-def _fit(terms_of, n, rho_is_zero=False):
+def _fit(terms_of, n):
     """Weight the n clones so that rho_s is 0 and rho, h_x and h_y stay as measured.
 
     terms_of(weights) returns what each clone adds to rho_s, rho, h_x and h_y.
@@ -619,7 +539,8 @@ def _fit(terms_of, n, rho_is_zero=False):
     """
     terms = terms_of(np.ones(n))
     rho_s, rho, hx, hy = terms.mean(axis=0)
-    if rho_is_zero:
+    # Rounding could give a rho of exactly 0 a sign.
+    if abs(rho) < 1e-12:
         rho = 0.
 
     # The weights are an exponential function of these four values, so they are always positive.
@@ -652,61 +573,80 @@ def _fit(terms_of, n, rho_is_zero=False):
     return p, info
 
 
-def bootstrap_rho_s(x, y, n_draws=10_000, seed=0, *, return_info=False):
-    """Draw rho_s many times as if the two genes shared no state.
+def bootstrap_rho_s(x, y, clone, n_draws=10_000, seed=0):
+    """Draw rho_s of one gene pair many times as if the two genes shared no state. Clones can have any size from two cells.
 
     Parameters
     ----------
-    x, y : arrays of shape (N, 2)
-        Expression of the two genes. Each row is a twin pair, each column a sister.
+    x, y, clone : arrays
+        Expression of the two genes and the clone, one value per cell. For twin pairs in arrays of shape (N, 2):
+        bootstrap_rho_s(x.ravel(), y.ravel(), np.repeat(np.arange(N), 2)).
     n_draws : int
-        Number of random draws of N pairs.
+        Number of random draws. Each draw takes as many clones as there are in the data.
     seed : int
         Makes the draws repeatable.
-    return_info : bool
-        True: also return a dictionary with the measured correlations, the fraction of rho kept (rho_fraction), the quality of the fit and
-        the numerical z-score (z_rho_s_numerical).
 
     Returns
     -------
-    (draws of rho_s, weight of each pair, largest error of the fit), plus the dictionary with return_info=True.
+    draws : array
+        rho_s of every draw.
+    weights : array
+        Probability of each clone to be drawn, in the sorted order of the clone labels.
+    info : dict
+        The measured correlations (rho_observed, rho_s_observed, h_x, h_y), the fraction of rho that could be kept (rho_fraction; below 1
+        if a strong rho needs a shared state), the largest error of the fit (constraint_error) and the numerical z-score (z_rho_s_numerical).
 
     Raises ValueError if the weights cannot be found or a draw contains only one value of a gene; this can happen for rarely expressed genes.
-    A warning is given if only part of rho could be kept (not with return_info=True, where rho_fraction shows it).
     """
-    x, y = np.asarray(x), np.asarray(y)
-    if x.ndim != 2 or x.shape[1] != 2 or x.shape != y.shape or len(x) < 2:
-        raise ValueError("Expected matching (N, 2) arrays with at least two twin pairs.")
+    x, y, clone = np.asarray(x), np.asarray(y), np.asarray(clone)
+    if x.ndim != 1 or x.shape != y.shape or x.shape != clone.shape:
+        raise ValueError("Expected x, y and clone with one value per cell.")
     if not np.isfinite(x).all() or not np.isfinite(y).all():
         raise ValueError("Expression values must be finite.")
     if not isinstance(n_draws, (int, np.integer)) or n_draws < 2:
         raise ValueError("At least two bootstrap draws are required.")
-
     # Only the order of the values matters; whole numbers make ranking fast.
-    x, y = (np.unique(g, return_inverse=True)[1].reshape(g.shape) for g in (x, y))
-    # Whole-number ranks show whether rho is exactly 0; rounding could give it a sign otherwise.
-    rho_is_zero = np.sum(_twice_centered_midranks(x) * _twice_centered_midranks(y)) == 0
-    p, info = _fit(lambda weights: _products(_scores(x, weights), _scores(y, weights)), len(x), rho_is_zero)
-    if info["rho_fraction"] < 1 and not return_info:
-        warnings.warn(f"Shared null retained f={info['rho_fraction']:g} of observed rho "
-                      f"(rho_0={info['rho_0']:.6g}). Use return_info=True for diagnostics.",
-                      RuntimeWarning, stacklevel=2)
+    x, y, clone = (np.unique(values, return_inverse=True)[1].ravel() for values in (x, y, clone))
+    size = np.bincount(clone)
+    n = len(size)
+    if n < 2 or size.min() < 2:
+        raise ValueError("Expected at least two clones, each with at least two cells.")
+    pairs = size * (size - 1.0)
+
+    def ranks(codes, weights):
+        """Ranks of the cells, mean 0 and variance 1, when each clone counts as often as its weight. Equal values get their middle rank."""
+        mass = np.bincount(codes, weights=(weights / size)[clone])
+        if np.count_nonzero(mass) < 2:
+            raise ValueError("Cannot rank a constant gene in the weighted sample.")
+        mass /= mass.sum()
+        centred = np.cumsum(mass) - 0.5 * mass - 0.5
+        return (centred / np.sqrt(mass @ centred ** 2))[codes]
+
+    def per_clone(values):
+        return np.bincount(clone, weights=values, minlength=n)
+
+    def between_cells(rx, ry):
+        """Mean product of X in one cell and Y in another cell of the same clone."""
+        # The products of a cell with itself are taken out.
+        return (per_clone(rx) * per_clone(ry) - per_clone(rx * ry)) / pairs
+
+    def terms_of(weights):
+        """What each clone adds to rho_s, rho, h_x and h_y (the four columns)."""
+        rx, ry = ranks(x, weights), ranks(y, weights)
+        return np.column_stack((between_cells(rx, ry), per_clone(rx * ry) / size, between_cells(rx, rx), between_cells(ry, ry)))
+
+    weights, info = _fit(terms_of, n)
     rng = np.random.default_rng(seed)
     draws = np.empty(n_draws)
-    # Each draw takes N pairs with these weights, ranks them again and computes rho_s.
+    # Each draw takes n clones with these weights, ranks their cells again and computes rho_s.
     for i in range(n_draws):
-        counts = rng.multinomial(len(p), p)
+        counts = rng.multinomial(n, weights)
         try:
-            rx, ry = _scores(x, counts), _scores(y, counts)
+            draws[i] = counts @ between_cells(ranks(x, counts), ranks(y, counts)) / n
         except ValueError as exc:
             raise ValueError(f"Undefined rho_s in bootstrap draw {i}: {exc}") from exc
-        draws[i] = counts @ (rx[:, 0]*ry[:, 1] + rx[:, 1]*ry[:, 0]) / (2*len(p))
     sd = draws.std(ddof=1)
-    if sd == 0:
+    if not sd > 0:
         raise ValueError("No variation in bootstrap rho_s, cannot standardize.")
-    result = (draws, p, info["constraint_error"])
-    if return_info:
-        info["z_rho_s_numerical"] = float(np.sign(info["rho_observed"]) *
-                                          (info["rho_s_observed"] - draws.mean()) / sd)
-        return (*result, info)
-    return result
+    info["z_rho_s_numerical"] = float(np.sign(info["rho_observed"]) * (info["rho_s_observed"] - draws.mean()) / sd)
+    return draws, weights, info

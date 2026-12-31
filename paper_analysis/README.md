@@ -25,7 +25,7 @@ Launchers write their logs to `<project folder>/…/logs/` (the folder is create
 | [`parameter_scan/`](parameter_scan/) | Fig 2: 25,000 random parameter sets for each of four two-gene networks (no link, activation, mutual regulation, repression), single- and two-state: ROC curves of the three z-scores and of the direction. |
 | [`causal_direction_inference/`](causal_direction_inference/) | Fig 2: two genes in six scenarios, 12,000 clones each; twin cross-correlations give the direction of regulation. |
 | [`identifying_motifs/`](identifying_motifs/) | Fig 2: fan-out, feed-forward and mutual-regulation motifs told apart by the twin cross-correlation z-scores. |
-| [`real_data_analysis_and_melanoma/`](real_data_analysis_and_melanoma/) | Fig 4: real lineage-tracing datasets: preprocessing into twin matrices, transcriptomic distance, covariance decomposition of candidate pairs, melanoma examples, TF enrichment. |
+| [`real_data_analysis_and_melanoma/`](real_data_analysis_and_melanoma/) | Fig 4: real lineage-tracing datasets: preprocessing into twin matrices, transcriptomic distance, co-expression decomposition of candidate pairs, melanoma examples, TF enrichment. |
 | [`hesc_data_analysis/`](hesc_data_analysis/) | Fig 5: hESC-to-endoderm clones: direction of TF regulation against stand-ins and other methods, TF networks. |
 | [`benchmarks/`](benchmarks/) | Fig 3: benchmarks against BEELINE methods and co-expression on synthetic and seven real (published) networks; `beeline/` runs the BEELINE methods. |
 | [`figure_1_network/`](figure_1_network/) | Fig 1: simulation of the 14-gene network (12,000 clones per replicate); `simulation_code/` only. |
@@ -44,6 +44,9 @@ Launchers write their logs to `<project folder>/…/logs/` (the folder is create
 ```
 
 ## Data
+
+**`replicate` has two meanings.** In the archives, their manifests and all result tables, the replicate is the number of the simulation (0-99).
+Inside a simulation file, the column `replicate` is the twin: 1 or 2, the two sister cells of the clone `clone_id`.
 
 Simulations and analysis tables are not in the repository (they are tens of GB). The scripts read and write them under a project folder:
 

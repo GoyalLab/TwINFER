@@ -1,6 +1,6 @@
 """Settings of the four two-gene simulations of the causal_direction_inference figure.
 
-Used by: simulate_systems.py, which sets the number of clones per replicate (12,000) and the output folder.
+Used by: simulate_replicates.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs()` returns the four configurations (a list of dictionaries, index = configuration number):
               0 X_rep_Y               X -| Y                  connectivity_matrix_X_rep_Y.txt                         parameter rows [4, 4]
               1 X_and_Y_both_repress  X -| Y and Y -| X       connectivity_matrix_X_and_Y_both_repress.txt            parameter rows [4, 4]
@@ -43,7 +43,7 @@ def get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells
             "rows_to_use": [[row] * 2],                                 # Row of median_parameter.csv for gene 1 and gene 2
             "output_folder": f"{path_to_output}/{folder}",
             "log_file": f"{path_to_output}/logs/{name}.jsonl",
-            "type": name,                                               # Scenario name; the script appends _system_<n> (it is part of the file name)
+            "type": name,                                               # Scenario name; the script appends _replicate_<n> (it is part of the file name)
             "multiple_interaction_type": "additive",
             "number_of_parallel_parameters": 1,
             "number_of_cores_per_parameter": num_cores_available,

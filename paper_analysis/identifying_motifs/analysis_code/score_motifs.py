@@ -2,7 +2,7 @@
 
 Makes  : one row per motif x replicate x gene pair with z_rho, z_rho_s, z_rho_Delta at t1 and t2, the twin cross-correlations and z-scores (rho_dag_xy, ...)
          and z_rho_dag_minus_rho_s_xy / _yx (|rho_dag| - |rho_s| divided by its jackknife standard error)
-Input  : simulation_data/<motif>.tar.gz, members <motif>/system_<p>.csv
+Input  : simulation_data/<motif>.tar.gz, members <motif>/replicate_<p>.csv
 Output : analysis_data/twin_cross_correlation_z_scores_motifs.csv
 Design : the clones of a replicate are split at random 1 : 1 : 2 into 3,000 twin pairs at t1 = 1 h, 3,000 twin pairs at t2 = 20 h and 6,000 cross pairs
          (one sister at t1, the other at t2); seed 101010 + replicate; no multiple-testing correction.
@@ -22,7 +22,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores_motifs import MOTIFS, COLUMNS, GENES
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once
 # %% Settings
 VARIANCE = "exact"  # --variance; set in main(), inherited by the workers
@@ -38,7 +38,7 @@ def load_replicates(job):
     replicates = {}
     with tarfile.open(path, "r|gz") as tar:                      # stream mode: members in order, nothing extracted to disk
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) not in wanted:
                 continue
             raw = io.BytesIO(tar.extractfile(member).read())       # a stream member is not seekable: read it into memory first

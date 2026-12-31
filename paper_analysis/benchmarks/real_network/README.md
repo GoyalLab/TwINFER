@@ -62,17 +62,17 @@ export TWINFER_PROJECT_ROOT=/path/to/project
 source env.sh                                   # from the repository root
 
 # 1. rule files (seconds); needs the BoolODE data folder, --boolode_data defaults to $TWINFER_PROJECT_ROOT/code/BoolODE/data
-python3 paper_analysis/benchmarks/real_network/simulation_code/make_rule_files.py
+$TWINFER_PYTHON paper_analysis/benchmarks/real_network/simulation_code/make_rule_files.py
 
 # 2. simulations: 70 array tasks, resumable (a finished replicate is skipped)
 mkdir -p $TWINFER_PROJECT_ROOT/final_figure_data/benchmarks/real_network/simulation_data/real_networks/logs
 sbatch --array=0-69 paper_analysis/benchmarks/real_network/simulation_code/run_simulate_real_networks.sh
 
 # 3. TwINFER scores, metrics and plots
-python3 paper_analysis/benchmarks/real_network/analysis_code/run_twinfer.py
-python3 paper_analysis/benchmarks/real_network/analysis_code/compute_metrics.py
-python3 paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_signed.py
-python3 paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
+$TWINFER_PYTHON paper_analysis/benchmarks/real_network/analysis_code/run_twinfer.py
+$TWINFER_PYTHON paper_analysis/benchmarks/real_network/analysis_code/compute_metrics.py
+$TWINFER_PYTHON paper_analysis/benchmarks/real_network/analysis_code/compute_metrics_signed.py
+$TWINFER_PYTHON paper_analysis/benchmarks/real_network/plot_code/plot_radar_real_networks.py
 ```
 
 The other methods are run by `paper_analysis/benchmarks/beeline/run_other_methods.py` (runs `real_same_time` and `real_two_time_points`) and co-expression (Spearman) by `paper_analysis/benchmarks/analysis_code/run_compute_spearman_baseline.sh`.

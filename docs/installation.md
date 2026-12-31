@@ -23,7 +23,7 @@ python -c "import twinfer; print(twinfer.__file__)"
 
 ```python
 import pandas as pd
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
 from twinfer.simulation.sample_cells import sample_cells_once
 

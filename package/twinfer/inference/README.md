@@ -2,14 +2,14 @@
 
 | Module | Contents |
 |---|---|
-| `covariance_decomposition_z_scores.py` | **The TwINFER inference.** `infer_with_twinfer` scores gene pairs from clones of any size (twin pairs included), at one or two time points: the z-scores `z_rho` (expression correlation), `z_rho_s` (twin-shared part) and `z_rho_Delta` (twin-difference correlation), the inference scenario (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity), and, with two time points, the direction from the twin cross-correlation of sisters. `classify_inference_scenario` assigns the scenario from any three z-scores; with many pairs, the z-scores are tested with Benjamini-Hochberg (`q_values_of_z_rho`, `q_values_of_z_rho_s`, `q_values_of_z_rho_Delta`). |
+| `coexpression_decomposition_z_scores.py` | **The TwINFER inference.** `infer_with_twinfer` scores gene pairs from clones of any size (twin pairs included), at one or two time points: the z-scores `z_rho` (expression correlation), `z_rho_s` (twin-shared part) and `z_rho_Delta` (twin-difference correlation), the inference scenario (1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity), and, with two time points, the direction from the twin cross-correlation of sisters. `classify_inference_scenario` assigns the scenario from any three z-scores; with many pairs, the z-scores are tested with Benjamini-Hochberg (`q_values_of_z_rho`, `q_values_of_z_rho_s`, `q_values_of_z_rho_Delta`). |
 | `analytical_z_scores.py` | Everything that comes from a formula: the correlations, their standard deviations and z-scores, for twin pairs (`twin_stats`) and for clones of any size (`clone_twin_stats_matrix`), and the twin cross-correlation. The text at the top of the file gives every formula. |
-| `numerical_z_scores.py` | Everything found by repeating a calculation: shuffles (p-value of rho_Delta when few clones contribute), the jackknife z-score of \|rho_dag\| − \|rho_s\| (`twin_cross_correlation_jackknife`, `twin_cross_correlation_jackknife_twin_pairs`; used in [causal_direction_inference](../../../paper_analysis/causal_direction_inference/)) and the bootstrap of rho_s without a shared state (`bootstrap_rho_s`; [example](../../../paper_analysis/extended_figures/null_distribution_plots/)). |
+| `numerical_z_scores.py` | Everything found by repeating a calculation: shuffles (p-value of rho_Delta when few clones contribute), the jackknife z-score of \|rho_dag\| − \|rho_s\| (`twin_cross_correlation_jackknife`, `twin_cross_correlation_jackknife_twin_pairs`; used in [causal_direction_inference](../../../paper_analysis/causal_direction_inference/)) and the bootstrap of rho_s without a shared state, for clones of any size (`bootstrap_rho_s`; [example](../../../paper_analysis/extended_figures/null_distribution_plots/)). |
 
 Example (see the [tutorials](../../../tutorials/)):
 
 ```python
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once
 
 result = infer_with_twinfer(table, ["gene_1_mRNA", "gene_2_mRNA"], time_points=[20])     # one time point

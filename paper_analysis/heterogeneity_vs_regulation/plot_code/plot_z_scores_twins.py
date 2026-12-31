@@ -2,7 +2,7 @@
 
 Makes  : z_rho_3000_twins.pdf (all four scenarios), z_rho_s_3000_twins.pdf (all but X,Y in one state),
          z_rho_Delta_3000_twins.pdf (the two-state scenarios); one box per scenario, 100 replicates.
-Input  : analysis_data/twin_covariance_decomposition_z_scores.csv, rows with N = --n-twins (3000 twin pairs at t2)
+Input  : analysis_data/twin_coexpression_decomposition_z_scores.csv, rows with N = --n-twins (3000 twin pairs at t2)
 Output : final_plots/heterogeneity_vs_regulation/, and the plotted values in plot_data/3000_twins/z_scores_plot_data.csv
 Run    : python3 plot_z_scores_twins.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR] [--n-twins 3000]
 """
@@ -31,7 +31,7 @@ KEEP = {"z_rho": [0, 1, 2, 3], "z_rho_s": [1, 2, 3], "z_rho_Delta": [2, 3]}     
 
 figure_data = os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "final_figure_data", "heterogeneity_vs_regulation")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_covariance_decomposition_z_scores.csv"))
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_coexpression_decomposition_z_scores.csv"))
 ap.add_argument("--out-dir", default=os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "final_plots", "heterogeneity_vs_regulation"))
 ap.add_argument("--n-twins", type=int, default=3000, help="twin pairs per replicate (3000 = 12,000 clones in total)")
 ap.add_argument("--plot-data-dir", default=None, help="default: final_figure_data/heterogeneity_vs_regulation/plot_data/<N>_twins")

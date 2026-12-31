@@ -24,9 +24,9 @@ the causal_direction_inference colour rule (blue median z > 1.96, red < -1.96, g
 dashed grey lines at +-1.96.
 ```
 
-* **Inputs**: final_figure_data/extended_figures/dropout/analysis_data/{fig2_dropout.csv, fig3_dropout.csv}
+* **Inputs**: final_figure_data/extended_figures/dropout/analysis_data/{heterogeneity_dropout.csv, causal_direction_dropout.csv}
 * **Plot data**: final_figure_data/extended_figures/dropout/plot_data/dropout_plot_data.csv (statistic, q, scenario, replicate, value): every plotted value.
-* **Usage**: python3 plot_dropout.py
+* **Usage**: $TWINFER_PYTHON plot_dropout.py
 
 ## Run
 
@@ -34,9 +34,9 @@ dashed grey lines at +-1.96.
 source env.sh                                 # from the repository root
 D=paper_analysis/extended_figures/dropout
 # 1. scores after dropout: edit analysis_code/dropout_settings.json first (q values, replicates, N, jobs); about 10-20 min reading the archives, then scoring
-python3 $D/analysis_code/score_dropout.py                    # or: sbatch $D/analysis_code/run_score_dropout.sbatch
-# 2. plots (reads analysis_data/fig2_dropout.csv and fig3_dropout.csv)
-python3 $D/plot_code/plot_dropout.py
+$TWINFER_PYTHON $D/analysis_code/score_dropout.py                    # or: sbatch $D/analysis_code/run_score_dropout.sbatch
+# 2. plots (reads analysis_data/heterogeneity_dropout.csv and causal_direction_dropout.csv)
+$TWINFER_PYTHON $D/plot_code/plot_dropout.py
 ```
 
 At q = 0 the script reproduces the stored heterogeneity_vs_regulation and causal_direction_inference tables and stops otherwise.

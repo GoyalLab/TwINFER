@@ -21,7 +21,6 @@ import os
 
 import matplotlib
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from paper_analysis.plot_helpers import figure_style as fs
 

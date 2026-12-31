@@ -6,8 +6,8 @@ Makes  : panel                            score        positives                
          multiple_states_vs_single_state  z_rho_s      two states (each network)                   the same network, single state
          regulation_two_states            z_rho_Delta  regulation, two states                      no regulation, two states
          multiple_states_vs_single_state is also computed for the random-pair control (cells paired across clones).
-Input  : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
-         analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins.csv (random pairs)
+Input  : analysis_data/twin_coexpression_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
+         analysis_data/twin_coexpression_decomposition_z_scores_random_pairs_3000_twins.csv (random pairs)
 Output : plot_data/roc_summary.csv (positives, negatives, AUROC) and plot_data/roc_curves.csv (fpr, tpr; at most --max-points points per curve)
 Notes  : 70 parameter sets without a finished simulation (14 X_to_Y, 53 X_and_Y, 3 X_rep_Y) and 3 empty X_and_Y files are not included.
 Run    : python3 roc_of_z_scores.py [--twins CSV] [--random-pairs CSV] [--out-dir DIR] [--max-points 2000]
@@ -65,8 +65,8 @@ if __name__ == "__main__":
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
-    ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_random_pairs_3000_twins.csv"))
+    ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_coexpression_decomposition_z_scores_3000_twins_direction.csv"))
+    ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_coexpression_decomposition_z_scores_random_pairs_3000_twins.csv"))
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))
     ap.add_argument("--max-points", type=int, default=2000)
     args = ap.parse_args()

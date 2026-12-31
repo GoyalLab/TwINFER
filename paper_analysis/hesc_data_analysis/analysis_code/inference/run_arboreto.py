@@ -2,6 +2,8 @@
 """GRNBoost2 or GENIE3 (arboreto) on the upper-half heritable genes or on all genes; every gene is a candidate regulator and a target.
 
 Settings : arboreto defaults (GRNBoost2: gradient boosting with early stopping; GENIE3: random forest, 1,000 trees, max_features sqrt), seed 666.
+           --jitter LOW HIGH adds a random number between LOW and HIGH to every value (seed 3), so that equal values, mostly zeros, are no longer tied. The output folder
+           is then <method>_jitter.
 Inputs   : analysis_data/inference/<dataset>/inputs/expr.npz; dataset = refit (refit_inputs.py, default) or all_genes (all_gene_inputs.py).
 Outputs  : analysis_data/inference/<dataset>/<method>/importance[_partIofN].npz (regulator x target); --combine N sums the N parts into importance.npz.
 Usage    : python3 run_arboreto.py grnboost2|genie3 [--part I N] [--combine N] [--test-targets K --out FOLDER]
@@ -14,6 +16,7 @@ import numpy as np
 # %% Settings
 HERE = Path(__file__).resolve()
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[6]))
+JITTER_SEED = 3
 INFERENCE = ROOT / "final_figure_data/hesc_data_analysis/analysis_data/inference"
 
 
@@ -26,11 +29,13 @@ def main():
     ap.add_argument("--part", type=int, nargs=2); ap.add_argument("--combine", type=int)
     ap.add_argument("--test-targets", type=int); ap.add_argument("--out", type=Path)
     ap.add_argument("--workers", type=int, default=16)
+    ap.add_argument("--jitter", type=float, nargs=2, metavar=("LOW", "HIGH"))
     a = ap.parse_args()
     data = INFERENCE / a.dataset
-    out = (a.out or data) / a.method; out.mkdir(parents=True, exist_ok=True)
+    out = (a.out or data) / (a.method + ("_jitter" if a.jitter else "")); out.mkdir(parents=True, exist_ok=True)
     z = np.load(data / "inputs/expr.npz", allow_pickle=True)
     X, genes = z["X"].astype(np.float32), [str(g) for g in z["genes"]]
+    if a.jitter: X = (X + np.random.default_rng(JITTER_SEED).uniform(*a.jitter, X.shape)).astype(np.float32)
     if a.combine:
         total = np.zeros((len(genes), len(genes)), np.float32)
         for i in range(a.combine):

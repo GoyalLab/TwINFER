@@ -27,14 +27,14 @@ for f in glob.glob(str(HERE.parents[3] / "package/twinfer/plotting/assets/fonts/
 _mt.SHRINK_FACTOR = 0.9     # keeps nested subscripts above 6 pt
 plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none", "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm"})
 
-# %% layout: gene -> (x, y, label side)
+# %% layout
 # layout: gene -> (x, y, label side)
-POS = {"MIXL1": (.34, .90, "r"), "APOE": (.60, .72, "r"), "POU5F1": (.34, .54, "r"), "HEBP2": (.60, .36, "r"), "GATA6": (.34, .18, "r"),
-       "DHCR24": (.13, .96, "l"), "WDPCP": (.13, .80, "l"), "DDT": (.13, .62, "l"), "VIM": (.13, .46, "l"),
+POS = {"NANOG": (.34, .92, "r"), "HEBP2": (.60, .73, "r"), "POU5F1": (.34, .54, "r"), "VIM": (.60, .36, "r"), "GATA6": (.34, .17, "r"),
+       "APOE": (.13, .67, "l"), "DDT": (.13, .54, "l"), "CGNL1": (.13, .41, "l"), "TAGLN": (.13, .24, "l"), "WDPCP": (.13, .10, "l"),
        "SOX17": (1.19, .60, "br"), "FAM184A": (1.19, .30, "r"), "PRDM1": (1.19, .08, "r"),
-       "HAND1": (1.79, .76, "l"), "CSMD2": (2.01, .92, "r"), "PDLIM3": (2.01, .76, "r"), "SERPINB9": (2.01, .60, "r"),
-       "MESP1": (1.79, .36, "l"), "FGF17": (2.01, .36, "r"), "FOXH1": (1.79, .14, "l"), "LIX1": (2.01, .14, "r")}
-FAN = ["APOC1", "ARSL", "FTH1", "KRT18", "LEFTY2", "PTMA", "S100A10"]     # targets drawn on a circle around SOX17
+       "HAND1": (1.79, .74, "l"), "CSMD2": (2.01, .98, "r"), "ELMO1": (2.01, .86, "r"), "FST": (2.01, .74, "r"), "PDLIM3": (2.01, .62, "r"), "SERPINB9": (2.01, .50, "r"),
+       "MESP1": (1.79, .30, "l"), "FGF17": (2.01, .30, "r"), "TSC22D3": (1.79, .10, "l"), "TBXT": (2.01, .10, "r")}
+FAN = ["APOC1", "ARSL", "FTH1", "KRT18", "PTMA", "S100A10", "SFRP1"]     # targets drawn on a circle around SOX17
 for g, a, side in zip(FAN, np.deg2rad([190, 157, 124, 91, 58, 25, -8]), ["l", "l", "t", "t", "t", "r", "r"]):
     POS[g] = (1.19 + .29 * np.cos(a), .60 + .29 * np.sin(a), side)
 
@@ -59,7 +59,7 @@ plot_grn(m, node_labels=[""] * len(G), ax=ax, show_colorbar=False, fixed_pos=pos
          terminal_spread=0.8, terminal_angle_tolerance=0.8)
 ax.set_xlim(*XL); ax.set_ylim(*YL); ax.set_aspect("equal"); ax.axis("off")
 for g, (x, y, side) in POS.items():
-    dx, dy, ha, va = {"r": (.032, 0, "left", "center"), "l": (-.032, 0, "right", "center"), "t": (0, .035, "center", "bottom"), "br": (.025, -.035, "left", "top")}[side]
+    dx, dy, ha, va = {"r": (.032, 0, "left", "center"), "l": (-.032, 0, "right", "center"), "t": (0, .035, "center", "bottom"), "br": (.025, -.05, "left", "top")}[side]
     ax.text(x + dx, y + dy, g, ha=ha, va=va, fontsize=8, fontweight="bold" if g in tfs else "normal", zorder=8)
 lax = fig.add_axes([0, 0, 1, (H - axh) / H]); lax.axis("off"); top = (H - axh) * 72; lax.set_xlim(0, W * 72); lax.set_ylim(0, top)
 h = [Line2D([], [], marker="o", ls="", ms=7, mfc=c, mec="#1a1a1a", mew=.6, label=t) for c, t in (("#1a1a1a", "TF"), ("#f1a340", "target of 2 TFs"), ("white", "target of 1 TF"))]

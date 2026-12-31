@@ -23,7 +23,7 @@ import pandas as pd
 from scipy.stats import rankdata
 
 from twinfer.inference.analytical_z_scores import twin_stats
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import split_clones
 from twinfer.inference.numerical_z_scores import benchmark_twin_cross_correlation_scores
 # %% Settings

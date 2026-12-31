@@ -3,7 +3,7 @@
 ## Inference
 
 ```{eval-rst}
-.. currentmodule:: twinfer.inference.covariance_decomposition_z_scores
+.. currentmodule:: twinfer.inference.coexpression_decomposition_z_scores
 
 .. autosummary::
    :toctree: generated
@@ -42,7 +42,6 @@
    twin_cross_correlation_jackknife
    twin_cross_correlation_jackknife_twin_pairs
    bootstrap_rho_s
-   bootstrap_null_rho_s
    shuffle_nulls
    shuffle_twin_cross_correlation_null
 ```

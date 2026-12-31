@@ -11,7 +11,7 @@ Example
 import numpy as np
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import _label_sisters
+from twinfer.inference.coexpression_decomposition_z_scores import _label_sisters
 
 
 def split_clones(clones, split, rng):

@@ -2,7 +2,7 @@
 
 Figure   : extended_figures / null_distribution_plots (histograms of the numerical null with the analytical normal curve on top).
 Purpose  : check that the analytical standard deviations used by the package (variance="exact", the default) describe the
-           numerical nulls. For each scenario and statistic the data are resampled n_shuffles times, the statistic is recomputed from the
+           numerical nulls. For each scenario and statistic the data are resampled n_draws times, the statistic is recomputed from the
            resampled values each time (re-ranked, exactly as the package does), and the draws are saved with the package's sigma.
 rho, rho_s, rho_Delta use the four heterogeneity_vs_regulation scenarios (inference scenarios 1-4); the causal_direction_inference replicates give only the
            twin cross-correlations.
@@ -10,8 +10,8 @@ rho, rho_s, rho_Delta use the four heterogeneity_vs_regulation scenarios (infere
 Data
   twin statistics (settings "twin_statistics"): heterogeneity_vs_regulation. One replicate per scenario, read from
            final_figure_data/heterogeneity_vs_regulation/simulation_data/<config>.tar.gz with that figure's own loader
-           (twin_covariance_decomposition_z_scores.scenario_data, same two-state mixing and seeds); the first n_twins twin pairs of its fixed
-           random order at 20 h, exactly the cells of the N = n_twins row of analysis_data/twin_covariance_decomposition_z_scores.csv.
+           (twin_coexpression_decomposition_z_scores.scenario_data, same two-state mixing and seeds); the first n_twins twin pairs of its fixed
+           random order at 20 h, exactly the cells of the N = n_twins row of analysis_data/twin_coexpression_decomposition_z_scores.csv.
   twin cross-correlation (settings "twin_cross_correlation"): causal_direction_inference, 12,000-clone replicates
            final_figure_data/causal_direction_inference/simulation_data/<scenario>.tar.gz; time points 1 h and 20 h, split 1 : 1 : 2
            with seed 101010 + replicate as in score_causal_scenarios.py: the 6000 cross clones (one sister at 1 h, the other at 20 h).
@@ -35,9 +35,9 @@ Check    : the statistics are recomputed by this script's own functions and comp
 
 Inputs   : analysis_code/null_settings.json.
 Outputs  : final_figure_data/extended_figures/null_distribution_plots/analysis_data/
-             null_shuffle_draws.csv   scenario, statistic, draw, value   (n_shuffles rows per scenario x statistic)
+             null_shuffle_draws.csv   scenario, statistic, draw, value   (n_draws rows per scenario x statistic)
              null_summary.csv         scenario, figure, replicate, statistic, observed, sigma_analytical, z_analytical, null_mean, null_sd,
-                                      z_shuffle, sd_ratio (shuffle SD / sigma), fraction of draws beyond +-1.96 sigma, N, n_shuffles,
+                                      z_shuffle, sd_ratio (shuffle SD / sigma), fraction of draws beyond +-1.96 sigma, N, n_draws,
                                       median of the observed value over the 100 replicates of the figure
 Requires : numpy, pandas, scipy, twinfer (pip install -e package/; REMINDER: pip install twinfer once released).
 Runtime  : ~5-10 min on 3 cores (reading the archives up to the chosen replicate dominates).
@@ -54,21 +54,21 @@ import pandas as pd
 
 from twinfer.inference.numerical_z_scores import bootstrap_rho_s
 from twinfer.inference.analytical_z_scores import average_rank, twin_stats
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PAPER_ANALYSIS = HERE.parents[2]
 sys.path.insert(0, str(PAPER_ANALYSIS / "causal_direction_inference" / "analysis_code"))
 sys.path.insert(0, str(PAPER_ANALYSIS / "heterogeneity_vs_regulation" / "analysis_code"))
-import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation loader of the twin pairs
+import twin_coexpression_decomposition_z_scores as heterogeneity     # heterogeneity_vs_regulation loader of the twin pairs
 from twin_cross_correlation_z_scores import GENES, load_replicates     # causal_direction_inference reader of the replicates
 
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
-FIG2_DIR = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
-FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
-FIG2_TABLE = os.path.join(FIG2_DIR, "analysis_data", "twin_covariance_decomposition_z_scores.csv")
-FIG3_TABLE = os.path.join(FIG3_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
+HETEROGENEITY_DIR = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
+CAUSAL_DIRECTION_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
+HETEROGENEITY_TABLE = os.path.join(HETEROGENEITY_DIR, "analysis_data", "twin_coexpression_decomposition_z_scores.csv")
+CAUSAL_DIRECTION_TABLE = os.path.join(CAUSAL_DIRECTION_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
 OUT_DIR = os.path.join(PROJECT, "final_figure_data", "extended_figures", "null_distribution_plots", "analysis_data")
 TWIN_STATISTICS = ["rho", "rho_s", "rho_Delta"]
 CROSS_STATISTICS = ["rho_dag_xy", "rho_dag_yx"]
@@ -116,7 +116,7 @@ def summary_rows(scenario, figure, replicate, observed, sigmas, draws, n_units):
             raise ValueError(f"{scenario}: cannot standardize {s} with null SD {sd}")
         rows.append(dict(scenario=scenario, figure=figure, replicate=replicate, statistic=s, observed=observed[s], sigma_analytical=sigmas[s],
                          z_analytical=observed[s] / sigmas[s], null_mean=d.mean(), null_sd=sd, z_shuffle=(observed[s] - d.mean()) / sd,
-                         sd_ratio=sd / sigmas[s], frac_beyond_1p96_sigma=np.mean(np.abs(d) > 1.96 * sigmas[s]), N=n_units, n_shuffles=len(d)))
+                         sd_ratio=sd / sigmas[s], frac_beyond_1p96_sigma=np.mean(np.abs(d) > 1.96 * sigmas[s]), N=n_units, n_draws=len(d)))
     return rows
 
 
@@ -130,13 +130,14 @@ def twin_draws(x_tw, y_tw, settings):
     """Numerical nulls for one gene pair. The random draws are made in a fixed order, so a seed always gives the same nulls."""
     n_twins = len(x_tw)
     method = settings["twin_statistics"].get("rho_s_null", "constrained_bootstrap")
-    seed, n = settings["seed"], settings["n_shuffles"]
+    seed, n = settings["seed"], settings["n_draws"]
     n_check = min(n, settings["n_checked_against_package"])
     draws = {s: np.empty(n) for s in TWIN_STATISTICS}
     info = {"null_method": method}
     worst = 0.
     if method == "constrained_bootstrap":
-        draws["rho_s"], p, _, fit = bootstrap_rho_s(x_tw, y_tw, n, seed, return_info=True)
+        clone = np.repeat(np.arange(n_twins), 2)                             # one label per cell; the two sisters of a pair are neighbours
+        draws["rho_s"], p, fit = bootstrap_rho_s(x_tw.ravel(), y_tw.ravel(), clone, n, seed)
         info.update(fit)
         # Independently expand the first draws and compare to the package's raw-data statistic.
         replay = np.random.default_rng(seed)
@@ -172,18 +173,18 @@ def twin_job(job):
     scenario, settings = job
     ts = settings["twin_statistics"]
     replicate, n_twins = ts["replicates"][scenario], ts["n_twins"]
-    index = [name for name, _, _ in fig2.SCENARIOS].index(scenario)          # the seed index of the heterogeneity_vs_regulation analysis
-    _, kind, source = fig2.SCENARIOS[index]
-    sim_dir = os.path.join(FIG2_DIR, "simulation_data")
+    index = [name for name, _, _ in heterogeneity.SCENARIOS].index(scenario)          # the seed index of the heterogeneity_vs_regulation analysis
+    _, kind, source = heterogeneity.SCENARIOS[index]
+    sim_dir = os.path.join(HETEROGENEITY_DIR, "simulation_data")
     for config in source:                                                     # the needed replicates
-        name, replicates = fig2.load_archive((os.path.join(sim_dir, f"{config}.tar.gz"), {replicate}))
-        fig2.REPLICATES[name] = replicates
-    data = fig2.scenario_data(kind, source, replicate, 0, index)
-    chosen = np.random.RandomState(replicate * 100 + index + 12345).permutation(fig2.N_CLONES)[:n_twins]   # as analyse_replicate
+        name, replicates = heterogeneity.load_archive((os.path.join(sim_dir, f"{config}.tar.gz"), {replicate}))
+        heterogeneity.REPLICATES[name] = replicates
+    data = heterogeneity.scenario_data(kind, source, replicate, 0, index)
+    chosen = np.random.RandomState(replicate * 100 + index + 12345).permutation(heterogeneity.N_CLONES)[:n_twins]   # as analyse_replicate
     x_tw, y_tw = data[GENES[0]][chosen], data[GENES[1]][chosen]
 
     package = twin_stats(x_tw, y_tw, variance="exact")
-    table = pd.read_csv(FIG2_TABLE).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # also reads tables with the column names S and r_delta
+    table = pd.read_csv(HETEROGENEITY_TABLE).rename(columns={"S": "rho", "r_delta": "rho_Delta"})   # also reads tables with the column names S and r_delta
     row = table[(table.scenario == scenario) & (table.replicate == replicate) & (table.N == n_twins)].iloc[0]
     S, rho_s, rho_D = twin_correlations(x_tw, y_tw)
     observed = {"rho": S, "rho_s": rho_s, "rho_Delta": rho_D}
@@ -197,7 +198,7 @@ def twin_job(job):
     except ValueError as exc:
         raise ValueError(f"{scenario}, replicate {replicate}: {exc}") from exc
     worst = max(worst, draw_error)
-    print(f"{scenario} (heterogeneity_vs_regulation, replicate {replicate}, {n_twins} twin pairs): {settings['n_shuffles']} draws, "
+    print(f"{scenario} (heterogeneity_vs_regulation, replicate {replicate}, {n_twins} twin pairs): {settings['n_draws']} draws, "
           f"rho_s: {info['null_method']}, own functions = package / heterogeneity_vs_regulation table to {worst:.1e}", flush=True)
     median = {s: table.loc[(table.scenario == scenario) & (table.N == n_twins), TWIN_COLUMNS[s][0]].median() for s in TWIN_STATISTICS}
     rows = summary_rows(scenario, "heterogeneity_vs_regulation", replicate, observed, sigmas, draws, n_twins)
@@ -221,7 +222,7 @@ def cross_job(job):
     scenario, settings = job
     ct = settings["twin_cross_correlation"]
     replicate, time_points, split = ct["replicates"][scenario], ct["time_points"], tuple(ct["split"])
-    _, replicates = load_replicates((os.path.join(FIG3_DIR, "simulation_data"), scenario, {replicate}, time_points))
+    _, replicates = load_replicates((os.path.join(CAUSAL_DIRECTION_DIR, "simulation_data"), scenario, {replicate}, time_points))
     table = replicates[replicate]
     cells = sample_cells_once(table, time_points, split=split, seed=101010 + replicate)              # every cell measured once
     package = infer_with_twinfer(cells, GENES, time_points=time_points, seed=101010 + replicate, correction="none").iloc[0]
@@ -241,7 +242,7 @@ def cross_job(job):
     worst = max(check(f"{scenario} observed {s}", observed[s], package[CROSS_COLUMNS[s][0]]) for s in CROSS_STATISTICS)
 
     rng = np.random.RandomState(settings["seed"])
-    n, n_cross = settings["n_shuffles"], len(at_t1)
+    n, n_cross = settings["n_draws"], len(at_t1)
     draws = {s: np.empty(n) for s in CROSS_STATISTICS}
     for k in range(n):
         # cross-group re-pairing: the 20 h cells are permuted against the 1 h cells
@@ -249,13 +250,13 @@ def cross_job(job):
         draws["rho_dag_xy"][k] = spearman(at_t1[:, 0], at_t2[perm, 1])
         draws["rho_dag_yx"][k] = spearman(at_t1[:, 1], at_t2[perm, 0])
     print(f"{scenario} (causal_direction_inference, replicate {replicate}, {n_cross} cross clones): {n} shuffles, own functions = package to {worst:.1e}", flush=True)
-    fig3 = pd.read_csv(FIG3_TABLE)
+    causal_direction = pd.read_csv(CAUSAL_DIRECTION_TABLE)
     rows = summary_rows(scenario, "causal_direction_inference", replicate, observed, sigmas, draws, n_cross)
     for r in rows:
         r["null_method"] = "cross_pair_permutation"
-        r["median_observed_100_replicates"] = fig3.loc[fig3.scenario == scenario, CROSS_COLUMNS[r["statistic"]][0]].median()
+        r["median_observed_100_replicates"] = causal_direction.loc[causal_direction.scenario == scenario, CROSS_COLUMNS[r["statistic"]][0]].median()
         check(f"{scenario} causal_direction_inference table {r['statistic']}", r["observed"],
-              fig3.loc[(fig3.scenario == scenario) & (fig3.replicate == replicate), CROSS_COLUMNS[r["statistic"]][0]].iloc[0])
+              causal_direction.loc[(causal_direction.scenario == scenario) & (causal_direction.replicate == replicate), CROSS_COLUMNS[r["statistic"]][0]].iloc[0])
     return long_draws(scenario, draws), rows
 
 
@@ -277,5 +278,5 @@ if __name__ == "__main__":
     draws.to_csv(os.path.join(OUT_DIR, "null_shuffle_draws.csv"), index=False)
     summary.to_csv(os.path.join(OUT_DIR, "null_summary.csv"), index=False)
     with pd.option_context("display.width", 250, "display.max_columns", 30):
-        print(summary.drop(columns=["figure", "n_shuffles"]).round(4).to_string(index=False))
+        print(summary.drop(columns=["figure", "n_draws"]).round(4).to_string(index=False))
     print(f"wrote {OUT_DIR}/null_shuffle_draws.csv and null_summary.csv")

@@ -8,7 +8,7 @@ Produces : final_plots/extended_figures/null_distribution_plots/null_distributio
            Above each panel a framed legend: scenario, observed value, threshold, analytical z and shuffle z.
 
 Panel    : grey bars    the null draws (number of draws per bin; bin width = sigma / BINS_PER_SIGMA)
-           black curve  the analytical null Normal(0, sigma) scaled to counts: n_shuffles x bin width x pdf(x; 0, sigma), so the curve
+           black curve  the analytical null Normal(0, sigma) scaled to counts: n_draws x bin width x pdf(x; 0, sigma), so the curve
                         sits on the bar tops when the analytical sigma is right
            solid line   the observed value of the same replicate (scenario colour), with its z = observed / sigma written in the panel
            dashed lines +-1.96 x sigma (p < 0.05 two-sided) for every statistic, as the heterogeneity_vs_regulation plots
@@ -20,7 +20,7 @@ Plot data: final_figure_data/extended_figures/null_distribution_plots/plot_data/
              null_curve_plot_data.csv      scenario, statistic, x, expected_count
              null_lines_plot_data.csv      scenario, statistic, replicate, observed, z_analytical, z_shuffle, sigma, null_mean, null_sd, threshold_z,
                                            threshold_low, threshold_high,
-                                           n_shuffles, bin_width, sd_ratio (shuffle SD / sigma)
+                                           n_draws, bin_width, sd_ratio (shuffle SD / sigma)
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF); 8 pt axes, 6 pt legend, 0.5 pt lines, square axes.
 Requires : numpy, pandas, scipy, matplotlib.
 Usage    : python3 plot_null_distributions.py
@@ -50,13 +50,13 @@ DATA_DIR = os.path.join(PROJECT, "final_figure_data", "extended_figures", "null_
 ANALYSIS_DIR, PLOT_DATA_DIR = os.path.join(DATA_DIR, "analysis_data"), os.path.join(DATA_DIR, "plot_data")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "null_distribution_plots")
 
-FIG2_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]   # heterogeneity_vs_regulation order = inference scenarios 1, 2, 3, 4
-FIG3_SCENARIOS = ["X_Y", "X_to_Y", "X_rep_Y"]
+HETEROGENEITY_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]   # heterogeneity_vs_regulation order = inference scenarios 1, 2, 3, 4
+CAUSAL_DIRECTION_SCENARIOS = ["X_Y", "X_to_Y", "X_rep_Y"]
 COLOURS = {"X_Y (single state)": "#bc2462", "X_to_Y (single state)": "#754c29", "X_to_Y (two states)": "#006838", "X_Y (two states)": "#ee8d39",
            "X_Y": "#bc2462", "X_to_Y": "#754c29", "X_rep_Y": "#ee8d39"}          # the colours of the heterogeneity_vs_regulation and causal_direction_inference plots
 STATISTICS = ["rho", "rho_s", "rho_Delta", "rho_dag_xy", "rho_dag_yx"]
-METRIC_SCENARIOS = {"rho": FIG2_SCENARIOS, "rho_s": FIG2_SCENARIOS, "rho_Delta": FIG2_SCENARIOS,
-                    "rho_dag_xy": FIG3_SCENARIOS, "rho_dag_yx": FIG3_SCENARIOS}
+METRIC_SCENARIOS = {"rho": HETEROGENEITY_SCENARIOS, "rho_s": HETEROGENEITY_SCENARIOS, "rho_Delta": HETEROGENEITY_SCENARIOS,
+                    "rho_dag_xy": CAUSAL_DIRECTION_SCENARIOS, "rho_dag_yx": CAUSAL_DIRECTION_SCENARIOS}
 THRESHOLD_Z = {"rho": 1.96, "rho_s": 1.96, "rho_Delta": 1.96, "rho_dag_xy": 1.96, "rho_dag_yx": 1.96}   # +-1.96 sigma = p < 0.05 two-sided, as in heterogeneity_vs_regulation
 BINS_PER_SIGMA = 5
 BAR_COLOUR = "#c8c8c8"
@@ -120,7 +120,7 @@ def main():
             t = THRESHOLD_Z[stat]
             line_rows.append(dict(scenario=scenario, statistic=stat, replicate=s.replicate, observed=s.observed, z_analytical=s.z_analytical,
                                   null_method=s.get("null_method", "unspecified"), z_shuffle=s.z_shuffle, sigma=sigma, null_mean=s.null_mean, null_sd=s.null_sd, threshold_z=t,
-                                  threshold_low=-t * sigma, threshold_high=t * sigma, n_shuffles=n, bin_width=width, sd_ratio=s.sd_ratio))
+                                  threshold_low=-t * sigma, threshold_high=t * sigma, n_draws=n, bin_width=width, sd_ratio=s.sd_ratio))
     hist, curve, lines = pd.concat(hist_rows, ignore_index=True), pd.concat(curve_rows, ignore_index=True), pd.DataFrame(line_rows)
     hist.to_csv(os.path.join(PLOT_DATA_DIR, "null_histogram_plot_data.csv"), index=False)
     curve.to_csv(os.path.join(PLOT_DATA_DIR, "null_curve_plot_data.csv"), index=False)

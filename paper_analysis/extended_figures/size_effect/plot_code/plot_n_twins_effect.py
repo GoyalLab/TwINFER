@@ -4,8 +4,8 @@ Figure   : extended_figures / size_effect; data = the heterogeneity_vs_regulatio
            Defaults: plots -> final_plots/extended_figures/size_effect/, plot data -> final_figure_data/extended_figures/size_effect/plot_data/.
 Produces : z_rho_effect_n_twin.pdf, z_rho_s_effect_n_twin.pdf, z_rho_Delta_effect_n_twin.pdf
            (x = scenario, within each scenario one box per number of twin pairs, 100 replicates; shaded greyscale, light = few, dark = many).
-Input    : final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv
-           (made by heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py);
+Input    : final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_coexpression_decomposition_z_scores.csv
+           (made by heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py);
            columns scenario, replicate, N, z_rho, z_rho_s, z_rho_Delta. Other values of N in the csv are ignored. No analysis is done here.
 Y axes   : z_rho and z_rho_s share the same y-axis limits.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF); filled grey boxes with black edges,
@@ -61,7 +61,7 @@ PAPER_AX = [PAPER_LEFT / PAPER_W, PAPER_BOTTOM / PAPER_H, (PAPER_W - PAPER_LEFT 
 
 figure_data = os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "final_figure_data", "heterogeneity_vs_regulation")
 ap = argparse.ArgumentParser()
-ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_covariance_decomposition_z_scores.csv"))
+ap.add_argument("--data", default=os.path.join(figure_data, "analysis_data", "twin_coexpression_decomposition_z_scores.csv"))
 extended = os.path.join((os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first")), "{}", "extended_figures", "size_effect")
 ap.add_argument("--out-dir", default=extended.format("final_plots"))
 ap.add_argument("--plot-data-dir", default=os.path.join(extended.format("final_figure_data"), "plot_data"))
@@ -71,7 +71,7 @@ os.makedirs(args.out_dir, exist_ok=True)  # the extended-figure folder may not e
 
 data = pd.read_csv(args.data)
 missing = [n for n in N_TWINS if not (data.N == n).any()]
-assert not missing, f"no rows with N = {missing} in {args.data}: rerun analysis_code/twin_covariance_decomposition_z_scores.py"
+assert not missing, f"no rows with N = {missing} in {args.data}: rerun analysis_code/twin_coexpression_decomposition_z_scores.py"
 data[data.scenario.isin(SCENARIOS) & data.N.isin(N_TWINS)].melt(id_vars=["scenario", "replicate", "N"], value_vars=[c for c, _, _ in PLOTS],
     var_name="statistic", value_name="value").to_csv(os.path.join(args.plot_data_dir, "z_scores_n_twins_plot_data.csv"), index=False)
 P_LINES = [(p, norm.ppf(1 - p / 2), dash) for p, dash in zip(P_VALUES, P_DASHES)]   # (p, |z| threshold, dash pattern)

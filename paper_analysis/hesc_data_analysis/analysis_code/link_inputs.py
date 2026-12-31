@@ -41,11 +41,13 @@ def scode_matrix(folder):
     return out
 
 
-def genie3(dataset, parts):
-    """Path of the GENIE3 importance file of a dataset; combines its parts with run_arboreto.py first if it does not exist."""
-    out = INF / dataset / "genie3/importance.npz"
+def genie3(dataset, parts=None):
+    """Path of the GENIE3 (jitter) importance file of a dataset; combines its parts (run_arboreto.py) or, without ``parts``, its targets (run_genie3_by_gene.py) first if it does not exist."""
+    out = INF / dataset / "genie3_jitter/importance.npz"
     if not out.exists():
-        subprocess.run([sys.executable, str(HERE / "inference/run_arboreto.py"), "genie3", "--dataset", dataset, "--combine", str(parts)], check=True)
+        by_part = ["run_arboreto.py", "genie3", "--jitter", "1e-5", "1e-3", "--dataset", dataset, "--combine", str(parts)]
+        script, *options = by_part if parts else ["run_genie3_by_gene.py", "--dataset", dataset, "--combine"]
+        subprocess.run([sys.executable, str(HERE / "inference" / script), *options], check=True)
     return out
 
 
@@ -74,7 +76,8 @@ if __name__ == "__main__":
     link("gene_heritability.csv", INF / "gene_heritability.csv")
     link("chip_atlas_tf_gene_edges.tsv", PRE / "chip_atlas_tf_gene_edges.tsv")
     cat = json.loads((HERE.parent / "preprocessing_code/settings.json").read_text())["tf_catalogue"]
-    link("Lambert2018_TF_names.txt", cat)
+    link("Lambert2018_TF_names.txt", cat.replace("{project}", str(ROOT)))
+    link("gene_names_to_match.csv", PRE / "gene_names_to_match.csv")
     link("tf_top15_list.csv", INF / "top15/tf_list.csv")
     link("tf_top15_pairs_statistics.csv.gz", INF / "top15/pairs_statistics.csv.gz")
     link("tf_top15_pairs_direction.csv.gz", INF / "top15/pairs_direction.csv.gz")
@@ -86,11 +89,11 @@ if __name__ == "__main__":
     # all-gene fits
     G = INF / "all_genes"
     fits = {"GRNBoost2": (G / "grnboost2/importance.npz", ["grnboost2_all_genes_importance.npz"]),
-            "GENIE3": (G / "genie3/importance.npz", ["genie3_all_genes_importance.npz"]),
+            "GENIE3": (G / "genie3_jitter/importance.npz", ["genie3_all_genes_importance.npz"]),
             "SCODE": (G / "scode/meanA.txt", ["scode_all_genes_meanA.npy", "scode_all_genes_names.txt"])}
-    for method, (marker, entries) in fits.items():
+    for method, (_, entries) in fits.items():
         if method == "GRNBoost2": link(entries[0], G / "grnboost2/importance.npz")
-        if method == "GENIE3": link(entries[0], genie3("all_genes", 80))
+        if method == "GENIE3": link(entries[0], genie3("all_genes"))
         if method == "SCODE":
             link(entries[0], scode_matrix(G), "mean of the best 50 of 100 fits"); link(entries[1], G / "inputs/scode/genes.txt")
     pd.DataFrame([(k, *v) for k, v in sources.items()], columns=["entry", "source", "note"]).to_csv(IN / "sources.csv", index=False)

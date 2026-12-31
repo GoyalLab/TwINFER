@@ -1,6 +1,6 @@
 """TwINFER scenario and true edge of every gene pair of the benchmark networks, from the same-time scores (20 h after the division).
 
-The scenarios are those of `twinfer.inference.covariance_decomposition_z_scores.classify_inference_scenario`:
+The scenarios are those of `twinfer.inference.coexpression_decomposition_z_scores.classify_inference_scenario`:
     1 no regulation, 2 regulation, 3 regulation + heterogeneity, 4 heterogeneity
 A pair is a true edge if either gene regulates the other in the network the data were simulated from. Self-regulation is ignored.
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario
+from twinfer.inference.coexpression_decomposition_z_scores import classify_inference_scenario
 from twinfer.utils.paths import get_data_root
 
 # %% Settings

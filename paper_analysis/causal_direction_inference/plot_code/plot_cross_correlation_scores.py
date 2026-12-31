@@ -95,7 +95,7 @@ def save_box_plot(fig, ax, path):
 PAPER_YLABELS = {"rho_dag": "twin\ncross-correlation $\\hat{\\rho}^{\\dagger}$"}
 # significance used for the colour: |rho| > 1.96 / sqrt(N_cross - 1) (= |z_rho_dag| > 1.96)
 SIGNIFICANCE = {"rho_dag_xy": ("rho_dag_xy", THRESHOLD), "rho_dag_yx": ("rho_dag_yx", THRESHOLD)}
-for name, (columns, ylabel, pdf_name) in PLOTS.items():
+for name, (columns, _, pdf_name) in PLOTS.items():
     fig, ax = plt.subplots()
     fig.patch.set_alpha(0)
     ax.axhline(0, linestyle="--", color="black", linewidth=LINE_PT, alpha=0.7, dashes=(6, 2))

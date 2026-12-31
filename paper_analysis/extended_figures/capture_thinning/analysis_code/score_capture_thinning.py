@@ -11,19 +11,19 @@ Measurement models (every measured cell = one row = one cell at one time point; 
                        normalisation could do. With 2-3 genes per replicate CP10k cannot be computed meaningfully, so the known factor is used.
 Conditions (name: p, cv, normalised): none (1, 0, -), uniform_p0.9 / _p0.8 / _p0.5, cell_cv0.3 (1, 0.3, raw) and cell_cv0.3_norm,
   both_p0.9_cv0.3 (+ _norm), both_p0.8_cv0.3 (+ _norm), both_p0.5_cv0.3 (+ _norm). Protein columns are not changed (not used by the scores).
-Seeds    : numpy default_rng([figure, condition index, configuration index, replicate]): every number is reproducible.
+Seeds    : numpy default_rng([SEED_NUMBER of the analysis, condition index, configuration index, replicate]): every number is reproducible.
 Scoring  : the final analysis code of each figure, imported unchanged (this script only supplies the changed replicates):
-             heterogeneity_vs_regulation  heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py: analyse_replicate, the four
+             heterogeneity_vs_regulation  heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py: analyse_replicate, the four
                        plotted scenarios, replicates 0-99, all N (time point 20 h)
              causal_direction_inference  causal_direction_inference/analysis_code/score_causal_scenarios.py: one, six scenarios, replicates 0-99 (t1 1 h, t2 20 h)
              identifying_motifs  identifying_motifs/analysis_code/score_motifs.py: analyse, three motifs,
                        replicates 0-99
            Same settings as the final tables (variance "exact", twin-clone cells only, clone split 1 : 1 : 2, seed 101010 + replicate).
-Inputs   : final_figure_data/<figure>/simulation_data/*.tar.gz.
-Outputs  : <out-dir>/fig<F>_<condition>.csv (the columns of the final table + condition, capture, cv, normalised);
-           <out-dir>/mrna_means.csv: mean observed mRNA per cell (per figure, configuration, gene, condition; the scored time points).
-Check    : condition "none" must reproduce the shipped final tables exactly; the script stops if it does not.
-Usage    : python3 score_capture_thinning.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4] [--cv 0.3]
+Inputs   : final_figure_data/<analysis folder>/simulation_data/*.tar.gz.
+Outputs  : <out-dir>/<analysis>_<condition>.csv (the columns of the final table + condition, capture, cv, normalised);
+           <out-dir>/mrna_means.csv: mean observed mRNA per cell (per analysis, configuration, gene, condition; the scored time points).
+Check    : condition "none" must reproduce the stored final tables exactly; the script stops if it does not.
+Usage    : python3 score_capture_thinning.py [--jobs 32] [--out-dir DIR] [--analyses heterogeneity causal_direction motifs] [--cv 0.3]
 Requires : numpy, pandas, the twinfer package (the twinfer-code environment).
 """
 import argparse
@@ -41,14 +41,15 @@ PA = os.path.join(REPO, "paper_analysis")
 FFD = os.path.join(PROJECT, "final_figure_data")
 for sub in ("heterogeneity_vs_regulation/analysis_code", "causal_direction_inference/analysis_code", "identifying_motifs/analysis_code"):
     sys.path.insert(0, os.path.join(PA, sub))
-import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation
-import score_causal_scenarios as fig3     # causal_direction_inference
-import score_motifs as fig4     # identifying_motifs
+import twin_coexpression_decomposition_z_scores as heterogeneity     # heterogeneity_vs_regulation
+import score_causal_scenarios as causal_direction     # causal_direction_inference
+import score_motifs as motif_scores     # identifying_motifs
 
-SHIPPED = {2: os.path.join(FFD, "heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv"),
-           3: os.path.join(FFD, "causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv"),
-           4: os.path.join(FFD, "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs.csv")}
-KEYS = {2: ["scenario", "replicate", "N"], 3: ["scenario", "replicate", "gene_x", "gene_y"], 4: ["motif", "replicate", "gene_x", "gene_y"]}
+STORED = {"heterogeneity": os.path.join(FFD, "heterogeneity_vs_regulation/analysis_data/twin_coexpression_decomposition_z_scores.csv"),
+           "causal_direction": os.path.join(FFD, "causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv"),
+           "motifs": os.path.join(FFD, "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs.csv")}
+SEED_NUMBER = {"heterogeneity": 2, "causal_direction": 3, "motifs": 4}                    # first number of the random seed of each analysis
+KEYS = {"heterogeneity": ["scenario", "replicate", "N"], "causal_direction": ["scenario", "replicate", "gene_x", "gene_y"], "motifs": ["motif", "replicate", "gene_x", "gene_y"]}
 
 
 def conditions(cv):
@@ -96,104 +97,104 @@ def measure_sister_arrays(arrays, genes, p, cv, normalised, seed):
     return {g: values[:, i].reshape(arrays[g].shape) for i, g in enumerate(genes)}
 
 
-def means(figure, condition, name, genes, data):
+def means(analysis, condition, name, genes, data):
     """Rows with the mean mRNA count per cell of every gene (averaged over the replicates), for one condition and configuration."""
     rows = []
     for g in genes:
         vals = [np.asarray(d[g], dtype=float).mean() for d in data.values()]
-        rows.append(dict(figure=figure, condition=condition, configuration=name, gene=g, mean_mRNA_per_cell=float(np.mean(vals))))
+        rows.append(dict(analysis=analysis, condition=condition, configuration=name, gene=g, mean_mRNA_per_cell=float(np.mean(vals))))
     return rows
 
 
 # ---------------------------------------------------------------- heterogeneity_vs_regulation
-def run_fig2(conds, jobs):
+def run_heterogeneity(conds, jobs):
     """heterogeneity_vs_regulation under every capture condition: load the archives, measure the sister arrays, score them and return the z-score tables and the mRNA means."""
     replicates = list(range(100))
-    archives = sorted({c for _, _, source in fig2.SCENARIOS for c in source})
+    archives = sorted({c for _, _, source in heterogeneity.SCENARIOS for c in source})
     sim = os.path.join(FFD, "heterogeneity_vs_regulation", "simulation_data")
     with mp.Pool(min(jobs, len(archives))) as pool:
-        raw = dict(pool.map(fig2.load_archive, [(os.path.join(sim, f"{a}.tar.gz"), set(replicates)) for a in archives]))
+        raw = dict(pool.map(heterogeneity.load_archive, [(os.path.join(sim, f"{a}.tar.gz"), set(replicates)) for a in archives]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
-        changed = {a: {k: measure_sister_arrays(arr, fig2.GENES, p, cv, norm, [2, ci, ai, k]) for k, arr in raw[a].items()}
+        changed = {a: {k: measure_sister_arrays(arr, heterogeneity.GENES, p, cv, norm, [SEED_NUMBER["heterogeneity"], ci, ai, k]) for k, arr in raw[a].items()}
                    for ai, a in enumerate(archives)}
         for a in archives:
-            mrna += means(2, cname, a, fig2.GENES, changed[a])
-        fig2.REPLICATES.clear()
-        fig2.REPLICATES.update(changed)                                    # read by scenario_data in the workers (fork)
+            mrna += means("heterogeneity", cname, a, heterogeneity.GENES, changed[a])
+        heterogeneity.REPLICATES.clear()
+        heterogeneity.REPLICATES.update(changed)                                    # read by scenario_data in the workers (fork)
         with mp.Pool(jobs) as pool:
-            res = pool.map(fig2.analyse_replicate, [(k, fig2.DEFAULT_N_TWINS) for k in replicates], chunksize=1)
+            res = pool.map(heterogeneity.analyse_replicate, [(k, heterogeneity.DEFAULT_N_TWINS) for k in replicates], chunksize=1)
         tables[cname] = pd.DataFrame([row for rows in res for row in rows])
         print(f"heterogeneity_vs_regulation, {cname}: {len(tables[cname])} rows", flush=True)
     return tables, mrna
 
 
 # ---------------------------------------------------------------- causal_direction_inference
-def run_fig3(conds, jobs):
+def run_causal_direction(conds, jobs):
     """causal_direction_inference under every capture condition: load the replicates, measure the tables, score them and return the z-score tables and the mRNA means."""
     replicates = list(range(100))
     time_points, split = [1, 20], [1, 1, 2]
     sim = os.path.join(FFD, "causal_direction_inference", "simulation_data")
-    names = list(fig3.SCENARIOS)
+    names = list(causal_direction.SCENARIOS)
     with mp.Pool(min(jobs, len(names))) as pool:
-        raw = dict(pool.map(fig3.load_replicates, [(sim, s, set(replicates), time_points) for s in names]))
+        raw = dict(pool.map(causal_direction.load_replicates, [(sim, s, set(replicates), time_points) for s in names]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
-        changed = {s: {k: measure_table(t, fig3.GENES, p, cv, norm, [3, ci, si, k]) for k, t in raw[s].items()} for si, s in enumerate(names)}
+        changed = {s: {k: measure_table(t, causal_direction.GENES, p, cv, norm, [SEED_NUMBER["causal_direction"], ci, si, k]) for k, t in raw[s].items()} for si, s in enumerate(names)}
         for s in names:
-            mrna += means(3, cname, s, fig3.GENES, changed[s])
-        fig3.REPLICATES.clear()
-        fig3.REPLICATES.update(changed)                                    # read by replicate_table in the workers (fork)
+            mrna += means("causal_direction", cname, s, causal_direction.GENES, changed[s])
+        causal_direction.REPLICATES.clear()
+        causal_direction.REPLICATES.update(changed)                                    # read by replicate_table in the workers (fork)
         job_list = [(sim, s, k, time_points, split) for k in replicates for s in names]   # the order of score_causal_scenarios.py
         with mp.Pool(jobs) as pool:
-            res = pool.map(fig3.one, job_list, chunksize=1)
+            res = pool.map(causal_direction.one, job_list, chunksize=1)
         tables[cname] = pd.concat(res, ignore_index=True)
         print(f"causal_direction_inference, {cname}: {len(tables[cname])} rows", flush=True)
     return tables, mrna
 
 
 # ---------------------------------------------------------------- identifying_motifs
-def run_fig4(conds, jobs):
+def run_motifs(conds, jobs):
     """identifying_motifs (motifs) under every capture condition: load the replicates, measure the tables, score them and return the z-score tables and the mRNA means."""
     time_points, split = [1, 20], [1, 1, 2]
-    motifs = list(fig4.MOTIFS)
+    motifs = list(motif_scores.MOTIFS)
     replicates = set(range(100))
     sim = os.path.join(FFD, "identifying_motifs", "simulation_data")
     job_list = [(m, k, time_points, split) for m in motifs for k in sorted(replicates)]
     with mp.Pool(min(jobs, len(motifs))) as pool:
-        raw = dict(pool.map(fig4.load_replicates, [(sim, m, replicates, tuple(time_points)) for m in motifs]))
+        raw = dict(pool.map(motif_scores.load_replicates, [(sim, m, replicates, tuple(time_points)) for m in motifs]))
     tables, mrna = {}, []
     for ci, (cname, p, cv, norm) in enumerate(conds):
-        changed = {m: {k: measure_table(t, fig4.GENES, p, cv, norm, [4, ci, mi, k]) for k, t in raw[m].items()} for mi, m in enumerate(motifs)}
+        changed = {m: {k: measure_table(t, motif_scores.GENES, p, cv, norm, [SEED_NUMBER["motifs"], ci, mi, k]) for k, t in raw[m].items()} for mi, m in enumerate(motifs)}
         for m in motifs:
-            mrna += means(4, cname, m, fig4.GENES, changed[m])
-        fig4.REPLICATES.clear()
-        fig4.REPLICATES.update(changed)                                    # keyed by replicate
+            mrna += means("motifs", cname, m, motif_scores.GENES, changed[m])
+        motif_scores.REPLICATES.clear()
+        motif_scores.REPLICATES.update(changed)                                    # keyed by replicate
         with mp.Pool(jobs) as pool:
-            res = pool.map(fig4.analyse, job_list, chunksize=1)
+            res = pool.map(motif_scores.analyse, job_list, chunksize=1)
         tables[cname] = pd.concat(res, ignore_index=True)
         print(f"identifying_motifs, {cname}: {len(tables[cname])} rows", flush=True)
     return tables, mrna
 
 
-def check_against_shipped(figure, table):
-    """Condition "none" must give the shipped final table exactly."""
-    shipped = pd.read_csv(SHIPPED[figure])
-    if figure == 2:
-        shipped = shipped[~shipped.scenario.str.contains("drift")]
-    # compare as written: the shipped table was read back from csv, which rounds the last bits of the in-memory floats (up to ~1e-13)
+def check_against_stored(analysis, table):
+    """Condition "none" must give the stored final table exactly."""
+    stored = pd.read_csv(STORED[analysis])
+    if analysis == "heterogeneity":
+        stored = stored[~stored.scenario.str.contains("drift")]
+    # compare as written: the stored table was read back from csv, which rounds the last bits of the in-memory floats (up to ~1e-13)
     table = pd.read_csv(io.StringIO(table.to_csv(index=False)))
-    a = table.sort_values(KEYS[figure]).reset_index(drop=True)
-    b = shipped.sort_values(KEYS[figure]).reset_index(drop=True)
+    a = table.sort_values(KEYS[analysis]).reset_index(drop=True)
+    b = stored.sort_values(KEYS[analysis]).reset_index(drop=True)
     same = set(a.columns) == set(b.columns) and len(a) == len(b) and a.equals(b[a.columns])
-    print(f"figure {figure}, condition none reproduces the shipped table: {same}", flush=True)
+    print(f"{analysis}, condition none reproduces the stored table: {same}", flush=True)
     if not same:
-        raise SystemExit(f"figure {figure}: condition none does not reproduce {SHIPPED[figure]}; the other conditions are not written")
+        raise SystemExit(f"{analysis}: condition none does not reproduce {STORED[analysis]}; the other conditions are not written")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--figures", type=int, nargs="+", default=[2, 3, 4], choices=[2, 3, 4])
+    ap.add_argument("--analyses", nargs="+", default=["heterogeneity", "causal_direction", "motifs"], choices=["heterogeneity", "causal_direction", "motifs"])
     ap.add_argument("--cv", type=float, default=0.3, help="CV of the cell-level capture factor")
     ap.add_argument("--jobs", type=int, default=32)
     ap.add_argument("--out-dir", default=os.path.join(PROJECT, "analysis_data", "capture_thinning_20261129"))
@@ -202,13 +203,13 @@ if __name__ == "__main__":
     conds = conditions(a.cv)
     info = {c[0]: dict(capture=c[1], cv=c[2], normalised=c[3]) for c in conds}
     all_means = []
-    for figure, run in ((2, run_fig2), (3, run_fig3), (4, run_fig4)):
-        if figure not in a.figures:
+    for analysis, run in (("heterogeneity", run_heterogeneity), ("causal_direction", run_causal_direction), ("motifs", run_motifs)):
+        if analysis not in a.analyses:
             continue
         tables, mrna = run(conds, a.jobs)
-        check_against_shipped(figure, tables["none"])
+        check_against_stored(analysis, tables["none"])
         all_means += mrna
         for cname, t in tables.items():
-            t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"fig{figure}_{cname}.csv"), index=False)
+            t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"{analysis}_{cname}.csv"), index=False)
         pd.DataFrame(all_means).to_csv(os.path.join(a.out_dir, "mrna_means.csv"), index=False)
     print(f"done: {a.out_dir}", flush=True)

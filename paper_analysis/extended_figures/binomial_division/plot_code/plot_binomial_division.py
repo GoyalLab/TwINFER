@@ -9,8 +9,8 @@ Produces : final_plots/extended_figures/binomial_division/
                  binomial y(t1)->x(t2) (dash-dot); 6000 cross clones, t1 = 1 h, t2 = 20 h
            x axis: the four heterogeneity_vs_regulation networks (X,Y | X->Y | X->Y 2 states | X,Y 2 states), network names and the causal_direction_inference colour
            rule (blue median z > 1.96, red < -1.96, grey otherwise); dashed lines at +-1.96.
-Inputs   : perfect twin z-scores  final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv (shipped)
-           binomial twin z-scores final_figure_data/extended_figures/binomial_division/analysis_data/twin_covariance_decomposition_z_scores_binomial.csv
+Inputs   : perfect twin z-scores  final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_coexpression_decomposition_z_scores.csv (stored)
+           binomial twin z-scores final_figure_data/extended_figures/binomial_division/analysis_data/twin_coexpression_decomposition_z_scores_binomial.csv
                                   (the final heterogeneity_vs_regulation analysis with --simulation-dir .../simulation_data_binomial)
            twin cross-correlations     final_figure_data/extended_figures/binomial_division/analysis_data/cross_correlation_perfect_binomial.csv
                                   (analysis_code/cross_correlation_perfect_binomial.py)
@@ -38,9 +38,9 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
                      "xtick.major.pad": 1.5, "ytick.major.pad": 1.5, "lines.linewidth": 0.5})
 
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
-FIG2_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_covariance_decomposition_z_scores.csv")
+HETEROGENEITY_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_coexpression_decomposition_z_scores.csv")
 DATA = os.path.join(PROJECT, "final_figure_data", "extended_figures", "binomial_division")
-BINOMIAL_TABLE = os.path.join(DATA, "analysis_data", "twin_covariance_decomposition_z_scores_binomial.csv")
+BINOMIAL_TABLE = os.path.join(DATA, "analysis_data", "twin_coexpression_decomposition_z_scores_binomial.csv")
 CROSS_TABLE = os.path.join(DATA, "analysis_data", "cross_correlation_perfect_binomial.csv")
 PLOT_DATA = os.path.join(DATA, "plot_data", "binomial_division_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "binomial_division")
@@ -81,7 +81,7 @@ CROSS_TOP = TOP
 
 def long_data():
     """All plotted values as one long table (statistic, division, direction, scenario, replicate, value): the twin statistics of the perfect and binomial divisions and the two twin cross-correlation z-scores."""
-    perfect = pd.read_csv(FIG2_TABLE)
+    perfect = pd.read_csv(HETEROGENEITY_TABLE)
     binomial = pd.read_csv(BINOMIAL_TABLE)
     rows = []
     for division, table in (("perfect", perfect), ("binomial", binomial)):

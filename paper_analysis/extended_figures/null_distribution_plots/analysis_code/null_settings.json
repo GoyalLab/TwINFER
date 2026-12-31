@@ -1,7 +1,7 @@
 {
   "_comment": "Settings of shuffle_nulls.py (extended figure: null distributions). Edit here; the script takes no command-line options. rho / rho_s / rho_Delta come from the four heterogeneity_vs_regulation scenarios (twin_statistics); the causal_direction_inference replicates give only rho_dag (twin_cross_correlation).",
   "twin_statistics": {
-    "_comment": "Figure 2 (heterogeneity_vs_regulation): N twin pairs at 20 h of one replicate, chosen exactly as in twin_covariance_decomposition_z_scores.py. Replicates (chosen to show the expected inference scenario): each matches its scenario's pattern (|z| above 1.96 / 2.326 / 1.96) and is the closest such replicate to the scenario's medians of (z_rho, z_rho_s, z_rho_Delta) at N = 3000.",
+    "_comment": "Figure 2 (heterogeneity_vs_regulation): N twin pairs at 20 h of one replicate, chosen exactly as in twin_coexpression_decomposition_z_scores.py. Replicates (chosen to show the expected inference scenario): each matches its scenario's pattern (|z| above 1.96 / 2.326 / 1.96) and is the closest such replicate to the scenario's medians of (z_rho, z_rho_s, z_rho_Delta) at N = 3000.",
     "scenarios": ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"],
     "replicates": {"X_Y (single state)": 66, "X_to_Y (single state)": 66, "X_to_Y (two states)": 74, "X_Y (two states)": 50},
     "rho_s_null": "constrained_bootstrap",
@@ -14,7 +14,8 @@
     "time_points": [1, 20],
     "split": [1, 1, 2]
   },
-  "n_shuffles": 10000,
+  "_comment_n_draws": "Random draws per scenario and statistic. The kind of draw differs and is in the column null_method of null_summary.csv: rho = pair_permutation (twin pairs of Y permuted among the clones); rho_s = constrained_bootstrap (whole twin pairs drawn with replacement, weighted so that rho_s is 0); rho_Delta = within_pair_swap (the two sisters of Y swapped at random); rho_dag = cross_pair_permutation (t2 cells permuted against the t1 cells).",
+  "n_draws": 10000,
   "seed": 20261129,
   "n_checked_against_package": 20
 }

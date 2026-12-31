@@ -76,8 +76,8 @@ def finish(fig, path):
     print(path)
 
 
-FIG2_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_covariance_decomposition_z_scores.csv")
-FIG2_N = 3000                                                  # twin pairs of the heterogeneity_vs_regulation two-state scenarios (= N_t2 of the drift replicates)
+HETEROGENEITY_TABLE = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation", "analysis_data", "twin_coexpression_decomposition_z_scores.csv")
+HETEROGENEITY_N = 3000                                                  # twin pairs of the heterogeneity_vs_regulation two-state scenarios (= N_twin_clones_t2 of the drift replicates)
 DRIFT_COLOURS = {"drift_X_Y": "#1aa6a6", "drift_X_to_Y": "#9a9a1f"}     # drift: own colours (X,Y teal, X->Y olive), none of the heterogeneity_vs_regulation / sign colours; the two-state scenarios keep their heterogeneity_vs_regulation colours
 # z_rho plot groups: (x tick label, colour, scenario of the heterogeneity_vs_regulation table or the drift network)
 Z_RHO_GROUPS = [("X, Y\n2 states", "#ee8d39", "X_Y (two states)"), (r"X$\!\rightarrow\!$Y" + "\n2 states", "#006838", "X_to_Y (two states)"),
@@ -137,17 +137,17 @@ def main():
     z_long.to_csv(os.path.join(PLOT_DATA_DIR, "z_scores_plot_data.csv"), index=False)
 
     # separate z_rho and z_L plots: z_rho of the heterogeneity_vs_regulation two-state scenarios (N = 3000) and the drift replicates; z_L of the drift replicates
-    fig2 = pd.read_csv(FIG2_TABLE)
-    fig2 = fig2[fig2.N == FIG2_N]
-    def twin_values(scenario, fig2_column, drift_column):
+    heterogeneity = pd.read_csv(HETEROGENEITY_TABLE)
+    heterogeneity = heterogeneity[heterogeneity.N == HETEROGENEITY_N]
+    def twin_values(scenario, heterogeneity_column, drift_column):
         """Per-replicate values of one twin statistic: heterogeneity_vs_regulation table for the two-state scenarios, drift analysis table for the drift replicates."""
-        if scenario in set(fig2.scenario):
-            return fig2[fig2.scenario == scenario][fig2_column].dropna().to_numpy()
+        if scenario in set(heterogeneity.scenario):
+            return heterogeneity[heterogeneity.scenario == scenario][heterogeneity_column].dropna().to_numpy()
         return z_long[(z_long.statistic == drift_column) & (z_long.network == scenario)].z.dropna().to_numpy()
-    for fig2_column, drift_column, ylabel, pdf in TWIN_PLOTS:
-        groups = [(label, colour, [twin_values(scenario, fig2_column, drift_column)]) for label, colour, scenario in SEPARATE_GROUPS]
+    for heterogeneity_column, drift_column, ylabel, pdf in TWIN_PLOTS:
+        groups = [(label, colour, [twin_values(scenario, heterogeneity_column, drift_column)]) for label, colour, scenario in SEPARATE_GROUPS]
         separate_plot(groups, os.path.join(OUT_DIR, pdf), ylabel, ["-"], w=SEPARATE_W)
-        pd.DataFrame([dict(scenario=sc, replicate=i, **{fig2_column: v}) for (_, _, sc), (_, _, (vals,)) in zip(SEPARATE_GROUPS, groups) for i, v in enumerate(vals)]
+        pd.DataFrame([dict(scenario=sc, replicate=i, **{heterogeneity_column: v}) for (_, _, sc), (_, _, (vals,)) in zip(SEPARATE_GROUPS, groups) for i, v in enumerate(vals)]
                      ).to_csv(os.path.join(PLOT_DATA_DIR, pdf.replace(".pdf", "_plot_data.csv")), index=False)
     two = pd.concat([pd.read_csv(os.path.join(ANALYSIS_DIR, f"z_scores_two_states_{n}.csv")) for n in ("X_Y", "X_to_Y")], ignore_index=True)
     two_long = two.melt(id_vars=["network", "replicate"], value_vars=[c for c, _, _ in Z_ADJ_SERIES], var_name="statistic", value_name="z")

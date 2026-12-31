@@ -2,7 +2,7 @@
 
 TwINFER leverages information from recently divided sister cells, or *"twins"*, to distinguish between correlations arising from regulation and correlations from non-regulatory sources such as cell-state heterogeneity. Twin cells, immediately after division, belong to essentially the same state and the initial difference in the gene expression levels between them is minimal. Further, a cell approximates its twin cell's state and gene expression levels immediately after division. These two properties of twin cells enable TwINFER to *account for cell-state heterogeneity* and *infer causal relations*.
 
-The same statistics work for lineage-tracing data with clones of any size, including singletons.
+The same statistics work for lineage-tracing data with clones of two or more cells. Clones with a single cell are left out by default.
 
 ::::{grid} 1 2 3 3
 :gutter: 2
@@ -39,7 +39,7 @@ For a pair of genes X and Y measured in N twin pairs, TwINFER splits the express
 | `z_rho_s` | the twin-shared part: X in one sister against Y in the other sister |
 | `z_rho_Delta` | the correlation of the twin differences of X and Y |
 
-For a more detailed description and derivation of these scores, please read [`covariance_decomposition_derivation.ipynb`](/covariance_decomposition_derivation.ipynb).
+For a more detailed description and derivation of these scores, please read [`coexpression_decomposition_derivation.ipynb`](/coexpression_decomposition_derivation.ipynb).
 
 Each gene pair is then assigned an inference scenario:
 
@@ -63,7 +63,7 @@ If you use TwINFER, please cite the preprint: bioRxiv [10.64898/2026.02.22.70723
 :maxdepth: 2
 
 installation
-covariance_decomposition_derivation
+coexpression_decomposition_derivation
 tutorials/index
 Repository <https://github.com/GoyalLab/TwINFER>
 api

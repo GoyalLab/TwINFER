@@ -4,11 +4,11 @@
 Data    : ChIP-Atlas (https://chip-atlas.org), Target Genes, hg38, TSS +- 5 kb: one table per antigen (gene x experiment binding score), and the
           experiment list (experimentList.tab).
 Filters : experiments of genome hg38 and antigen class "TFs and others", from every cell type;
-          TFs of the Lambert et al. 2018 catalogue;
+          TFs of the Lambert et al. 2018 catalogue; genes that ChIP-Atlas or the catalogue has under another name are matched with gene_names_to_match.csv;
+          TBXT and ZUP1 from the peak files of their experiments (chip_atlas_peak_targets.py);
           TF and target detected in >= 5 % of the 15 h cells that carry a clone label;
           edge kept if the highest binding score over the experiments is >= 100; no self edges; no MALAT1, NEAT1, XIST, FIRRE or mitochondrial targets.
-Source  : port of chip_candidates.py (archived) with CHIP_CELLS=any, detection at 15 h over every cell with a clone label.
-Inputs  : settings.json (chipatlas_*, tf_catalogue, h5ad); preprocessing/clone_labels.csv (call_clones.py), or --clone-column (a column that must exist in the h5ad obs).
+Inputs  : settings.json (chipatlas_*, tf_catalogue, h5ad); preprocessing/gene_names_to_match.csv (match_gene_names.py), preprocessing/clone_labels.csv (call_clones.py), or --clone-column (a column that must exist in the h5ad obs).
 Output  : final_figure_data/hesc_data_analysis/preprocessing/chip_atlas_tf_gene_edges.tsv (TF, target)
 Usage   : python3 chip_atlas_edges.py [--clone-column COLUMN] [--out FILE]      Requires: anndata, h5py, numpy, pandas.      Runtime: about 5 minutes, < 3 GB."""
 # %% Imports
@@ -56,12 +56,15 @@ if __name__ == "__main__":
     a = ap.parse_args()
     chip = SETTINGS["chip"]
     seen = detected_genes(a.clone_column)
-    tfs = {l.strip().upper() for l in open(path("tf_catalogue")) if l.strip()}
+    other = pd.read_csv(path("gene_names_to_match"))
+    tfs = {l.strip().upper() for l in open(path("tf_catalogue")) if l.strip()} | set(other.gene[other.use == "TF"])
+    chip_names = other[other.use == "ChIP-Atlas gene"].set_index("other_name").gene.to_dict()        # name in ChIP-Atlas -> name in the data
     keep = experiments()
     excluded = set(chip["excluded_targets"]); prefixes = tuple(chip["excluded_prefixes"])
     edges = {}
-    for fn in sorted(path("chipatlas_target_dir").glob(f"{chip['genome']}_*.tsv")):
-        tf = fn.stem[len(chip["genome"]) + 1:]
+    tables = [fn for folder in ("chipatlas_target_dir", "chipatlas_from_peaks_dir") for fn in sorted(path(folder).glob(f"{chip['genome']}_*.tsv"))]
+    for fn in tables:
+        tf = fn.stem[len(chip["genome"]) + 1:]; tf = chip_names.get(tf, tf)
         if tf not in seen or tf not in tfs: continue
         with open(fn, encoding="utf-8", errors="replace") as f:
             header = f.readline().rstrip("\n").split("\t")
@@ -69,7 +72,7 @@ if __name__ == "__main__":
             if not cols: continue
             for line in f:
                 p = line.rstrip("\n").split("\t")
-                y = p[0]
+                y = chip_names.get(p[0], p[0])
                 if y not in seen or y == tf or y in excluded or y.upper().startswith(prefixes): continue
                 for i in cols:
                     try:

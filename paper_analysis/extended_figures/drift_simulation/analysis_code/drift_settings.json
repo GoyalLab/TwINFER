@@ -7,7 +7,7 @@
     "replicates          : replicates scored per network (0 .. n-1).",
     "time_points      : t1, t2 [h] (the t1 / t2 of the trajectory plot).",
     "split            : clone split (twins at t1, twins at t2, cross group) and seed 101010 + replicate, as the causal_direction_inference analysis.",
-    "n_shuffles       : cross-group re-pairings for the shuffle z of L (and of rho_dag, as a check of the exact SD).",
+    "n_draws          : random permutations (no bootstrap) of the t2 cells against the t1 cells of the cross group, for the shuffle z of L (and of rho_dag, as a check of the exact SD).",
     "seed     : seed of the re-pairings (+ replicate).",
     "heritable_fdr    : k of L is C(t1) / h_y(t1) only when y is heritable at t1 (one-sided p of h_y, BH over the two genes, q <= this), else 0.",
     "trajectory_replicate: the replicate drawn in the mean +- SD trajectory plot."
@@ -18,7 +18,7 @@
   "genes": ["gene_1_mRNA", "gene_2_mRNA"],
   "time_points": [1, 20],
   "split": [1, 1, 2],
-  "n_shuffles": 10000,
+  "n_draws": 10000,
   "seed": 20261201,
   "heritable_fdr": 0.05,
   "trajectory_replicate": 0

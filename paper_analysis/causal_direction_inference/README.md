@@ -9,13 +9,13 @@ Each replicate has 12,000 clones. The clones are split at random 1 : 1 : 2 into:
 - 6,000 cross pairs, one sister measured at t1 and the other at t2.
 
 The cross pairs give the twin cross-correlations ρ̂†(X(t1), Y(t2)) and ρ̂†(Y(t1), X(t2)); a link X → Y appears in the first, Y → X in the second.
-The twin pairs give the covariance decomposition z-scores of each time point (z_ρ̂, z_ρ̂s, z_ρ̂Δ). There are 100 replicates per scenario.
+The twin pairs give the co-expression decomposition z-scores of each time point (z_ρ̂, z_ρ̂s, z_ρ̂Δ). There are 100 replicates per scenario.
 
 ## Folders
 
 | Folder | Script | Does |
 |---|---|---|
-| `simulation_code/` | `simulation_settings.json`, `simulation_configs.py`, `simulate_systems.py`, `run_simulate_systems.sbatch`, `README.md` | the four scenarios with a reverse or repressive link (X ⊣ Y; X ⊣ Y, Y ⊣ X; X ⊣ Y, Y → X; X → Y, Y → X): 100 replicates of 12,000 clones each, stored as `<scenario>.tar.gz`. X, Y and X → Y are the single-state simulations of `heterogeneity_vs_regulation`, linked into the same folder |
+| `simulation_code/` | `simulation_settings.json`, `simulation_configs.py`, `simulate_replicates.py`, `run_simulate_replicates.sbatch`, `README.md` | the four scenarios with a reverse or repressive link (X ⊣ Y; X ⊣ Y, Y ⊣ X; X ⊣ Y, Y → X; X → Y, Y → X): 100 replicates of 12,000 clones each, stored as `<scenario>.tar.gz`. X, Y and X → Y are the single-state simulations of `heterogeneity_vs_regulation`, linked into the same folder |
 | `analysis_code/` | `score_causal_scenarios.py` | z-scores of every scenario and replicate → `analysis_data/twin_cross_correlation_z_scores.csv` |
 | | `twin_cross_correlation_matrices.py` | the 2 x 2 twin cross-correlation matrix of every replicate → `analysis_data/twin_cross_correlation_matrices.csv` |
 | | `twin_cross_correlation_z_scores.py` | the scenarios and the reader of the 12,000-clone replicates, used by the two scripts above |
@@ -68,8 +68,8 @@ To re-make only the plots, skip step 1. Every plot script takes `--data`, `--out
 source env.sh
 
 # 1. simulations (settings: simulation_code/simulation_settings.json of each folder; account and partition: the #SBATCH lines)
-sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_systems.sbatch     # X_Y and X_to_Y, linked into this figure's folder
-sbatch paper_analysis/causal_direction_inference/simulation_code/run_simulate_systems.sbatch      # the other four scenarios
+sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_replicates.sbatch     # X_Y and X_to_Y, linked into this figure's folder
+sbatch paper_analysis/causal_direction_inference/simulation_code/run_simulate_replicates.sbatch      # the other four scenarios
 
 # 2. tables; --simulation-dir is the output_dir of the settings
 S=$TWINFER_PROJECT_ROOT/final_figure_data/causal_direction_inference/simulation_data_regenerated

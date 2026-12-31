@@ -2,8 +2,8 @@
 
 Makes  : for X_to_Y (X -> Y) and X_rep_Y (X -| Y), every system gives one positive, |z_rho_dag_xy| (X(t1) with Y(t2)), and one negative,
          |z_rho_dag_yx| (Y(t1) with X(t2)). Only systems with |z_rho| > gate and |z_rho_s| < gate are used, for twins and random pairs alike.
-Input  : analysis_data/twin_covariance_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
-         analysis_data/twin_covariance_decomposition_z_scores_random_pairs_3000_twins_direction.csv (random pairs)
+Input  : analysis_data/twin_coexpression_decomposition_z_scores_3000_twins_direction.csv (twin pairs) and
+         analysis_data/twin_coexpression_decomposition_z_scores_random_pairs_3000_twins_direction.csv (random pairs)
 Output : plot_data/direction_roc_summary.csv (positives, negatives, AUROC) and plot_data/direction_roc_curves.csv (fpr, tpr);
          suffix _two_states, _no_gate or _twins_only according to the options
 Run    : python3 roc_of_direction_z_scores.py [--system single_state | two_state] [--gate 1.96 (0 = none)] [--twins-only] [--twins CSV]
@@ -42,8 +42,8 @@ if __name__ == "__main__":
     figure_data = os.path.join(project, "final_figure_data", "parameter_scan")
     analysis_dir = os.path.join(figure_data, "analysis_data")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_3000_twins_direction.csv"))
-    ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_covariance_decomposition_z_scores_random_pairs_3000_twins_direction.csv"))
+    ap.add_argument("--twins", default=os.path.join(analysis_dir, "twin_coexpression_decomposition_z_scores_3000_twins_direction.csv"))
+    ap.add_argument("--random-pairs", default=os.path.join(analysis_dir, "twin_coexpression_decomposition_z_scores_random_pairs_3000_twins_direction.csv"))
     ap.add_argument("--gate", type=float, default=1.96, help="keep systems with |z_rho| > gate and |z_rho_s| < gate (0 = no gate)")
     ap.add_argument("--system", default="single_state", choices=["single_state", "two_state"], help="systems to use")
     ap.add_argument("--out-dir", default=os.path.join(figure_data, "plot_data"))

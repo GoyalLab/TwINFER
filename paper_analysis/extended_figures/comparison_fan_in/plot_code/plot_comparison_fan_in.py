@@ -26,14 +26,14 @@ fs.register_arial(("Arial.ttf", "Arial Bold.ttf"))
 plt.rcParams.update({"pdf.fonttype": 42, "font.family": "sans-serif", "font.sans-serif": [fs.text_font()], "mathtext.fontset": "cm",
                      "axes.labelsize": 11, "xtick.labelsize": 9, "ytick.labelsize": 9, "axes.titlesize": 11})
 WIDTH = 470 / 72   # total figure width 470 pt; no bbox_inches="tight" so the saved width is exact
-T = {"fig4": pd.read_csv(FFD / "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs.csv"),
+T = {"motif_scores": pd.read_csv(FFD / "identifying_motifs/analysis_data/twin_cross_correlation_z_scores_motifs.csv"),
      "fan_in": pd.read_csv(FFD / "extended_figures/comparison_fan_in/analysis_data/twin_cross_correlation_z_scores_fan_in.csv"),
-     "fig3": pd.read_csv(FFD / "causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv"),
+     "causal_direction": pd.read_csv(FFD / "causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv"),
      "two_gene": pd.read_csv(FFD / "extended_figures/comparison_fan_in/analysis_data/twin_cross_correlation_z_scores_two_gene_networks.csv")}
 GENE = {"Z": "gene_1_mRNA", "X": "gene_2_mRNA", "Y": "gene_3_mRNA"}
 ARROW, BOTH = r"$\rightarrow$", r"$\rightleftarrows$"
-NET = {"mutual_regulation": ("fig4", "RM"), "fan_in": ("fan_in", "Fan-in"), "feed_forward": ("fig4", "FFL"), "fan_out": ("fig4", "Fan-out"),
-       "X_to_Y": ("fig3", f"X{ARROW}Y"), "X_and_Y": ("fig3", f"X{BOTH}Y")}
+NET = {"mutual_regulation": ("motif_scores", "RM"), "fan_in": ("fan_in", "Fan-in"), "feed_forward": ("motif_scores", "FFL"), "fan_out": ("motif_scores", "Fan-out"),
+       "X_to_Y": ("causal_direction", f"X{ARROW}Y"), "X_and_Y": ("causal_direction", f"X{BOTH}Y")}
 TRIP = ["mutual_regulation", "fan_in", "feed_forward", "fan_out"]
 ALL = TRIP + ["X_to_Y", "X_and_Y"]
 COL = {"ZX": "#0274b3", "ZY": "#e6a025", "XY": "#d26127", "YX": "#029d74"}
@@ -43,7 +43,7 @@ def rows(net, a, b, minus_rho_s=False):
     """rows of the pair with gene a as 'x' and gene b as 'y' (two-gene networks: a=X -> gene_1, b=Y -> gene_2; their z_rho_dag_minus_rho_s has its own table)"""
     src = NET[net][0]
     t = T[src]
-    if src == "fig3":
+    if src == "causal_direction":
         t = T["two_gene"] if minus_rho_s else t
         return t[t.scenario == net]
     return t[(t.motif == net) & (t.gene_x == GENE[a]) & (t.gene_y == GENE[b])]

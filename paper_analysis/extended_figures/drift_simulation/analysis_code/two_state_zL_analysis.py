@@ -30,7 +30,7 @@ def replicates(path, n_replicates):
     t1, t2 = D.S["time_points"]
     with tarfile.open(path, "r|gz") as tar:
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) >= n_replicates:
                 continue
             table = pd.read_csv(io.BytesIO(tar.extractfile(member).read()), usecols=[c for c in D.COLUMNS if c != "state"])

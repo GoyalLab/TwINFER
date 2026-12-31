@@ -184,8 +184,8 @@ def save_row(fig, axes, path):
 
 def save_packed_row(fig, axes, path, row_pt=ROW_PT, gap_pt=GAP_PT):
     """Row without wasted space: neighbouring panels are packed as close as their text allows. Every piece of a panel
-    (the axes box, tick numbers, axis labels) stays at least gap_pt right of every piece of the panel on its left that is at the same height,
-    so the x label that sticks out low on the right no longer pushes the next panel away. All axes the same size; the size is corrected
+    (the axes box, tick numbers, axis labels) stays at least gap_pt right of every piece of the panel on its left that is at the same height.
+    All axes the same size; the size is corrected
     until the written PDF is row_pt wide. Stops if a text is smaller than 6 pt; no clips (Illustrator)."""
     for artist in fig.findobj():
         if hasattr(artist, "set_clip_on"):

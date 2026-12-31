@@ -13,7 +13,7 @@ Environment variables (all optional)
            TWINFER_PROJECT_ROOT  project root (required)
            REAL_DATA_RAW         raw_data folder (default <figure>/raw_data)
            REAL_DATA_REBUILD      output folder of rebuilds (default <figure>/analysis_data/preprocessing_rebuild)
-Usage    : scripts of the sub-folders do  sys.path.insert(0, <preprocessing_code>)  and  from real_data_paths import RAW, FINAL, REBUILD, ...
+Usage    : scripts of the sub-folders do  sys.path.insert(0, <preprocessing_code>)  and  from real_data_paths import RAW, REBUILD, ...
 """
 # %% Imports
 import sys
@@ -23,7 +23,6 @@ import os
 PROJECT_ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE = os.path.join(PROJECT_ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
 RAW = os.environ.get("REAL_DATA_RAW", os.path.join(FIGURE, "raw_data"))
-FINAL = os.path.join(FIGURE, "final_data")
 INPUT = os.path.join(FIGURE, "input_folder")
 REBUILD = os.environ.get("REAL_DATA_REBUILD", os.path.join(FIGURE, "analysis_data", "preprocessing_rebuild"))
 

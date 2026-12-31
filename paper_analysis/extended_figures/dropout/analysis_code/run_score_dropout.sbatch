@@ -1,6 +1,6 @@
 #!/bin/bash
 # Chan et al. / BEELINE dropout (q = 0, 50, 70) on the heterogeneity_vs_regulation and causal_direction_inference simulations (score_dropout.py, settings dropout_settings.json):
-# 100 replicates per scenario, scored with the final figure code; q = 0 must reproduce the shipped tables (checked, the job stops otherwise).
+# 100 replicates per scenario, scored with the final figure code; q = 0 must reproduce the stored tables (checked, the job stops otherwise).
 # Compute  : reading 12 archives of 100 replicates dominates (~10-20 min); scoring a few minutes on 32 cores.
 # Output   : final_figure_data/extended_figures/dropout/analysis_data/
 #SBATCH --account=your_account

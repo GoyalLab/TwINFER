@@ -1,6 +1,6 @@
 """Scenarios and reader of the simulated replicates of causal_direction_inference (imported by the analysis scripts, not run on its own).
 
-Input  : simulation_data/<scenario>.tar.gz, members <scenario>/system_<p>.csv: one replicate of 12,000 clones each
+Input  : simulation_data/<scenario>.tar.gz, members <scenario>/replicate_<p>.csv: one replicate of 12,000 clones each
          (columns time_step, clone_id, replicate = 1 / 2 for the two sisters, gene_1_mRNA, gene_2_mRNA)
 """
 # %% Imports
@@ -27,7 +27,7 @@ def load_replicates(job):
     replicates = {}
     with tarfile.open(path, "r|gz") as tar:                      # stream mode: members in order, nothing extracted to disk
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) not in wanted:
                 continue
             raw = io.BytesIO(tar.extractfile(member).read())       # a stream member is not seekable: read it (~46 MB) into memory first

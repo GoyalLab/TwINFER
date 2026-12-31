@@ -2,7 +2,7 @@
 """Top-1000 TF-target pair lists of the two melanoma datasets, their Venn diagram and the TF enrichment of each list (Figure 4).
 
 Figure   : real_data_analysis_and_melanoma (Figure 4): plot data of plot_code/plot_melanoma_venn.py and plot_code/plot_melanoma_tf_enrichment.py.
-Datasets : treated (vemurafenib) and untreated melanoma; named FM01 and FM06 in GEO and in the saved data folders.
+Datasets : treated (vemurafenib) and untreated melanoma; named FM01 and FM06 in GEO, melanoma_treated_FM01 and melanoma_untreated_FM06 in the saved data folders.
 Steps    : 1. Pairs = candidate pairs scored in BOTH datasets (score_tf_target_pairs.py), in the order of the treated file. A pair of
               two TFs (A-B and B-A, same correlation) is kept once.
            2. Per dataset: Stage I = Benjamini-Hochberg on the two-sided normal p of z_rho over these pairs, q <= 0.05; regulators = Lambert
@@ -18,9 +18,9 @@ Steps    : 1. Pairs = candidate pairs scored in BOTH datasets (score_tf_target_p
            5. Plot data. Butterfly: per dataset the union of the 10 TFs with the largest unshared and the 10 with the largest shared
               enrichment (TFs with >= 5 observed pairs), unshared-leaning first (largest unshared on top), shared-leaning last (largest shared
               at the bottom). Co-expression: per dataset the 10 TFs with the largest co-expression enrichment (>= 5 observed pairs).
-Inputs   : analysis_data/melanoma_tf_enrichment_gsea/<FM01 or FM06>/tf_target_pair_z_scores.csv.gz (score_tf_target_pairs.py; --z-file to use another),
+Inputs   : analysis_data/melanoma_tf_gene_pairs/<melanoma_treated_FM01 or melanoma_untreated_FM06>/tf_target_pair_z_scores.csv.gz (score_tf_target_pairs.py; --z-file to use another),
            input_folder/TF_names_v_1.01.txt, input_folder/TF_old_gene_names.csv, input_folder/exclusion_list_B.json, input_folder/exclusion_list_old_gene_names.csv, final_data/<FM01 or FM06>_data/qc_filtered (detection).
-Outputs  : analysis_data/melanoma_tf_enrichment_gsea/   pair_counts.csv, top1000_pairs.csv, tf_enrichment_top1000.csv
+Outputs  : analysis_data/melanoma_tf_gene_pairs/   pair_counts.csv, top1000_pairs.csv, tf_enrichment_top1000.csv
            plot_data/   melanoma_venn_regions.csv, melanoma_tf_butterfly.csv, melanoma_tf_coexpression.csv
 Usage    : python3 select_top_pairs_and_tf_enrichment.py      (login node: ~3 GB memory, a few minutes)
 Requires : numpy, pandas, scipy.
@@ -39,8 +39,8 @@ from scipy.stats import false_discovery_control, norm
 # %% Settings
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
-ANALYSIS = os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_enrichment_gsea")
-STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; used for the saved data folders
+ANALYSIS = os.path.join(FIGURE_DATA, "analysis_data", "melanoma_tf_gene_pairs")
+STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; part of the names of the saved data folders
 DATASETS = tuple(STUDY_NAME)
 LISTS = (("coexpression", "z_rho"), ("shared", "z_rho_s"), ("unshared", "z_rho_Delta"))     # Venn region code = in co-expression, shared, unshared
 NOT_REGULATORS = {"CENPA"}                                # a histone (H3 variant), although it is in the Lambert list
@@ -53,7 +53,7 @@ SEED = 20261123
 def twin_detection(dataset):
     """Fraction of cells of clones with >= 2 cells (barcoded cells only) in which each gene has >= 1 count."""
     study = STUDY_NAME[dataset]
-    folder = os.path.join(FIGURE_DATA, "final_data", f"{study}_data", "qc_filtered")
+    folder = os.path.join(FIGURE_DATA, "final_data", f"melanoma_{dataset}_{study}", "qc_filtered")
     X = sio.mmread(os.path.join(folder, f"{study.lower()}_qc_counts.mtx"))
     genes = np.array(open(os.path.join(folder, "genes.txt")).read().split())
     obs = pd.read_csv(os.path.join(folder, "obs_metadata.csv"), index_col=0)
@@ -119,7 +119,7 @@ def main():
     """Command line: build the pair lists of both datasets (Stage I, Lambert regulators, gene filter, top lists), the Venn regions, and the detection-matched TF enrichment, and save them with their plot data."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--z-file", nargs=2, metavar=("TREATED_FILE", "UNTREATED_FILE"),
-                    help="z-score tables to use instead of analysis_data/.../<FM01 or FM06>/tf_target_pair_z_scores.csv.gz (columns TF, gene, z_rho, z_rho_s, z_rho_Delta)")
+                    help="z-score tables to use instead of analysis_data/.../<melanoma_treated_FM01 or melanoma_untreated_FM06>/tf_target_pair_z_scores.csv.gz (columns TF, gene, z_rho, z_rho_s, z_rho_Delta)")
     ap.add_argument("--old-names", default=os.path.join(FIGURE_DATA, "input_folder", "exclusion_list_old_gene_names.csv"),
                     help="genes of exclusion_list_B.json that the data has under an older symbol (columns gene, current_symbol, reason; from HGNC)")
     ap.add_argument("--tf-old-names", default=os.path.join(FIGURE_DATA, "input_folder", "TF_old_gene_names.csv"),
@@ -129,7 +129,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.analysis_dir, exist_ok=True)
     os.makedirs(a.plot_data_dir, exist_ok=True)
-    files = dict(zip(DATASETS, a.z_file)) if a.z_file else {ds: os.path.join(ANALYSIS, STUDY_NAME[ds], "tf_target_pair_z_scores.csv.gz") for ds in DATASETS}
+    files = dict(zip(DATASETS, a.z_file)) if a.z_file else {ds: os.path.join(ANALYSIS, f"melanoma_{ds}_{STUDY_NAME[ds]}", "tf_target_pair_z_scores.csv.gz") for ds in DATASETS}
     cols = ["TF", "gene", "z_rho", "z_rho_s", "z_rho_Delta"]
     Z = {ds: pd.read_csv(files[ds], usecols=cols) for ds in DATASETS}
     common = Z["treated"][["TF", "gene"]].merge(Z["untreated"][["TF", "gene"]], on=["TF", "gene"])       # order of the treated file

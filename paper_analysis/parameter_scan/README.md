@@ -17,6 +17,15 @@ Classes compared in the ROC curves of the twin z-scores:
 * `z_rho_s`: two states against a single state (with a random-pair control in which the twin structure is broken);
 * `z_rho_Delta`: regulation against no regulation, also among two-state systems.
 
+In the tables and options of this folder, `system` is the kind of simulated cell population, not a replicate:
+
+| `system` | Meaning |
+|---|---|
+| `single_state` | one simulation (`file1`; `file2` is empty) |
+| `two_state` | twin pairs of two simulations combined (`file1` and `file2`) |
+
+In the simulation files, the column `replicate` is the twin: 1 or 2, the two sister cells of the clone `clone_id`.
+
 ## Code
 
 | Folder | Script | Does |
@@ -26,7 +35,7 @@ Classes compared in the ROC curves of the twin z-scores:
 | | `extract_minimal_scan_data.py` | reduces each simulation to time steps 1 and 20 and the 7 columns the analysis reads |
 | | `README.md` | all simulation settings |
 | `analysis_code/` | `make_two_state_pairs.py` | chooses the pairs of simulations that form the two-state systems, 25,000 per topology. The lists used for the figure are `input_folder/two_state_pairs_<topology>.csv`; the script draws new pairs with the same rule |
-| | `twin_covariance_decomposition_z_scores.py` | z-scores of every single-state and two-state system. `--n-twins 3000` scores 3,000 twin pairs at t2; `--direction` adds the twin cross-correlation z-scores `z_rho_dag_xy`, `z_rho_dag_yx`; `--break-twins` is the random-pair control. Output names follow the options: `twin_covariance_decomposition_z_scores[_random_pairs][_3000_twins][_direction].csv` |
+| | `twin_coexpression_decomposition_z_scores.py` | z-scores of every single-state and two-state system. `--n-twins 3000` scores 3,000 twin pairs at t2; `--direction` adds the twin cross-correlation z-scores `z_rho_dag_xy`, `z_rho_dag_yx`; `--break-twins` is the random-pair control. Output names follow the options: `twin_coexpression_decomposition_z_scores[_random_pairs][_3000_twins][_direction].csv` |
 | | `roc_of_z_scores.py` | ROC curves and AUROC of the three z-scores → `plot_data/roc_curves.csv`, `roc_summary.csv` |
 | | `roc_of_direction_z_scores.py` | ROC of the true against the opposite direction (single-state systems with \|z_rho\| > 1.96 and \|z_rho_s\| < 1.96; `--system two_state` for the two-state systems, suffix `_two_states`) → `plot_data/direction_roc_curves*.csv`, `direction_roc_summary*.csv` |
 | `plot_code/` | `plot_roc_panels.py` | `roc_row.pdf` (the five panels in one row) and one PDF per panel: `roc_regulation_vs_scenario_1.pdf`, `roc_multiple_states_vs_scenario_1.pdf`, `roc_multiple_states_vs_single_state.pdf`, `roc_two_states_regulation.pdf`, `roc_direction.pdf`, plus `roc_direction_two_states.pdf` |
@@ -55,9 +64,9 @@ $TWINFER_PYTHON $P/analysis_code/make_two_state_pairs.py --jobs 32 --simulation-
 
 # 2. z-scores (--jobs sets the number of processes). For the stored simulations of the figure, leave out --simulation-dir and --pairs-dir
 NEW="--simulation-dir $S --pairs-dir $S/two_state_pairs"
-$TWINFER_PYTHON $P/analysis_code/twin_covariance_decomposition_z_scores.py --jobs 32 --n-twins 3000 --direction $NEW                  # twin pairs
-$TWINFER_PYTHON $P/analysis_code/twin_covariance_decomposition_z_scores.py --jobs 32 --n-twins 3000 --break-twins $NEW                # random-pair control
-$TWINFER_PYTHON $P/analysis_code/twin_covariance_decomposition_z_scores.py --jobs 32 --n-twins 3000 --direction --break-twins $NEW     # random-pair control of the direction ROC
+$TWINFER_PYTHON $P/analysis_code/twin_coexpression_decomposition_z_scores.py --jobs 32 --n-twins 3000 --direction $NEW                  # twin pairs
+$TWINFER_PYTHON $P/analysis_code/twin_coexpression_decomposition_z_scores.py --jobs 32 --n-twins 3000 --break-twins $NEW                # random-pair control
+$TWINFER_PYTHON $P/analysis_code/twin_coexpression_decomposition_z_scores.py --jobs 32 --n-twins 3000 --direction --break-twins $NEW     # random-pair control of the direction ROC
 
 # 3. ROC data, then the plots
 $TWINFER_PYTHON $P/analysis_code/roc_of_z_scores.py

@@ -27,6 +27,7 @@ def _copy_tutorials():
             text = "".join(cell["source"])
             text = re.sub(r"\]\(#([^)]+)\)", lambda m: "](#" + _site_anchor(m.group(1)) + ")", text)
             text = text.replace("](../README.md#installation)", "](../installation.md)")
+            text = text.replace("../docs/_static/", "../_static/")
             cell["source"] = text
         new_text = json.dumps(nb, indent=1, ensure_ascii=False)
         out_path = out_dir / nb_path.name

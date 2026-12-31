@@ -60,7 +60,7 @@ extra=""
 echo "X_and_Y: parameter sets $first-$last -> $OUT  ($(date))"
 "$PY" -m twinfer.simulation.gillespie_simulations \
     --path_to_connectivity_matrix "$MATRICES/connectivity_matrix_X_and_Y.txt" \
-    --param_csv "$INPUT/parameters_3genes_repression_reg_pi_on_r_add_scaled.csv" \
+    --param_csv "$INPUT/parameters_3genes_positive_reg_pi_on_r_add_scaled.csv" \
     --row_to_start "$first" \
     --row_to_end "$last" \
     --output_folder "$OUT" \

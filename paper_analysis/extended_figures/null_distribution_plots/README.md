@@ -38,7 +38,7 @@ successful fraction among those tested. Failure at every trial or an undefined
 draw raises an error. The optional `"pair_permutation"` diagnostic disrupts
 within-cell correlation and runs only when explicitly requested.
 
-The bootstrap result with `return_info=True` and the numerical summary record
+The third result of `bootstrap_rho_s` and the numerical summary record
 `rho_observed`, `rho_s_observed`, `rho_fraction`, `rho_0`, `h_x`, `h_y`,
 `constraint_error`, `weight_ess` (the reciprocal of the sum of squared
 probabilities), `max_pair_probability` and `z_rho_s_numerical`. The numerical
@@ -52,20 +52,22 @@ Run from the repository root after installing the package, or set `PYTHONPATH=pa
 
 ```python
 from pathlib import Path
+import numpy as np
 import pandas as pd
-from twinfer.inference.covariance_decomposition_z_scores import sister_arrays
+from twinfer.inference.coexpression_decomposition_z_scores import sister_arrays
 from twinfer.inference.numerical_z_scores import bootstrap_rho_s
 
 table = pd.read_csv(next(Path("simulation_example_output_data").glob("*X_to_Y*.csv")))
 genes = ["gene_1_mRNA", "gene_2_mRNA"]
 _, pairs = sister_arrays(table, genes, time_step=20)
-draws, probabilities, error, fit = bootstrap_rho_s(
-    pairs[genes[0]], pairs[genes[1]], n_draws=10_000, seed=20261129, return_info=True)
-print(fit["rho_fraction"], fit["rho_0"], fit["z_rho_s_numerical"], error)
+x, y = (pairs[gene] for gene in genes)                     # one row per twin pair, one column per sister
+clone = np.repeat(np.arange(len(x)), 2)                    # one label per cell; clones can have any size from two cells
+draws, probabilities, fit = bootstrap_rho_s(x.ravel(), y.ravel(), clone, n_draws=10_000, seed=20261129)
+print(fit["rho_fraction"], fit["rho_0"], fit["z_rho_s_numerical"], fit["constraint_error"])
 ```
 
 ```bash
-cd package && python3 -m unittest -v tests.test_bootstrap_rho_s
+cd package && $TWINFER_PYTHON -m unittest -v tests.test_bootstrap_rho_s
 ```
 
 ## plot_null_distributions.py
@@ -95,10 +97,10 @@ null_histogram_plot_data.csv  scenario, statistic, bin_left, bin_right, count
 null_curve_plot_data.csv      scenario, statistic, x, expected_count
 null_lines_plot_data.csv      scenario, statistic, replicate, observed, z_analytical, z_shuffle, null_method, sigma, null_mean, null_sd, threshold_z,
 threshold_low, threshold_high,
-n_shuffles, bin_width, sd_ratio (shuffle SD / sigma)
+n_draws, bin_width, sd_ratio (shuffle SD / sigma)
 ```
 
-* **Usage**: python3 plot_null_distributions.py
+* **Usage**: $TWINFER_PYTHON plot_null_distributions.py
 
 ## Run the full figure
 
@@ -108,7 +110,7 @@ Requires the heterogeneity_vs_regulation and causal_direction_inference simulati
 source env.sh                                 # from the repository root
 N=paper_analysis/extended_figures/null_distribution_plots
 # 1. numerical nulls: check analysis_code/null_settings.json first
-python3 $N/analysis_code/shuffle_nulls.py
+$TWINFER_PYTHON $N/analysis_code/shuffle_nulls.py
 # 2. plots
-python3 $N/plot_code/plot_null_distributions.py
+$TWINFER_PYTHON $N/plot_code/plot_null_distributions.py
 ```

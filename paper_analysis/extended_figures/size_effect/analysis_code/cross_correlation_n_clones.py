@@ -12,7 +12,7 @@ Statistics (Spearman, average ranks, as the package):
            rho_dag_xy = corr(X at t1, Y at t2), rho_dag_yx = corr(Y at t1, X at t2) over the N cross clones;
            z_rho_dag = rho_dag / sigma_rho_dag, sigma_rho_dag = 1 / sqrt(N - 1) (the package's exact re-pairing SD for ranks).
 Check    : for every replicate the cross group of the package's own split (sample_cells_once: 1 : 1 : 2, seed 101010 + replicate, 6000 cross clones) is
-           rebuilt and its rho_dag_xy / rho_dag_yx are compared with the shipped causal_direction_inference table
+           rebuilt and its rho_dag_xy / rho_dag_yx are compared with the stored causal_direction_inference table
            (final_figure_data/causal_direction_inference/analysis_data/twin_cross_correlation_z_scores.csv);
            the script stops if a difference exceeds 1e-10.
 Inputs   : analysis_code/cross_correlation_n_clones_settings.json (replicates, N values, processes).
@@ -38,9 +38,9 @@ from twinfer.simulation.sample_cells import split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
-FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
-ARCHIVES = os.path.join(FIG3_DIR, "simulation_data")
-FIG3_TABLE = os.path.join(FIG3_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
+CAUSAL_DIRECTION_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
+ARCHIVES = os.path.join(CAUSAL_DIRECTION_DIR, "simulation_data")
+CAUSAL_DIRECTION_TABLE = os.path.join(CAUSAL_DIRECTION_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "size_effect", "analysis_data", "cross_correlation_n_clones.csv")
 SCENARIOS = ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]   # causal_direction_inference order
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
@@ -63,18 +63,18 @@ def cross_values(at1, at2, clones, sister1):
     return a, b
 
 
-def one_replicate(scenario, p, table, n_values, shipped):
-    """Twin cross-correlation z-scores of one replicate for every number of clones N in ``n_values``: first N clones of a fixed clone order and sister choice; first checks that the package's cross group reproduces the shipped causal_direction_inference values."""
+def one_replicate(scenario, p, table, n_values, stored):
+    """Twin cross-correlation z-scores of one replicate for every number of clones N in ``n_values``: first N clones of a fixed clone order and sister choice; first checks that the package's cross group reproduces the stored causal_direction_inference values."""
     at1 = table[table.time_step == T1].set_index(["clone_id", "replicate"])
     at2 = table[table.time_step == T2].set_index(["clone_id", "replicate"])
     clones = sorted(set(at1.index.get_level_values(0)) & set(at2.index.get_level_values(0)))
-    # check: the package's own cross group reproduces the shipped causal_direction_inference values
+    # check: the package's own cross group reproduces the stored causal_direction_inference values
     rng = np.random.RandomState(101010 + p)
     _, _, cross = split_clones(clones, SPLIT, rng)
     a, b = cross_values(at1, at2, cross, rng.randint(1, 3, len(cross)))
     for name, value in (("rho_dag_xy", spearman(a[:, 0], b[:, 1])), ("rho_dag_yx", spearman(a[:, 1], b[:, 0]))):
-        if not abs(value - shipped[name]) <= TOLERANCE:
-            raise SystemExit(f"check failed: {scenario} replicate {p} {name} {value} vs shipped {shipped[name]}")
+        if not abs(value - stored[name]) <= TOLERANCE:
+            raise SystemExit(f"check failed: {scenario} replicate {p} {name} {value} vs stored {stored[name]}")
     # size effect: fixed clone order and sister choice, first N clones
     rng = np.random.RandomState(101010 + p)
     order = rng.permutation(np.asarray(clones))
@@ -93,25 +93,25 @@ def one_replicate(scenario, p, table, n_values, shipped):
 def scenario_job(job):
     """Stream one archive (one replicate in memory at a time) and score the wanted replicates."""
     scenario, replicates, n_values = job
-    shipped = pd.read_csv(FIG3_TABLE)
-    shipped = shipped[shipped.scenario == scenario].set_index("replicate")
+    stored = pd.read_csv(CAUSAL_DIRECTION_TABLE)
+    stored = stored[stored.scenario == scenario].set_index("replicate")
     rows, done = [], set()
     with tarfile.open(os.path.join(ARCHIVES, f"{scenario}.tar.gz"), "r|gz") as tar:
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) not in replicates:
                 continue
             p = int(match.group(1))
             table = pd.read_csv(io.BytesIO(tar.extractfile(member).read()), usecols=["time_step", "clone_id", "replicate"] + GENES)
             table = table[table.time_step.isin([T1, T2])]
-            rows += one_replicate(scenario, p, table, n_values, shipped.loc[p])
+            rows += one_replicate(scenario, p, table, n_values, stored.loc[p])
             done.add(p)
             if done == replicates:
                 break
     missing = sorted(replicates - done)
     if missing:
         raise SystemExit(f"{scenario}: replicates {missing[:5]} not in the archive")
-    print(f"{scenario}: {len(done)} replicates, package cross group = shipped causal_direction_inference table (|diff| <= {TOLERANCE:g})", flush=True)
+    print(f"{scenario}: {len(done)} replicates, package cross group = stored causal_direction_inference table (|diff| <= {TOLERANCE:g})", flush=True)
     return rows
 
 

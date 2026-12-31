@@ -10,6 +10,13 @@
   "clone_singletcode": {"min_umi_cutoff": 4, "umi_cutoff_ratio": 0.0, "umi_dominant_threshold": 50, "umi_diff_threshold": 0},
   "chipatlas_target_dir": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/chipatlas5",
   "chipatlas_experiment_list": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/chipatlas/experimentList.tab",
+  "chipatlas_peak_dir": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/chipatlas_peaks",
+  "chipatlas_from_peaks_dir": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/chipatlas5_from_peaks",
+  "chipatlas_antigens_from_peaks": {"TBXT": "T", "ZUP1": "ZUFSP"},
+  "refseq_genes": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/refgene/refGene.txt.gz",
+  "hgnc": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/hgnc/hgnc_complete_set.txt",
+  "exclusion_list": "{project}/final_figure_data/real_data_analysis_and_melanoma/input_folder/exclusion_list_B.json",
+  "gene_names_to_match": "{project}/final_figure_data/hesc_data_analysis/preprocessing/gene_names_to_match.csv",
   "tf_catalogue": "{project}/final_figure_data/hesc_data_analysis/raw_data/Transcriptomic_Distance/resources/reference/tf_catalogues/Lambert2018_TF_names_v_1.01.txt",
   "chip": {"genome": "hg38", "antigen_class": "TFs and others", "min_score": 100, "min_detection": 0.05, "detection_timepoint": "T15",
            "excluded_targets": ["MALAT1", "NEAT1", "XIST", "FIRRE"], "excluded_prefixes": ["MT-", "MT.", "MTRNR"]}

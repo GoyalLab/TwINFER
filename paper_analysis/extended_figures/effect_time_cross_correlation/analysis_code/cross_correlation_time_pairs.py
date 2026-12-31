@@ -10,7 +10,7 @@ Design   : the cross group of the package (sample_cells_once, split 1 : 1 : 2, s
              rho_dag_xy = Spearman(x at t1, y at t2), rho_dag_yx = Spearman(y at t1, x at t2) over the cross clones,
              z = rho_dag * sqrt(N_cross - 1) (the package's exact re-pairing SD), p = two-sided normal p-value.
            The analytical null matches shuffles (extended_figures/null_distribution_plots).
-Check    : the value at (t1, t2) = (1, 20) must equal the shipped causal_direction_inference table (rho_dag_xy, rho_dag_yx of this replicate); stops otherwise.
+Check    : the value at (t1, t2) = (1, 20) must equal the stored causal_direction_inference table (rho_dag_xy, rho_dag_yx of this replicate); stops otherwise.
 Inputs   : analysis_code/cross_correlation_time_pairs_settings.json (scenarios, replicate).
 Output   : final_figure_data/extended_figures/effect_time_cross_correlation/analysis_data/cross_correlation_time_pairs.csv
            (scenario, replicate, t1, t2, N_cross, rho_dag_xy, rho_dag_yx, z_rho_dag_xy, z_rho_dag_yx, p_xy, p_yx)
@@ -34,9 +34,9 @@ from twinfer.simulation.sample_cells import split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
-FIG3_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
-ARCHIVES = os.path.join(FIG3_DIR, "simulation_data")
-FIG3_TABLE = os.path.join(FIG3_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
+CAUSAL_DIRECTION_DIR = os.path.join(PROJECT, "final_figure_data", "causal_direction_inference")
+ARCHIVES = os.path.join(CAUSAL_DIRECTION_DIR, "simulation_data")
+CAUSAL_DIRECTION_TABLE = os.path.join(CAUSAL_DIRECTION_DIR, "analysis_data", "twin_cross_correlation_z_scores.csv")
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "effect_time_cross_correlation", "analysis_data",
                    "cross_correlation_time_pairs.csv")
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
@@ -56,14 +56,14 @@ def read_replicate(scenario, replicate):
     """Read one replicate (by number) of a scenario from its archive in one pass."""
     with tarfile.open(os.path.join(ARCHIVES, f"{scenario}.tar.gz"), "r|gz") as tar:
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match and int(match.group(1)) == replicate:
                 return pd.read_csv(io.BytesIO(tar.extractfile(member).read()), usecols=["time_step", "clone_id", "replicate"] + GENES)
     raise SystemExit(f"{scenario}: replicate {replicate} not in the archive")
 
 
-def scenario_rows(scenario, replicate, shipped):
-    """Twin cross-correlation z-scores of every pair of time points of one replicate, using the package's cross group (same seeded split as causal_direction_inference); returns the rows, checked against the shipped table."""
+def scenario_rows(scenario, replicate, stored):
+    """Twin cross-correlation z-scores of every pair of time points of one replicate, using the package's cross group (same seeded split as causal_direction_inference); returns the rows, checked against the stored table."""
     table = read_replicate(scenario, replicate)
     times = sorted(table.time_step.unique())
     by_time = {t: g.set_index(["clone_id", "replicate"]) for t, g in table.groupby("time_step")}
@@ -84,19 +84,19 @@ def scenario_rows(scenario, replicate, shipped):
                              p_xy=2 * norm.sf(abs(z_xy)), p_yx=2 * norm.sf(abs(z_yx))))
     check = next(r for r in rows if (r["t1"], r["t2"]) == CHECK_TIMES)
     for c in ("rho_dag_xy", "rho_dag_yx"):
-        if not abs(check[c] - shipped[c]) <= TOLERANCE:
-            raise SystemExit(f"check failed: {scenario} replicate {replicate} {c} at {CHECK_TIMES}: {check[c]} vs shipped {shipped[c]}")
-    print(f"{scenario} replicate {replicate}: {len(rows)} time pairs, N_cross = {n}; (1 h, 20 h) = shipped causal_direction_inference table", flush=True)
+        if not abs(check[c] - stored[c]) <= TOLERANCE:
+            raise SystemExit(f"check failed: {scenario} replicate {replicate} {c} at {CHECK_TIMES}: {check[c]} vs stored {stored[c]}")
+    print(f"{scenario} replicate {replicate}: {len(rows)} time pairs, N_cross = {n}; (1 h, 20 h) = stored causal_direction_inference table", flush=True)
     return rows
 
 
 if __name__ == "__main__":
     settings = json.loads((HERE / "cross_correlation_time_pairs_settings.json").read_text())
-    fig3 = pd.read_csv(FIG3_TABLE)
+    causal_direction = pd.read_csv(CAUSAL_DIRECTION_TABLE)
     rows = []
     for scenario in settings["scenarios"]:
-        shipped = fig3[(fig3.scenario == scenario) & (fig3.replicate == settings["replicate"])].iloc[0]
-        rows += scenario_rows(scenario, settings["replicate"], shipped)
+        stored = causal_direction[(causal_direction.scenario == scenario) & (causal_direction.replicate == settings["replicate"])].iloc[0]
+        rows += scenario_rows(scenario, settings["replicate"], stored)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     pd.DataFrame(rows).to_csv(OUT, index=False)
     print(f"wrote {OUT}: {len(rows)} rows")

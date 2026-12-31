@@ -1,7 +1,7 @@
 """Twin cross-correlation of the four heterogeneity_vs_regulation scenarios with perfect (identical) and binomial division (extended figure: binomial_division).
 
 Figure   : extended_figures / binomial_division (plot_code/plot_binomial_division.py). The three twin z-scores of the same replicates come from the
-           final heterogeneity_vs_regulation analysis (heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py): perfect = the shipped
+           final heterogeneity_vs_regulation analysis (heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py): perfect = the stored
            table, binomial = the same script run with --simulation-dir .../simulation_data_binomial (see the README of this figure).
 Data     : 12,000-clone replicates 0-99, all time points; x = gene_1_mRNA, y = gene_2_mRNA.
              perfect  final_figure_data/heterogeneity_vs_regulation/simulation_data/<config>.tar.gz          (sisters identical at division)
@@ -33,18 +33,18 @@ import numpy as np
 import pandas as pd
 
 from twinfer.inference.analytical_z_scores import average_rank
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 
 HERE = pathlib.Path(__file__).resolve().parent
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
-FIG2 = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
-SOURCES = {"perfect": os.path.join(FIG2, "simulation_data"), "binomial": os.path.join(FIG2, "simulation_data_binomial")}
+HETEROGENEITY = os.path.join(PROJECT, "final_figure_data", "heterogeneity_vs_regulation")
+SOURCES = {"perfect": os.path.join(HETEROGENEITY, "simulation_data"), "binomial": os.path.join(HETEROGENEITY, "simulation_data_binomial")}
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "binomial_division", "analysis_data", "cross_correlation_perfect_binomial.csv")
 # scenario -> archives (one = single state; low, high = two states); index = the heterogeneity_vs_regulation seed index
 SCENARIOS = {"X_Y (single state)": ["X_Y"], "X_to_Y (single state)": ["X_to_Y"],
              "X_Y (two states)": ["X_Y_low_k_on", "X_Y_high_k_on"], "X_to_Y (two states)": ["X_to_Y_low_k_on", "X_to_Y_high_k_on"]}
-FIG2_INDEX = {"X_Y (single state)": 0, "X_to_Y (single state)": 1, "X_Y (two states)": 2, "X_to_Y (two states)": 3}   # heterogeneity_vs_regulation SCENARIOS order
+HETEROGENEITY_INDEX = {"X_Y (single state)": 0, "X_to_Y (single state)": 1, "X_Y (two states)": 2, "X_to_Y (two states)": 3}   # heterogeneity_vs_regulation SCENARIOS order
 GENES = ["gene_1_mRNA", "gene_2_mRNA"]
 COLUMNS = ["time_step", "clone_id", "replicate"] + GENES
 T1, T2 = 1, 20
@@ -64,7 +64,7 @@ def replicates_of(path, wanted):
     """Yield (replicate, table at T1 and T2) in archive order, one member in memory at a time."""
     with tarfile.open(path, "r|gz") as tar:
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) not in wanted:
                 continue
             table = pd.read_csv(io.BytesIO(tar.extractfile(member).read()), usecols=COLUMNS)
@@ -105,7 +105,7 @@ def job(args):
         if len(ks) != 1:
             raise SystemExit(f"{division} {scenario}: archives out of step {ks}")
         k = ks.pop()
-        table = parts[0][1] if len(parts) == 1 else two_state_table(parts[0][1], parts[1][1], k, FIG2_INDEX[scenario])
+        table = parts[0][1] if len(parts) == 1 else two_state_table(parts[0][1], parts[1][1], k, HETEROGENEITY_INDEX[scenario])
         n, xy, yx = cross_correlations(table, k)
         if k == min(wanted):                                       # check against the package
             cells = sample_cells_once(table, [T1, T2], split=SPLIT, seed=101010 + k)              # every cell measured once

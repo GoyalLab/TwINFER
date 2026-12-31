@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Direction test of every pair that needs one: the TF pairs and the stand-in pairs that pass Stage I with h > 0 in both genes.
 
-Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over the M clones measured at both times.
+Rule     : z, z' = standardised clone means of the ranks at 0 h, at 15 h over the M clones measured at both times; ranks within the cells of these clones.
            rho_dag(x -> y) = mean z(x) z'(y);   L = mean e z'(y), e = z(x) - k z(y), k = rho_s(x, y) / h(y) at 0 h (twin cells).
            p(rho_dag): two-sided, re-pairing of the 0 h and 15 h clones (20,000 shuffles; pairs with a count <= 10 get 200,000 more).
            p(L): larger of the re-pairing p (k fixed) and the normal p with var(L) = var(e) var(z') / (M - 1) + rho_dag(y -> y)^2 var(k),
@@ -42,14 +42,14 @@ def direction_test(d, pairs):
     X = {t: d.X[t][:, d.u[genes].values] for t in ("T0", "T15")}
     M = len(d.cross); Z = {}
     for t in ("T0", "T15"):                                           # clone means of the cell-weighted ranks (every clone weighs 1)
-        cl = d.clone[t]; w = 1 / pd.Series(cl).map(pd.Series(cl).value_counts()).values
-        ci = pd.Series(np.arange(M), index=d.cross).reindex(cl).values; keep = ~np.isnan(ci); ci = ci[keep].astype(int)
-        G = np.zeros((M, keep.sum())); G[ci, np.arange(keep.sum())] = 1; G /= G.sum(1, keepdims=True)
+        ci = pd.Series(np.arange(M), index=d.cross).reindex(d.clone[t]).values; keep = ~np.isnan(ci); ci = ci[keep].astype(int)
+        w = 1 / np.bincount(ci, minlength=M)[ci]; Xc = X[t][keep]
+        G = np.zeros((M, len(ci))); G[ci, np.arange(len(ci))] = 1; G /= G.sum(1, keepdims=True)
         m1, m2 = np.empty((M, len(genes))), np.empty((M, len(genes)))
         for q in range(len(genes)):
-            rank = weighted_ranks(X[t][:, q].astype(float), w).astype(np.float32).astype(float)[keep]
+            rank = weighted_ranks(Xc[:, q].astype(float), w)
             m1[:, q], m2[:, q] = G @ rank, G @ (rank * rank)
-        Z[t] = (m1 - m1.mean(0)) / np.sqrt(m2.mean(0) - m1.mean(0) ** 2)
+        with np.errstate(divide="ignore", invalid="ignore"): Z[t] = (m1 - m1.mean(0)) / np.sqrt(m2.mean(0) - m1.mean(0) ** 2)
     Z0, Z1 = Z["T0"], Z["T15"]
     xi, yi = u[pairs.x].values, u[pairs.y].values
     xa, ya = np.unique(xi), np.unique(yi); px, py = np.searchsorted(xa, xi), np.searchsorted(ya, yi)

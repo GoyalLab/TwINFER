@@ -31,7 +31,7 @@ final_figure_data/extended_figures/effect_time_twin_correlation/plot_data/twin_c
 (scenario, statistic, time_step, median, q25, q75, n_replicates)
 ```
 
-* **Usage**: python3 plot_twin_correlations_over_time.py
+* **Usage**: $TWINFER_PYTHON plot_twin_correlations_over_time.py
 
 ## Run
 
@@ -39,8 +39,8 @@ final_figure_data/extended_figures/effect_time_twin_correlation/plot_data/twin_c
 source env.sh                                 # from the repository root
 E=paper_analysis/extended_figures/effect_time_twin_correlation
 # edit analysis_code/twin_correlations_over_time_settings.json first (replicates, n_twins, processes); about 10-15 min with 3 processes
-python3 $E/analysis_code/twin_correlations_over_time.py
-python3 $E/plot_code/plot_twin_correlations_over_time.py
+$TWINFER_PYTHON $E/analysis_code/twin_correlations_over_time.py
+$TWINFER_PYTHON $E/plot_code/plot_twin_correlations_over_time.py
 ```
 
 At 20 h the analysis reproduces the stored heterogeneity_vs_regulation z-score table and stops otherwise.

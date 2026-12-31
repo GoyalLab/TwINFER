@@ -19,7 +19,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from twin_cross_correlation_z_scores import SCENARIOS, GENES
 from twin_cross_correlation_z_scores import load_replicates  # reader of the 12,000-clone replicates
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once
 # %% Settings
 VARIANCE = "exact"  # --variance; set in main(), inherited by the workers

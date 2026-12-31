@@ -36,8 +36,8 @@ bash environments/build_beeline_envs.sh                    # once
 Put the paths of the environments and of the data in `settings.json`. Then
 
 ```bash
-python3 run_other_methods.py settings.json list             # show the tasks
-python3 run_other_methods.py settings.json 0                # run the first one
+$TWINFER_PYTHON run_other_methods.py settings.json list             # show the tasks
+$TWINFER_PYTHON run_other_methods.py settings.json 0                # run the first one
 ```
 
 with the python named `beeline_python` in the settings, or submit all tasks as described in `run_other_methods.sbatch`. Finished results are skipped, so a stopped task can be submitted again. A method that fails is named at the end of the log.

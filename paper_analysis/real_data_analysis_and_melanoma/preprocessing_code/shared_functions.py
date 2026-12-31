@@ -1,6 +1,6 @@
 """Functions used by the preprocessing scripts of several datasets: loading 10x counts, calling clones with singletCode, filtering cells.
 
-Used by : melanoma_treated_untreated, breast_cancer, mouse_LSK_larry, mouse_LSK_celltag, t_cell, and hesc_data_analysis/preprocessing_code.
+Used by : melanoma_FM01_FM06, breast_cancer_Watermelon, mouse_LSK_LARRY, mouse_LSK_CellTag, t_cell_Michaels, and hesc_data_analysis/preprocessing_code.
 singletCode is imported inside the functions that need it, because the CellTag environment does not have it.
 """
 # %% Imports

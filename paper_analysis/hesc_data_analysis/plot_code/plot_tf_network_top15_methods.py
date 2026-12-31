@@ -25,7 +25,7 @@ CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hesc
 OUTDIR = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/hesc_data_analysis"; OUTDIR.mkdir(parents=True, exist_ok=True)
 for f in glob.glob(str(HERE.parents[3] / "package/twinfer/plotting/assets/fonts/Arial*.ttf")): font_manager.fontManager.addfont(f)
 plt.rcParams.update({"svg.fonttype": "none", "pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm"})
-ORDER = ["HAND1", "MSX1", "LHX1", "TBX3", "MESP1", "ZEB2", "TCF4", "HES1", "SOX17", "PRDM1", "FOXA2", "GATA6", "MESP2", "POU5F1", "IRX3"]   # clockwise from the top
+ORDER = ["HAND1", "MSX1", "LHX1", "TBX3", "MESP1", "ZEB2", "TCF4", "MSX2", "SOX17", "PRDM1", "FOXA2", "GATA6", "MESP2", "POU5F1", "IRX3"]   # clockwise from the top
 SPACING = dict(terminal_spread=1.4, terminal_angle_tolerance=2.4, reciprocal_separation=0.6, reciprocal_curve=0.3)
 PW, GAP, LH, HEAD = 260, 20, 92, 1.35         # panel width, gap and legend height in pt; arrow / bar head size
 

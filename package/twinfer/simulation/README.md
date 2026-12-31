@@ -18,7 +18,7 @@ For the command line, the parameter sheet also needs two columns: `pair_id` (num
 
 Examples of both are in [`simulation_example_input_data/`](../../../simulation_example_input_data/).
 
-**Output**: a table with one row per cell and time point: `cell_id`, `time_step` (hours after division), `<gene>_mRNA`, `<gene>_protein`, `replicate` (1 or 2 = which sister), `clone_id` (the twin pair). This is the input of `twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer` for one time point; for two time points, pass it through `sample_cells_once` first. An example is in [`simulation_example_output_data/`](../../../simulation_example_output_data/).
+**Output**: a table with one row per cell and time point: `cell_id`, `time_step` (hours after division), `<gene>_mRNA`, `<gene>_protein`, `replicate` (1 or 2 = which sister), `clone_id` (the twin pair). This is the input of `twinfer.inference.coexpression_decomposition_z_scores.infer_with_twinfer` for one time point; for two time points, pass it through `sample_cells_once` first. An example is in [`simulation_example_output_data/`](../../../simulation_example_output_data/).
 
 ## Pulse and oscillation variants
 

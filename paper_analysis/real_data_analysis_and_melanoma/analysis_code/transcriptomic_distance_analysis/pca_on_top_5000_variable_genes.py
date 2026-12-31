@@ -46,7 +46,7 @@ def run(name):
     a.var_names = pd.Index(genes).astype(str)
     a.var_names_make_unique()
     a.obs_names = pd.Index(cells).astype(str)
-    if name == "SpaceBar":
+    if name == "melanoma_xenograft_SpaceBar":
         # smFISH-like targeted panel: raw numbers as is - no gene filter, no normalization, no log1p, no HVG selection, no scaling; PCA on all panel genes
         note += "; raw counts as is (smFISH-like): no normalization, log1p, HVG selection or scaling; PCA on all panel genes"
         hv = a.var_names.to_list()
@@ -57,8 +57,8 @@ def run(name):
         if np.allclose(d, np.round(d)):
             sc.pp.normalize_total(a, target_sum=1e4)
             sc.pp.log1p(a)
-        else:  # the available matrix is already normalized (e.g. CellTag3): use as is
-            note += "; X is NOT integer counts -> used as shipped (no normalize/log1p)"
+        else:  # the available matrix is already normalized (e.g. CellTag): use as is
+            note += "; X is NOT integer counts -> used as stored (no normalize/log1p)"
         sc.pp.highly_variable_genes(a, n_top_genes=min(N_HVG, a.n_vars - 1), flavor="seurat")
         hv = a.var_names[a.var["highly_variable"]].to_list()
         b = a[:, hv].copy()

@@ -15,7 +15,7 @@ For a pair of genes X and Y measured in N twin pairs, TwINFER decomposes the cor
 | `z_rho_s` | the twin-shared part: X in one sister against Y in the other sister |
 | `z_rho_Delta` | the correlation of the twin differences of X and Y |
 
-For a more detailed description and derivation of these scores, please read [`covariance_decomposition_derivation.ipynb`](/docs/covariance_decomposition_derivation.ipynb).
+For a more detailed description and derivation of these scores, please read [`coexpression_decomposition_derivation.ipynb`](/docs/coexpression_decomposition_derivation.ipynb).
 
 Each gene pair is then assigned an inference scenario:
 
@@ -30,7 +30,7 @@ The z-scores are tested in this order: `z_rho`, then `z_rho_s`, then `z_rho_Delt
 
 When twins are measured at two time points, the twin cross-correlation between twins (X in one sister earlier against Y in the other sister later, and the reverse) gives the direction of regulation.
 
-The same statistics can be extended to lineage-tracing data with clones of any size, including singletons by assigning equal weights to all clones.
+The same statistics work for lineage-tracing data with clones of two or more cells; every clone has the same weight. Clones with a single cell are left out by default. `include_singletons=True` also uses them, for the co-expression `z_rho` and the twin cross-correlation.
 
 ## Installation
 
@@ -57,7 +57,7 @@ python -c "import twinfer; print(twinfer.__file__)"
 
 ```python
 import pandas as pd
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.plotting.network_plots import network_from_scenarios, plot_grn
 from twinfer.simulation.sample_cells import sample_cells_once
 
@@ -90,7 +90,7 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 |---|---|---|
 | [`simulation_twin_data.ipynb`](tutorials/simulation_twin_data.ipynb) | Simulating twin cells from a connectivity matrix: input files, settings, running the simulation, the output and the steady-state check | `simulation_example_input_data/` |
 | [`simulating_real_networks.ipynb`](tutorials/simulating_real_networks.ipynb) | Simulating twin cells from a network given as Boolean rules (`and`, `or`, `not`); the 5-gene mCAD network is run | `simulation_example_input_data/` |
-| [`inference_simulation_one_time_point.ipynb`](tutorials/inference_simulation_one_time_point.ipynb) | Twins measured at one time point: the three z-scores and the covariance decomposition, the inference scenarios, the effect of the number of twin pairs, network plots | example simulation (gene 1 → gene 2, 6,000 twin pairs) |
+| [`inference_simulation_one_time_point.ipynb`](tutorials/inference_simulation_one_time_point.ipynb) | Twins measured at one time point: the three z-scores and the co-expression decomposition, the inference scenarios, the effect of the number of twin pairs, network plots | example simulation (gene 1 → gene 2, 6,000 twin pairs) |
 | [`inference_simulation_two_time_points.ipynb`](tutorials/inference_simulation_two_time_points.ipynb) | Twins measured at two time points (1 and 20 hours, as in the paper): twin cross-correlation and the direction of regulation, which pairs to test, ranked lists, directed networks | the same simulation |
 | [`inference_real_data_lineage_tracing.ipynb`](tutorials/inference_real_data_lineage_tracing.ipynb) | Real lineage-tracing data: from an AnnData object with clone labels to the input table, Benjamini-Hochberg-corrected scores, inference scenarios, ranked gene pairs, networks, several samples. The dataset-dependent choices are marked, with what is done for the example | LARRY (Weinreb et al., *Science* 2020), mouse haematopoiesis, days 2, 4, 6 (`real_data/`) |
 | [`convert_10x_to_twinfer_input.ipynb`](tutorials/convert_10x_to_twinfer_input.ipynb) | From 10x output and a barcode / clone table to the input table (template) | your own 10x data |
@@ -99,7 +99,7 @@ The [`tutorials/`](tutorials/) run with the data in this repository:
 
 | Folder | Contents |
 |---|---|
-| [`package/`](package/) | the `twinfer` package: stochastic simulation of gene regulatory networks (`simulation`), the covariance decomposition and inference (`inference`), network plots (`plotting`) |
+| [`package/`](package/) | the `twinfer` package: stochastic simulation of gene regulatory networks (`simulation`), the co-expression decomposition and inference (`inference`), network plots (`plotting`) |
 | [`tutorials/`](tutorials/) | worked examples |
 | [`paper_analysis/`](paper_analysis/) | the code behind each figure of the paper (simulation, analysis and plot scripts), one folder per figure |
 | `simulation_example_input_data/` | connectivity matrices and a parameter sheet for example simulations |
@@ -112,4 +112,4 @@ If you use TwINFER, please cite the preprint: bioRxiv [10.64898/2026.02.22.70723
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+TwINFER is released under the MIT licence, see [LICENSE](LICENSE). This does not cover the third-party code in this repository, which keeps its own terms: the copy of BEELINE in `paper_analysis/benchmarks/beeline/beeline_core/` is under GPL-3.0. All third-party code and data are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

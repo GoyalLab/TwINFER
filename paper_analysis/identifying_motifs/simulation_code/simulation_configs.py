@@ -1,6 +1,6 @@
 """Settings of the three triplet motifs of the identifying_motifs figure (Figure 2).
 
-Used by: simulate_systems.py, which sets the number of clones per replicate (12,000) and the output folder.
+Used by: simulate_replicates.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs` returns the three configurations (index = configuration number):
               0 fan_out            1 -> 2, 1 -> 3                     connectivity_matrix_fan_out.txt
               1 feed_forward       1 -> 2, 1 -> 3, 2 -> 3             connectivity_matrix_feed_forward.txt
@@ -36,7 +36,7 @@ def get_base_configs(path_to_input, path_to_output, num_cores_available, n_cells
             "param_csv": f"{path_to_input}/median_parameter.csv",         # Parameters of all genes and interaction terms
             "rows_to_use": [[0] * 3],                                     # Row of median_parameter.csv for genes 1, 2 and 3
             "output_folder": f"{path_to_output}",                         # Output folder
-            "log_file": f"{path_to_output}/figure_4.log",                 # Log file
+            "log_file": f"{path_to_output}/motifs.log",                 # Log file
             "log_pi_on": False,
             "type": name,                                                 # Motif name (part of the file name)
             "multiple_interaction_type": "additive",

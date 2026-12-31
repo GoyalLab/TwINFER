@@ -11,9 +11,9 @@ Simulate a population of twin cells with a known gene regulatory network, using 
 
 ## Inference on simulated twins
 
-Score gene pairs of the example simulation (gene 1 activates gene 2, 6,000 twin pairs) with {func}`~twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer`.
+Score gene pairs of the example simulation (gene 1 activates gene 2, 6,000 twin pairs) with {func}`~twinfer.inference.coexpression_decomposition_z_scores.infer_with_twinfer`.
 
-- [One time point](inference_simulation_one_time_point.ipynb): the three z-scores and the covariance decomposition, the inference scenarios, the effect of the number of twin pairs, network plots.
+- [One time point](inference_simulation_one_time_point.ipynb): the three z-scores and the co-expression decomposition, the inference scenarios, the effect of the number of twin pairs, network plots.
 - [Two time points](inference_simulation_two_time_points.ipynb): twins measured at 1 and 20 hours, twin cross-correlation and the direction of regulation, which pairs to test, ranked lists, directed networks.
 
 ## Real data

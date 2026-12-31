@@ -8,11 +8,6 @@ __pycache__/
 *.out
 *.err
 *.log
-_snapshots/
-_rescued/
-
-# script backups
-*.bak*
 
 # python build artefacts
 *.egg-info/

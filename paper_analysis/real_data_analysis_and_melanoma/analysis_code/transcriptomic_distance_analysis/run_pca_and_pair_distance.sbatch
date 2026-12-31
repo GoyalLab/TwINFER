@@ -8,7 +8,7 @@
 #SBATCH --array=0-7
 #SBATCH --job-name=real_data_distance
 # Figure 4 (real_data_analysis_and_melanoma), transcriptomic distance analysis: 5,000-HVG PCA (50 PCs) and clonal / random pair distances
-# for ONE dataset per array task (the 9 datasets below; PeTrace E9.5 needs the large-memory job run_pca_and_pair_distance_petrace_E9.5.sbatch).
+# for ONE dataset per array task (the 9 datasets below; PEtracer E9.5 needs the large-memory job run_pca_and_pair_distance_petracer_E9.5.sbatch).
 # Output: analysis_data/transcriptomic_distance_analysis/{pca5k,pair_distance}/ ; afterwards run build_distance_plot_data.py and plot_code/plot_transcriptomic_distance.py.
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 # --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
@@ -18,7 +18,7 @@ if [ -n "${SLURM_JOB_ID:-}" ]; then
     LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
     exec > "$LOG.out" 2> "$LOG.err"
 fi
-DATASETS=(FM01 FM06 Watermelon_naive LARRY CellTag3 DTT_mouse Michaels_T1T2 SpaceBar)
+DATASETS=(melanoma_treated_FM01 melanoma_untreated_FM06 breast_cancer_Watermelon_naive mouse_LSK_LARRY mouse_LSK_CellTag mouse_embryo_DTT t_cell_Michaels melanoma_xenograft_SpaceBar)
 DS=${DATASETS[$SLURM_ARRAY_TASK_ID]}
 : "${TWINFER_PROJECT_ROOT:?export TWINFER_PROJECT_ROOT (or source env.sh) first}"
 export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 MKL_NUM_THREADS=4

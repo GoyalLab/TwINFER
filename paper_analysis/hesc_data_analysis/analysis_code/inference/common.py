@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("TWINFER_PROJECT_ROOT", HERE.parents[5]))
 sys.path.insert(0, str(HERE.parents[3] / "package"))        # REMINDER: replace with the pip-installed twinfer at release
 sys.path.insert(0, str(HERE.parents[1] / "preprocessing_code"))
-from twinfer.inference.covariance_decomposition_z_scores import clone_twin_stats_matrix
+from twinfer.inference.coexpression_decomposition_z_scores import clone_twin_stats_matrix
 import settings as pre
 
 DATA = ROOT / "final_figure_data/hesc_data_analysis"
@@ -22,20 +22,25 @@ OUT = DATA / "analysis_data/inference"
 PRE = DATA / "preprocessing"
 CFG = json.loads((HERE / "settings.json").read_text())
 MIN_DETECTION = CFG["min_detection"]
-Z_STAGE1 = CFG["stage1_z"]
-TWINS = functools.partial(clone_twin_stats_matrix, variance="normal_approximation", include_singletons=False)    # twin cells only (heritability, rho_s)
-ALL_CELLS = functools.partial(clone_twin_stats_matrix, variance="normal_approximation", include_singletons=True)  # every cell with a clone (Stage I)
+TWINS = functools.partial(clone_twin_stats_matrix, variance="normal_approximation", include_singletons=False)    # clones with at least two cells at the time point
 
 
 # %% Functions
 def tf_names():
-    """Upper-case names of the TFs of the Lambert catalogue."""
-    return {l.strip().upper() for l in open(pre.path("tf_catalogue")) if l.strip()}
+    """Upper-case names of the TFs of the Lambert catalogue, also under the names the data uses for them (gene_names_to_match.csv)."""
+    other = pd.read_csv(pre.path("gene_names_to_match"))
+    return {l.strip().upper() for l in open(pre.path("tf_catalogue")) if l.strip()} | set(other.gene[other.use == "TF"])
+
+
+def stage1_cutoff(folder):
+    """Smallest |z_rho| at 15 h that is significant after Benjamini-Hochberg over the ChIP TF-target pairs (written by tf_pairs.py)."""
+    return float(pd.read_csv(folder / "stage1_cutoff.csv").z_rho_cutoff.iloc[0])
 
 
 def excluded_genes():
-    """Genes on the exclusion list (union of all categories)."""
-    return set(json.load(open(ROOT / CFG["exclusion_list"]))["_union_all"])
+    """Genes on the exclusion list (union of all categories), also under the names the data uses for them (gene_names_to_match.csv)."""
+    other = pd.read_csv(pre.path("gene_names_to_match"))
+    return set(json.load(open(ROOT / CFG["exclusion_list"]))["_union_all"]) | set(other.gene[other.use == "excluded gene"])
 
 
 class Data:

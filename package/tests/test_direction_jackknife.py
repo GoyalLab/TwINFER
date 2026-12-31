@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import rankdata
 
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.inference.numerical_z_scores import twin_cross_correlation_jackknife_twin_pairs, benchmark_twin_cross_correlation_scores, twin_cross_correlation_jackknife
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
 
@@ -79,7 +79,7 @@ class TestDirectionJackknife(unittest.TestCase):
         self.verify(twin_cross_correlation_jackknife_twin_pairs(*args, include_singletons=True), direct(*args, singleton=True))
 
     def test_scan_with_and_without_broken_pairs(self):
-        file = PAPER_ANALYSIS/"parameter_scan/analysis_code/twin_covariance_decomposition_z_scores.py"
+        file = PAPER_ANALYSIS/"parameter_scan/analysis_code/twin_coexpression_decomposition_z_scores.py"
         scan = runpy.run_path(str(file))["direction_stats"]
         g = scan.__globals__
         rng = np.random.default_rng(36)

@@ -998,7 +998,7 @@ def plot_grn(
     -----
     `network_from_scenarios` builds the matrix, edge_styles,
     undirected_edges and edge_colors from the output of
-    twinfer.inference.covariance_decomposition_z_scores.infer_with_twinfer.
+    twinfer.inference.coexpression_decomposition_z_scores.infer_with_twinfer.
     """
     matrix = np.asarray(
         matrix,

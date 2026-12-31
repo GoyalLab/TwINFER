@@ -1,6 +1,6 @@
 # `twinfer`
 
-The TwINFER Python package: stochastic simulation of gene regulatory networks with twin (sister-cell) pairs, the covariance decomposition that separates regulation from cell-state heterogeneity, and network plots. The figure code in `paper_analysis/` and the `tutorials/` import from this package; the package never imports from them.
+The TwINFER Python package: stochastic simulation of gene regulatory networks with twin (sister-cell) pairs, the co-expression decomposition that separates regulation from cell-state heterogeneity, and network plots. The figure code in `paper_analysis/` and the `tutorials/` import from this package; the package never imports from them.
 
 ## Installation
 
@@ -14,7 +14,7 @@ pip install -e package/
 
 ## Modules
 
-### `twinfer.inference.covariance_decomposition_z_scores`: inference
+### `twinfer.inference.coexpression_decomposition_z_scores`: inference
 
 | Function | Does |
 |---|---|

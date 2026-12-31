@@ -1,14 +1,14 @@
 {
   "_comment": [
     "Paths may contain environment variables such as $TWINFER_PROJECT_ROOT (set by env.sh).",
-    "Settings of the Figure 2 simulations (simulate_systems.py). This is the only file to edit; the model settings of the three",
+    "Settings of the Figure 2 simulations (simulate_replicates.py). This is the only file to edit; the model settings of the three",
     "motifs are in simulation_configs.py.",
     "input_dir        : connectivity matrices and median_parameter.csv (simulation_example_input_data/ of this repository).",
     "output_dir       : new folder for <motif>.tar.gz (the analysis reads final_figure_data/identifying_motifs/simulation_data/).",
     "n_cells          : clones per replicate (12,000 in the figure).",
     "n_replicates        : replicates per motif (100 in the figure).",
     "replicates_per_task : replicates simulated by one SLURM array task. Tasks = 3 motifs x ceil(n_replicates / replicates_per_task):",
-    "                   with 100 / 3 that is 3 x 34 = 102 tasks, --array=0-101 in run_simulate_systems.sbatch.",
+    "                   with 100 / 3 that is 3 x 34 = 102 tasks, --array=0-101 in run_simulate_replicates.sbatch.",
     "workers, cores_per_worker : replicates run at the same time in one task, numba threads each; workers x cores_per_worker = --cpus-per-task.",
     "                   One 12,000-clone replicate needs about 15 GB of memory (6,000 h burn-in), so keep workers x 16 GB below --mem."
   ],

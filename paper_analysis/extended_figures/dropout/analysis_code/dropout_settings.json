@@ -1,5 +1,5 @@
 {
-  "_comment": "Settings of score_dropout.py: Chan et al. dropout on the heterogeneity_vs_regulation and causal_direction_inference simulations (q = 0 is the identity check against the shipped tables).",
+  "_comment": "Settings of score_dropout.py: Chan et al. dropout on the heterogeneity_vs_regulation and causal_direction_inference simulations (q = 0 is the identity check against the stored tables).",
   "figures": [
     2,
     3

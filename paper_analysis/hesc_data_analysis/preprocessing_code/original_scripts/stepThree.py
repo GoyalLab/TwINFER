@@ -2,19 +2,11 @@
 #==================================================================================================
 # stepThree (POOLED) -- starcode error-correction across ALL samples jointly
 #
-# WHAT CHANGED vs the original stepThree.py
-#   1. POOLED clustering. All samples' barcodes are concatenated into ONE input per
-#      barcode-length, starcode is run ONCE on the pooled set, and every read across every
-#      sample is assigned the SAME global centroid. This guarantees a shared barcode
-#      vocabulary so a clone present in >1 sample gets an identical string in each -- which
-#      is required for a correct cross-sample overlap / lineage comparison. (Per-sample
-#      clustering lets the representative sequence drift between samples and silently
-#      undercounts overlap on an exact-string join.)
-#   2. starcode is now RUN INTERNALLY (via subprocess). The original consumed
-#      externally-generated starcode outputs; that cannot work for pooling because the
-#      cluster indices must line up with the pooled read order. Running it here keeps the
-#      indices aligned by construction.
-#   3. BC50 now has d2, d4, d6, d7 AND d8 (a distance sweep). BC40/BC30 columns are preserved.
+# Method
+#   1. The barcodes of all samples are clustered together, once per barcode length. A clone found in several
+#      samples therefore has the same barcode in each of them, as the comparison between samples requires.
+#   2. This script runs starcode itself, so that the cluster indices match the order of the pooled reads.
+#   3. BC50 is clustered at the distances 2, 4, 6, 7 and 8. BC40 and BC30 are also written.
 #
 # Requires starcode built once:
 #     git clone https://github.com/gui11aume/starcode && make -C starcode

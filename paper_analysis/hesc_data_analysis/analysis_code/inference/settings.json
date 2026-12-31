@@ -1,7 +1,7 @@
 {
-  "_comment": "Settings of the inference scripts. stage1_z: fixed Stage I cut on |z_rho| at 15 h (from a Benjamini-Hochberg correction, FDR 0.05, over the ChIP TF-target pairs of the first edge list).",
+  "_comment": "Settings of the inference scripts. stage1_fdr: Benjamini-Hochberg level of Stage I (z_rho at 15 h) over the ChIP TF-target pairs.",
   "min_detection": 0.05,
-  "stage1_z": 3.052219484441948,
+  "stage1_fdr": 0.05,
   "exclusion_list": "final_figure_data/real_data_analysis_and_melanoma/input_folder/exclusion_list_B.json",
   "standin_excluded_prefixes": ["MT-"],
   "standin_excluded_genes": ["MALAT1", "XACT", "NEAT1", "XIST", "TSIX", "RPL23AP7"],

@@ -6,7 +6,7 @@ Pool     : universe genes that are no TF, not on exclusion list B, and not MT-, 
 Per TF   : removed from the pool: t itself and t's Stage I targets; if h0(t) > 0 only genes with h0 > 0 (TwINFER needs h > 0), else only genes with h0 <= 0.
            The K = 30 nearest genes by Euclidean distance on pool-standardised log mean expression at 0 h and 15 h, detection at 0 h and 15 h,
            change of log mean (15 h - 0 h), and log1p(number of t's Stage I targets that pass Stage I with the gene). Heritability is not matched.
-Pairs    : s -> each Stage I target of t that passes Stage I with s.
+Pairs    : s -> each Stage I target of t that passes Stage I with s (twin cells at 15 h, |z_rho| cutoff of tf_pairs.py).
 Draws    : 1,000 draws, one stand-in per TF (TFs with h0 > 0 that have a ChIP edge with h0 > 0 in both genes), each gene once per draw when possible.
 Inputs   : tf_pairs.py outputs, preprocessing/, h5ad.
 Outputs  : analysis_data/inference/standins/{candidates.csv, standin_pairs.csv.gz, draws.csv.gz}
@@ -15,7 +15,7 @@ Usage    : python3 standins.py [--edges FILE] [--pairs FOLDER of tf_pairs.py] [-
 import argparse, time
 from pathlib import Path
 import numpy as np, pandas as pd
-from common import ALL_CELLS, CFG, OUT, PRE, Z_STAGE1, Data, excluded_genes, tf_names
+from common import CFG, OUT, PRE, TWINS, Data, excluded_genes, stage1_cutoff, tf_names
 
 # %% Settings
 FEATURES = ["lmean0", "lmean15", "det0", "det15", "change"]
@@ -37,8 +37,8 @@ class Stage1Matrix:
         rho = np.empty((len(self.pool), len(new)), np.float32); z = np.empty_like(rho); t0 = time.time()
         columns = self.d.u[new].values
         for a in range(0, len(self.pool), 25):
-            s = ALL_CELLS(self.d.X["T15"][:, self.d.u[self.pool[a:a + 25]].values].astype(float), self.d.X["T15"][:, columns].astype(float),
-                          self.d.clone["T15"], chunk_y=1000, keys=["rho", "z_rho"])
+            s = TWINS(self.d.X["T15"][:, self.d.u[self.pool[a:a + 25]].values].astype(float), self.d.X["T15"][:, columns].astype(float),
+                      self.d.clone["T15"], chunk_y=1000, keys=["rho", "z_rho"])
             rho[a:a + 25], z[a:a + 25] = s["rho"], s["z_rho"]
             if a % 1000 == 0: print(f"  Stage I matrix {a}/{len(self.pool)} x {len(new)} ({time.time() - t0:.0f} s)", flush=True)
         self.rho, self.z, self.cols = np.hstack([self.rho, rho]), np.hstack([self.z, z]), np.r_[self.cols, new]
@@ -47,8 +47,8 @@ class Stage1Matrix:
             if g in position.index: self.z[i, position[g]] = 0; self.rho[i, position[g]] = 0          # no self pair
 
 
-def build(d, matrix, edges, tf_pairs, h):
-    """Stand-in candidates for every TF of the ChIP list (the K nearest non-TF genes by matched expression features) and their Stage I pairs; returns (candidates, pairs)."""
+def build(d, matrix, edges, tf_pairs, h, cutoff):
+    """Stand-in candidates for every TF of the ChIP list (the K nearest non-TF genes by matched expression features) and their Stage I pairs (|z_rho| >= ``cutoff``); returns (candidates, pairs)."""
     pool = matrix.pool
     own = tf_pairs.groupby("x").y.apply(set).to_dict()
     chip = edges.groupby("x").y.apply(set).to_dict()
@@ -56,7 +56,7 @@ def build(d, matrix, edges, tf_pairs, h):
     targets = np.array(sorted(set().union(*[own.get(t, set()) for t in tfs])), dtype=object)
     matrix.add(np.r_[targets, np.array(tfs, dtype=object)])
     column = pd.Series(np.arange(len(matrix.cols)), index=matrix.cols)
-    passes = np.abs(matrix.z) >= Z_STAGE1 - 1e-9
+    passes = np.abs(matrix.z) >= cutoff - 1e-9
     log_mean = {t: np.log1p(d.X[t].mean(0)) for t in ("T0", "T15")}
     F = pd.DataFrame({"lmean0": log_mean["T0"], "lmean15": log_mean["T15"], "det0": d.detection["T0"].values, "det15": d.detection["T15"].values,
                       "change": log_mean["T15"] - log_mean["T0"]}, index=d.genes)
@@ -104,7 +104,7 @@ def run(d, matrix, edge_file, pair_folder, out):
     h = pd.read_csv(pair_folder / "gene_heritability.csv", index_col="gene")
     tf_pairs = pd.read_csv(pair_folder / "tf_stage1_pairs.csv.gz")
     edges = d.edges(edge_file)
-    candidates, pairs = build(d, matrix, edges, tf_pairs, h)
+    candidates, pairs = build(d, matrix, edges, tf_pairs, h, stage1_cutoff(pair_folder))
     draws = draw_table(edges, h, candidates)
     out.mkdir(parents=True, exist_ok=True)
     candidates.to_csv(out / "candidates.csv", index=False); pairs.to_csv(out / "standin_pairs.csv.gz", index=False); draws.to_csv(out / "draws.csv.gz", index=False)

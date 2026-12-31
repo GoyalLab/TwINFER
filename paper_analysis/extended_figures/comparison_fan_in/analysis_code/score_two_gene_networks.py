@@ -19,7 +19,7 @@ import pandas as pd
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "causal_direction_inference" / "analysis_code"))
 from twin_cross_correlation_z_scores import GENES, load_replicates
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once
 
 NETWORKS, TIME_POINTS, SPLIT = ["X_to_Y", "X_and_Y"], [1, 20], (1, 1, 2)

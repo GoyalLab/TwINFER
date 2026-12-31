@@ -15,8 +15,8 @@ Produces : final_plots/extended_figures/dropout/
            dashed grey lines at +-1.96.
 Dropout  : per gene and per dataset of MEASURED cells (heterogeneity_vs_regulation: the 2N cells of the scored twin pairs; causal_direction_inference: the 12,000 cells measured at
            each time point), the cells in the lowest q-th percentile are set to 0 with probability q (analysis_code/score_dropout.py;
-           q = 0 reproduces the shipped tables).
-Inputs   : final_figure_data/extended_figures/dropout/analysis_data/{fig2_dropout.csv, fig3_dropout.csv}
+           q = 0 reproduces the stored tables).
+Inputs   : final_figure_data/extended_figures/dropout/analysis_data/{heterogeneity_dropout.csv, causal_direction_dropout.csv}
 Plot data: final_figure_data/extended_figures/dropout/plot_data/dropout_plot_data.csv (statistic, q, scenario, replicate, value): every plotted value.
 Style    : Illustrator-editable (Arial, cm math, fonttype 42, no clips/masks, transparent PDF), 8 pt axis text, 6 pt legend, 0.5 pt lines,
            unfilled boxes, outliers as small open circles (as plot_code/plot_binomial_division.py of extended_figures/binomial_division).
@@ -41,16 +41,16 @@ plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "non
 
 PROJECT = os.environ.get("TWINFER_PROJECT_ROOT", str(HERE.parents[5]))
 DATA = os.path.join(PROJECT, "final_figure_data", "extended_figures", "dropout")
-FIG2_TABLE = os.path.join(DATA, "analysis_data", "fig2_dropout.csv")
-FIG3_TABLE = os.path.join(DATA, "analysis_data", "fig3_dropout.csv")
+HETEROGENEITY_TABLE = os.path.join(DATA, "analysis_data", "heterogeneity_dropout.csv")
+CAUSAL_DIRECTION_TABLE = os.path.join(DATA, "analysis_data", "causal_direction_dropout.csv")
 PLOT_DATA = os.path.join(DATA, "plot_data", "dropout_plot_data.csv")
 OUT_DIR = os.path.join(PROJECT, "final_plots", "extended_figures", "dropout")
 
 N_TWINS = 3000
-FIG2_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]
-FIG2_COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]                                 # heterogeneity_vs_regulation colours
-FIG3_SCENARIOS = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X"]   # causal_direction_inference order (plot_z_scores_cross_correlation.py)
-FIG3_COLOURS = ["#bc2462", "#754c29", "#ee8d39", "#006838", "#2a6fb0", "#7b4fa3"]           # causal_direction_inference colours
+HETEROGENEITY_SCENARIOS = ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"]
+HETEROGENEITY_COLOURS = ["#bc2462", "#754c29", "#006838", "#ee8d39"]                                 # heterogeneity_vs_regulation colours
+CAUSAL_DIRECTION_SCENARIOS = ["X_Y", "X_to_Y", "X_and_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X"]   # causal_direction_inference order (plot_z_scores_cross_correlation.py)
+CAUSAL_DIRECTION_COLOURS = ["#bc2462", "#754c29", "#ee8d39", "#006838", "#2a6fb0", "#7b4fa3"]           # causal_direction_inference colours
 Q_SERIES = [(0, "-", "no dropout"), (50, (0, (3, 2)), "dropout $q$ = 50 %"), (70, (0, (1, 1.2)), "dropout $q$ = 70 %")]
 # combined twin cross-correlation plot (as binomial_division): (statistic, q, line style, legend label); networks X,Y and X->Y only
 XY = r"$\hat{\rho}^{\dagger}_{x(t_1) \rightarrow y(t_2)}$"
@@ -89,19 +89,19 @@ AX_W = {2: PANEL_W - LEFT - RIGHT, 3: PANEL_W - LEFT - RIGHT}
 
 def long_data():
     """All plotted values as one long table (statistic, q, scenario, replicate, value) from the heterogeneity_vs_regulation (N = 3000) and causal_direction_inference tables."""
-    fig2 = pd.read_csv(FIG2_TABLE)
-    fig2 = fig2[fig2.N == N_TWINS]
-    fig3 = pd.read_csv(FIG3_TABLE)
+    heterogeneity = pd.read_csv(HETEROGENEITY_TABLE)
+    heterogeneity = heterogeneity[heterogeneity.N == N_TWINS]
+    causal_direction = pd.read_csv(CAUSAL_DIRECTION_TABLE)
     rows = []
     for statistic, column, figure, _, _ in PLOTS:
-        t = fig2 if figure == 2 else fig3
+        t = heterogeneity if figure == 2 else causal_direction
         rows.append(pd.DataFrame(dict(statistic=statistic, q=t.q, scenario=t.scenario, replicate=t.replicate, value=t[column])))
     return pd.concat(rows, ignore_index=True)
 
 
 def box_plot(data, statistic, figure, ylabel, path):
     """One box plot (a statistic): per scenario three boxes for q = 0, 50 and 70 (solid, dashed, dotted), grey lines at +-1.96; saved with exact size."""
-    scenarios, colours = (FIG2_SCENARIOS, FIG2_COLOURS) if figure == 2 else (FIG3_SCENARIOS, FIG3_COLOURS)
+    scenarios, colours = (HETEROGENEITY_SCENARIOS, HETEROGENEITY_COLOURS) if figure == 2 else (CAUSAL_DIRECTION_SCENARIOS, CAUSAL_DIRECTION_COLOURS)
     ax_w = AX_W[figure]
     W, H = LEFT + ax_w + RIGHT, BOTTOM + AX_H + TOP
     fig = plt.figure(figsize=(W * PT, H * PT))

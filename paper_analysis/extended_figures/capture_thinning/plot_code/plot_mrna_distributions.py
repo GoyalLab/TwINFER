@@ -1,16 +1,16 @@
 """Per-cell mRNA count distributions of the Figure 2 simulations under the capture conditions of score_capture_thinning.py.
 
-The observed counts are made with score_capture_thinning.measure and the same seeds as the scoring ([figure, condition index, configuration
+The observed counts are made with score_capture_thinning.measure and the same seeds as the scoring ([analysis, condition index, configuration
 index, replicate]), so these are the counts that were scored. Only count conditions are shown (no normalised ones):
   uniform series : none, uniform p 0.9 / 0.8 / 0.5
   cell series    : none, cell factor CV 0.3, cell factor + p 0.9 / 0.8 / 0.5
 Cells    : every measured cell of replicates 0 .. n_replicates-1 (default 1: replicate 0 only). heterogeneity_vs_regulation: both sisters of every clone at 20 h, per stored
            configuration (the two-state scenarios combine a low and a high k_on configuration; both shown). causal_direction_inference, identifying_motifs: all cells at the
            two scored time points (1 h and 20 h) pooled.
-Plot     : one PDF (+ PNG preview) per figure; rows = configuration, columns = gene x series; probability distribution (PDF, one
+Plot     : one PDF (+ PNG preview) per analysis; rows = configuration, columns = gene x series; probability distribution (PDF, one
            line per condition): fraction of cells with each count (linear y), the last
            point = the pooled tail (>= x max, x max = 99.9th percentile of condition none, at least 5).
-Tables   : <out-dir>/plot_data/mrna_distribution_fig<F>_plot_data.csv (configuration, gene, condition, count, n_cells, fraction, cumulative_fraction, mean).
+Tables   : <out-dir>/plot_data/mrna_distribution_<analysis>_plot_data.csv (configuration, gene, condition, count, n_cells, fraction, cumulative_fraction, mean).
 Usage    : python3 plot_mrna_distributions.py [--n-replicates 1] [--out-dir DIR]   (single process, login node is fine)
 Requires : numpy, pandas, matplotlib, the twinfer-code environment (imports the final analysis code via score_capture_thinning).
 """
@@ -50,11 +50,11 @@ def observed(counts, cname, seed):
     return sct.measure(counts, p, cv, norm, np.random.default_rng(seed))
 
 
-def load(figure, n):
+def load(analysis, n):
     """{configuration: (genes, [(configuration index, replicate, counts (cells, genes))])} with the scoring's configuration index."""
     replicates = set(range(n))
-    if figure == 2:
-        f2 = sct.fig2
+    if analysis == "heterogeneity":
+        f2 = sct.heterogeneity
         archives = sorted({c for _, _, source in f2.SCENARIOS for c in source})
         sim = os.path.join(sct.FFD, "heterogeneity_vs_regulation", "simulation_data")
         out = {}
@@ -62,15 +62,15 @@ def load(figure, n):
             _, raw = f2.load_archive((os.path.join(sim, f"{a}.tar.gz"), replicates))
             out[a] = (f2.GENES, [(ai, k, np.stack([raw[k][g].reshape(-1) for g in f2.GENES], axis=1)) for k in sorted(raw)])
         return out
-    if figure == 3:
-        f3 = sct.fig3
+    if analysis == "causal_direction":
+        f3 = sct.causal_direction
         sim = os.path.join(sct.FFD, "causal_direction_inference", "simulation_data")
         out = {}
         for si, s in enumerate(f3.SCENARIOS):
             _, raw = f3.load_replicates((sim, s, replicates, [1, 20]))
             out[s] = (f3.GENES, [(si, k, raw[k][f3.GENES].to_numpy()) for k in sorted(raw)])
         return out
-    f4 = sct.fig4
+    f4 = sct.motif_scores
     out = {}
     for mi, m in enumerate(f4.MOTIFS):
         _, raw = f4.load_replicates((os.path.join(sct.FFD, "identifying_motifs", "simulation_data"), m, replicates, (1, 20)))
@@ -78,11 +78,11 @@ def load(figure, n):
     return out
 
 
-def distributions(figure, data):
+def distributions(analysis, data):
     """Distribution of the measured counts of every gene and condition: fraction of cells with each count (the last point pools the tail) as a long table."""
     rows = []
     for conf, (genes, replicates) in data.items():
-        obs = {c: np.concatenate([observed(x, c, [figure, INDEX[c], ci, k]) for ci, k, x in replicates]) for c in COUNT_CONDS}
+        obs = {c: np.concatenate([observed(x, c, [sct.SEED_NUMBER[analysis], INDEX[c], ci, k]) for ci, k, x in replicates]) for c in COUNT_CONDS}
         for gi, g in enumerate(genes):
             xmax = max(5, int(np.ceil(np.percentile(obs["none"][:, gi], 99.9))))
             for c in COUNT_CONDS:
@@ -98,7 +98,7 @@ def distributions(figure, data):
     return d
 
 
-def plot(figure, d, out_dir):
+def plot(analysis, d, out_dir):
     """One panel per configuration and gene (rows x columns): bars of the count distribution, one per condition; saves the PDF to ``out_dir``."""
     confs, genes = list(dict.fromkeys(d.configuration)), list(dict.fromkeys(d.gene))
     cols = [(g, s) for g in genes for s in SERIES]
@@ -127,7 +127,7 @@ def plot(figure, d, out_dir):
                 ax.set_ylabel(f"{conf}\nfraction of cells", fontsize=6)
             if r == len(confs) - 1:
                 ax.set_xlabel(f"mRNA per cell (last = {xmax}+)", fontsize=6)
-    name = {2: "fig2_heterogeneity_vs_regulation", 3: "fig3_causal_direction", 4: "fig4_motifs"}[figure]
+    name = analysis
     fig.suptitle(f"{name}: observed mRNA per cell", fontsize=8, y=1.0 + 0.55 / H)
     fig.tight_layout(rect=(0, 0, 1, 1))
     for ext in ("pdf", "png"):
@@ -142,8 +142,8 @@ if __name__ == "__main__":
     ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "analysis_data", "capture_thinning_20261129", "plots"))
     a = ap.parse_args()
     os.makedirs(os.path.join(a.out_dir, "plot_data"), exist_ok=True)
-    for figure in (2, 3, 4):
-        d = distributions(figure, load(figure, a.n_replicates))
-        d.to_csv(os.path.join(a.out_dir, "plot_data", f"mrna_distribution_fig{figure}_plot_data.csv"), index=False)
-        plot(figure, d, a.out_dir)
-        print(f"figure {figure}: {d.configuration.nunique()} configurations, {int(d.n_cells.iloc[0])} cells per configuration", flush=True)
+    for analysis in ("heterogeneity", "causal_direction", "motifs"):
+        d = distributions(analysis, load(analysis, a.n_replicates))
+        d.to_csv(os.path.join(a.out_dir, "plot_data", f"mrna_distribution_{analysis}_plot_data.csv"), index=False)
+        plot(analysis, d, a.out_dir)
+        print(f"{analysis}: {d.configuration.nunique()} configurations, {int(d.n_cells.iloc[0])} cells per configuration", flush=True)

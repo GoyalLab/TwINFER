@@ -5,7 +5,7 @@ Real lineage-tracing datasets: melanoma (FateMap), breast cancer (Watermelon), h
 The figure has two parts:
 
 * **Transcriptomic distance** (all datasets): cells of the same clone are closer in expression than random pairs of cells. The two mouse embryo datasets have no clone labels; their clonal pairs are sister pairs of the lineage tree (two cells that are the only two children of one node, dated at most 1 day before collection), whatever the cell types of the two cells.
-* **Melanoma** (FateMap, vemurafenib-treated and untreated; named FM01 and FM06 in GEO and in the saved data folders): every TF–target pair is split into a shared part (`z_rho_s`, between clones) and an unshared part (`z_rho_Delta`, within clones). The figure compares the top pairs of the three scores (Venn diagram) and the transcription factors over-represented among them (TF enrichment), and shows 16 example pairs.
+* **Melanoma** (FateMap, vemurafenib-treated and untreated; named FM01 and FM06 in GEO): every TF–target pair is split into a shared part (`z_rho_s`, between clones) and an unshared part (`z_rho_Delta`, within clones). The figure compares the top pairs of the three scores (Venn diagram) and the transcription factors over-represented among them (TF enrichment), and shows 16 example pairs.
 
 ## Code
 
@@ -14,7 +14,7 @@ The figure has two parts:
 | `preprocessing_code/` | one folder per dataset | how each raw dataset was turned into the count matrix and the clone (or sister-pair) labels: raw-data sources, scripts in run order, outputs |
 | `analysis_code/transcriptomic_distance_analysis/` | `pca_on_top_5000_variable_genes.py` | PCA on the top 5,000 highly variable genes of every dataset |
 | | `distance_of_clonal_and_random_pairs.py` | PCA distance of clonal pairs and of random pairs (clone-balanced), per dataset |
-| | `run_pca_and_pair_distance.sbatch`, `run_pca_and_pair_distance_petrace_E9.5.sbatch` | SLURM launchers of the two steps (PEtracer needs a large-memory node) |
+| | `run_pca_and_pair_distance.sbatch`, `run_pca_and_pair_distance_petracer_E9.5.sbatch` | SLURM launchers of the two steps (PEtracer needs a large-memory node) |
 | | `build_distance_plot_data.py` | the distances of the figure's panels → `plot_data/transcriptomic_distance_{pairs.csv.gz,panels.csv}` |
 | `analysis_code/melanoma_tf_gene_pairs/` | `score_tf_target_pairs.py` | z-scores of every candidate pair: Lambert TFs × genes, both detected in ≥ 5 % of the barcoded cells (`--plan`, `--part`, `--combine`) |
 | | `run_score_tf_target_pairs.sbatch` | SLURM array of the scoring (32 parts treated, 2 parts untreated) |
@@ -48,21 +48,22 @@ P=paper_analysis/real_data_analysis_and_melanoma/plot_code
 
 # transcriptomic distance (SLURM, one task per dataset), then the plot data and the plot
 sbatch $A/transcriptomic_distance_analysis/run_pca_and_pair_distance.sbatch
-python3 $A/transcriptomic_distance_analysis/build_distance_plot_data.py
-python3 $P/plot_transcriptomic_distance.py
+sbatch $A/transcriptomic_distance_analysis/run_pca_and_pair_distance_petracer_E9.5.sbatch       # PEtracer, large-memory node; wait for both jobs
+$TWINFER_PYTHON $A/transcriptomic_distance_analysis/build_distance_plot_data.py
+$TWINFER_PYTHON $P/plot_transcriptomic_distance.py
 
 # melanoma: pair scores (plan on a login node, the parts on SLURM, then combine)
-python3 $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset treated --plan       # and untreated
+$TWINFER_PYTHON $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset treated --plan       # and untreated
 sbatch $A/melanoma_tf_gene_pairs/run_score_tf_target_pairs.sbatch                         # treated ~370 CPU-h, untreated ~4 CPU-h
-python3 $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset treated --combine --n-parts 32
-python3 $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset untreated --combine --n-parts 2
+$TWINFER_PYTHON $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset treated --combine --n-parts 32
+$TWINFER_PYTHON $A/melanoma_tf_gene_pairs/score_tf_target_pairs.py --dataset untreated --combine --n-parts 2
 
 # melanoma: lists and TF enrichment (a few minutes), then the plots
-python3 $A/melanoma_tf_gene_pairs/select_top_pairs_and_tf_enrichment.py
-python3 $P/plot_melanoma_venn.py
-python3 $P/plot_melanoma_tf_enrichment.py
+$TWINFER_PYTHON $A/melanoma_tf_gene_pairs/select_top_pairs_and_tf_enrichment.py
+$TWINFER_PYTHON $P/plot_melanoma_venn.py
+$TWINFER_PYTHON $P/plot_melanoma_tf_enrichment.py
 
 # melanoma: example pairs
-python3 $A/melanoma_example_pairs/score_example_pairs.py
-python3 $P/plot_melanoma_example_pairs.py
+$TWINFER_PYTHON $A/melanoma_example_pairs/score_example_pairs.py
+$TWINFER_PYTHON $P/plot_melanoma_example_pairs.py
 ```

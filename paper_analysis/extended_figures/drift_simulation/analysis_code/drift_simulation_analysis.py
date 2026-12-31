@@ -13,11 +13,11 @@ Per network (one SLURM array task each, settings in drift_settings.json):
        z_rho, z_rho_Delta  at t2 (the twin pairs at 20 h) and at t1 (the twin pairs at 1 h)
        z_rho_dag_xy, z_rho_dag_yx  twin cross-correlation X(t1) -> Y(t2) and Y(t1) -> X(t2) over the cross pairs (exact SD 1 / sqrt(m - 1))
      persistence-adjusted twin cross-correlation L:
-       k(x -> y) = rho_s(t1) / h_y(t1) if Y is heritable at t1 (one-sided p of h_y with s = 1 / sqrt(N_t1), BH over the two genes,
+       k(x -> y) = rho_s(t1) / h_y(t1) if Y is heritable at t1 (one-sided p of h_y with s = 1 / sqrt(N_twin_clones_t1), BH over the two genes,
                    q <= heritable_fdr), else 0
        L(x -> y) = rho_dag(x -> y) - k(x -> y) rho_dag(y -> y)       (rho_dag(y -> y) = Y(t1) vs Y(t2) over the cross pairs)
        z_L_formula = sign(rho(t2)) L / sqrt(Var_m(e) Var_m(target) / (m - 1)), conditional on fixed k
-       z_L_shuffle = sign(rho(t2)) (L - mean) / SD over n_shuffles re-pairings of the cross group (the t2 cells permuted against the
+       z_L_shuffle = sign(rho(t2)) (L - mean) / SD over n_draws re-pairings of the cross group (the t2 cells permuted against the
                      t1 cells, k fixed)
      The same re-pairings give a shuffle z of rho_dag (check of the exact SD; sd_ratio columns).
      -> z_scores_<network>.csv, one row per replicate.
@@ -44,9 +44,9 @@ sys.path.insert(0, os.path.join(REPO, "package"))
 sys.path.append(os.path.join(HERE, "..", "..", ".."))                  # paper_analysis/simulate_and_compress.py
 from simulate_and_compress import read_settings
 from twinfer.inference.analytical_z_scores import average_rank
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 from twinfer.simulation.sample_cells import sample_cells_once, split_clones
-from twinfer.inference.covariance_decomposition_z_scores import benjamini_hochberg
+from twinfer.inference.coexpression_decomposition_z_scores import benjamini_hochberg
 
 S = read_settings(os.path.join(HERE, "drift_settings.json"), ["simulation_dir"])
 OUT = os.path.join(PROJECT, "final_figure_data", "extended_figures", "drift_simulation", "analysis_data")
@@ -101,7 +101,7 @@ def score(network, replicate, table):
     rho_dag = {"xy": (z0x * z1y).mean(), "yx": (z0y * z1x).mean(), "xx": (z0x * z1x).mean(), "yy": (z0y * z1y).mean()}
     for d in ("xy", "yx"):
         assert abs(rho_dag[d] - pkg[f"rho_dag_{d}"]) < 1e-9, f"{network} {replicate}: rho_dag_{d} {rho_dag[d]} vs package {pkg[f'rho_dag_{d}']}"
-    # heritability at t1 (twin pairs at t1): one-sided p of h with s = 1 / sqrt(N_t1), BH over the two genes
+    # heritability at t1 (twin pairs at t1): one-sided p of h with s = 1 / sqrt(N_twin_clones_t1), BH over the two genes
     n_t1 = len(twins_t1)
     h = {"x": float(pkg["h_x_t1"]), "y": float(pkg["h_y_t1"])}
     p_h = np.array([norm.sf(h["x"] * np.sqrt(n_t1)), norm.sf(h["y"] * np.sqrt(n_t1))])
@@ -116,16 +116,16 @@ def score(network, replicate, table):
     sign_t2 = np.sign(pkg["rho_t2"])
     # re-pairings of the cross group: the t2 cells permuted against the t1 cells (k fixed)
     rng_s = np.random.default_rng(S["seed"] + replicate)
-    n_sh, batch = int(S["n_shuffles"]), 500
-    null = {key: np.empty(n_sh) for key in ("L_xy", "L_yx", "rho_dag_xy", "rho_dag_yx")}
-    for start in range(0, n_sh, batch):
-        b = min(batch, n_sh - start)
+    n_draws, batch = int(S["n_draws"]), 500
+    null = {key: np.empty(n_draws) for key in ("L_xy", "L_yx", "rho_dag_xy", "rho_dag_yx")}
+    for start in range(0, n_draws, batch):
+        b = min(batch, n_draws - start)
         perm = np.argsort(rng_s.random((b, m)), axis=1)
         null["L_xy"][start:start + b] = z1y[perm] @ e["xy"] / m
         null["L_yx"][start:start + b] = z1x[perm] @ e["yx"] / m
         null["rho_dag_xy"][start:start + b] = z1y[perm] @ z0x / m
         null["rho_dag_yx"][start:start + b] = z1x[perm] @ z0y / m
-    row = dict(network=network, replicate=replicate, N_t1=n_t1, N_t2=len(twins_t2), N_cross=m,
+    row = dict(network=network, replicate=replicate, N_twin_clones_t1=n_t1, N_twin_clones_t2=len(twins_t2), N_cross=m,
                rho_t2=pkg["rho_t2"], z_rho_t2=pkg["z_rho_t2"], rho_Delta_t2=pkg["rho_Delta_t2"], z_rho_Delta_t2=pkg["z_rho_Delta_t2"],
                rho_t1=pkg["rho_t1"], z_rho_t1=pkg["z_rho_t1"], rho_Delta_t1=pkg["rho_Delta_t1"], z_rho_Delta_t1=pkg["z_rho_Delta_t1"],
                rho_s_t1=C, h_x_t1=h["x"], h_y_t1=h["y"], q_h_x_t1=q_h[0], q_h_y_t1=q_h[1], heritable_x=heritable["x"], heritable_y=heritable["y"],
@@ -141,7 +141,7 @@ def score(network, replicate, table):
                     f"z_L_{d}_formula": sign_t2 * L[d] / sd_L if sd_L > 0 else np.nan,
                     f"L_{d}_null_mean": nl.mean(), f"L_{d}_null_sd": nl.std(ddof=1),
                     f"z_L_{d}_shuffle": sign_t2 * (L[d] - nl.mean()) / nl.std(ddof=1) if nl.std(ddof=1) > 0 else np.nan,
-                    f"p_L_{d}_shuffle": (1 + np.sum(np.abs(nl - nl.mean()) >= abs(L[d] - nl.mean()))) / (n_sh + 1)})
+                    f"p_L_{d}_shuffle": (1 + np.sum(np.abs(nl - nl.mean()) >= abs(L[d] - nl.mean()))) / (n_draws + 1)})
     return row
 
 
@@ -153,7 +153,7 @@ def main(index):
     rows, t0 = [], time.time()
     with tarfile.open(path, "r|gz") as tar:                      # one sequential pass over the archive
         for member in tar:
-            match = re.search(r"system_(\d+)\.csv$", member.name)
+            match = re.search(r"replicate_(\d+)\.csv$", member.name)
             if match is None or int(match.group(1)) >= S["replicates"]:
                 continue
             replicate = int(match.group(1))

@@ -16,7 +16,7 @@
 # --- log files: written to the project folder. SLURM cannot create a folder or read a variable in an #SBATCH line, so the script does it:
 #     the folder is made here, so a missing folder cannot make the job fail. (SLURM's own slurm-<jobid>.out in the submit folder only holds start-up errors.)
 if [ -n "${SLURM_JOB_ID:-}" ]; then
-    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/real_data_analysis_and_melanoma/analysis_data/melanoma_tf_enrichment_gsea/logs"; mkdir -p "$LOG_DIR"
+    LOG_DIR="$TWINFER_PROJECT_ROOT/final_figure_data/real_data_analysis_and_melanoma/analysis_data/melanoma_tf_gene_pairs/logs"; mkdir -p "$LOG_DIR"
     LOG="$LOG_DIR/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-${SLURM_JOB_ID:-0}}_${SLURM_ARRAY_TASK_ID:-0}"
     exec > "$LOG.log" 2>&1
 fi

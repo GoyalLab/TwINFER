@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Top-K curves: fraction of TF -> target among the K highest-scoring edges (K = 1 ... 1000) of GRNBoost2, GENIE3 and SCODE; dashed vertical line at K = 22, the number of
-TwINFER calls (21 TF -> target + 1 target -> TF, BH 0.1), and dashed horizontal line at their share TF -> target (21 / 22).
+"""Top-K curves: fraction of TF -> target among the K highest-scoring edges (K = 1 ... 1000) of GRNBoost2, GENIE3 and SCODE; dashed vertical line at the number
+of TwINFER calls (BH 0.05) and dashed horizontal line at their share TF -> target, both read from the plot data of direction_vs_standins.
 
 Figure   : final_plots/extended_figures/varying_top_k_hesc/top_k_curve.pdf and .png (Illustrator-editable: Arial, fonttype 42, no clips, transparent). No stand-ins.
 Input    : final_figure_data/extended_figures/varying_top_k_hesc/plot_data/top_k_curve_vs_standins_plot_data.csv, written by analysis_code/top_k_curve_vs_standins.py
@@ -20,16 +20,14 @@ PDF = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/extended_f
 for f in glob.glob(str(HERE.parents[4] / "package/twinfer/plotting/assets/fonts/*.ttf")): font_manager.fontManager.addfont(f)
 plt.rcParams.update({"font.family": "Arial", "mathtext.fontset": "cm", "pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 8, "axes.linewidth": 0.5, "xtick.major.width": 0.5,
                      "ytick.major.width": 0.5, "xtick.major.size": 2.5, "ytick.major.size": 2.5})
-TWINFER_CALLS = 22
 D = pd.read_csv(CSV); COL = {"GRNBoost2": "#1b9e77", "GENIE3": "#7570b3", "SCODE": "#666666"}
 PT, PH = 146.0, 104.0; fig = plt.figure(figsize=(PT / 72, PH / 72))
 ax = fig.add_axes([38 / PT, 24 / PH, 90 / PT, 70 / PH])
 for m, c in COL.items():
-    d = D[(D.method == m) & (D.kind == "TF pairs")]; ax.plot(d.K, d.tf_first_fraction, color=c, lw=0.5, label=m)
-ax.axvline(TWINFER_CALLS, color="k", lw=0.5, ls="--")
+    d = D[(D.method == m) & (D.kind == "TF pairs")]; ax.plot(d.K, d.tf_first_fraction, color=c, lw=0.5, label={"GENIE3": "GENIE3 (jitter)"}.get(m, m))
 # horizontal dashed line = share of TwINFER calls TF -> target (TwINFER row of the butterfly plot data of hesc_data_analysis)
 tw = pd.read_csv(ROOT / "final_figure_data/hesc_data_analysis/plot_data/direction_vs_standins_plot_data.csv", index_col="method").loc["TwINFER"]
-assert int(tw.TF_forward + tw.TF_reverse) == TWINFER_CALLS
+ax.axvline(tw.TF_forward + tw.TF_reverse, color="k", lw=0.5, ls="--")
 ax.axhline(tw.TF_share, color="k", lw=0.5, ls="--")
 ax.text(1000, tw.TF_share - 0.02, "TwINFER", ha="right", va="top", fontsize=6)
 ax.axhline(0.5, color="k", lw=0.5, ls=":")

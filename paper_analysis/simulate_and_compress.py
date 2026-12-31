@@ -1,14 +1,14 @@
 """Simulate the replicates of one configuration and compress them into one archive (imported by the simulate_*.py scripts, not run on its own).
 
-Used by: simulate_systems.py of heterogeneity_vs_regulation, causal_direction_inference and identifying_motifs, and
-         extended_figures/drift_simulation/simulation_code/simulate_drift_systems.py. Each supplies its configurations and a function that
+Used by: simulate_replicates.py of heterogeneity_vs_regulation, causal_direction_inference and identifying_motifs, and
+         extended_figures/drift_simulation/simulation_code/simulate_drift_replicates.py. Each supplies its configurations and a function that
          simulates one replicate. Only needed to simulate from scratch.
-Output : <output_dir>/<archive name>.tar.gz with the members <archive name>/system_<k>.csv, k = 0 .. n_replicates - 1, and manifest_<archive name>.csv.
+Output : <output_dir>/<archive name>.tar.gz with the members <archive name>/replicate_<k>.csv, k = 0 .. n_replicates - 1, and manifest_<archive name>.csv.
          One member = the cells of one replicate: cell_id 0 .. 2 n_cells - 1, clone_id 0 .. n_cells - 1, replicate 1 / 2 (the two sisters),
          time_step 0 .. 48 (hourly after division), the gene columns.
 Tasks  : the replicates of every configuration are cut into blocks of `replicates_per_task`; SLURM array task t runs block t (all blocks of
          configuration 0 first). A task simulates `workers` replicates at a time with `cores_per_worker` numba threads each.
-Steps  : 1. replicate k -> <output_dir>/staging/<archive name>/system_<k>.csv, plus system_<k>.json (settings, run time). A finished replicate is
+Steps  : 1. replicate k -> <output_dir>/staging/<archive name>/replicate_<k>.csv, plus replicate_<k>.json (settings, run time). A finished replicate is
             skipped, so a stopped task can be resubmitted. The staging files are kept.
          2. The task that finds all replicates of its configuration finished writes the archive. A lock file makes sure that only one task does
             this; the lock of a stopped task expires after 30 minutes. An archive that is up to date is not written again.
@@ -53,27 +53,22 @@ def task_blocks(n_configurations, n_replicates, replicates_per_task):
     return blocks
 
 
-def n_tasks(n_configurations, n_replicates, replicates_per_task):
-    """Number of array tasks needed: configurations x ceil(replicates / replicates per task)."""
-    return n_configurations * math.ceil(n_replicates / replicates_per_task)
-
-
 def _one_replicate(job):
     """Worker: simulate replicate k unless its file exists; returns (k, minutes or None if skipped)."""
     simulate_one, archive, k, staging, cores = job
-    target = os.path.join(staging, f"system_{k}.csv")
+    target = os.path.join(staging, f"replicate_{k}.csv")
     if os.path.exists(target):
         return k, None
     from numba import set_num_threads
     set_num_threads(cores)
-    raw = os.path.join(staging, f"raw_system_{k}")          # the simulator writes its own file name here
+    raw = os.path.join(staging, f"raw_replicate_{k}")          # the simulator writes its own file name here
     os.makedirs(raw, exist_ok=True)
     t0 = time.time()
     path, info = simulate_one(k, raw)
     os.replace(path, target + ".tmp")
     os.replace(target + ".tmp", target)
     minutes = round((time.time() - t0) / 60, 2)
-    with open(os.path.join(staging, f"system_{k}.json"), "w") as handle:
+    with open(os.path.join(staging, f"replicate_{k}.json"), "w") as handle:
         json.dump(dict(info, archive=archive, replicate=k, minutes=minutes, cores=cores), handle, indent=1, default=str)
     return k, minutes
 
@@ -119,7 +114,7 @@ def holds_lock(lock, owner):
 def pack_if_complete(archive, n_replicates, output_dir):
     """Pack the staging files of one configuration into <output_dir>/<archive>.tar.gz once all n_replicates are there; an archive that is up to date is kept."""
     staging = os.path.join(output_dir, "staging", archive)
-    files = [os.path.join(staging, f"system_{k}.csv") for k in range(n_replicates)]
+    files = [os.path.join(staging, f"replicate_{k}.csv") for k in range(n_replicates)]
     if not all(os.path.exists(f) for f in files):
         done = sum(os.path.exists(f) for f in files)
         print(f"{archive}: {done} of {n_replicates} replicates done; packing is left to the task that finishes the last one", flush=True)
@@ -144,8 +139,8 @@ def pack_if_complete(archive, n_replicates, output_dir):
         with tarfile.open(partial, "w:gz", compresslevel=6) as tar:
             for k, f in enumerate(files):
                 table = pd.read_csv(f, usecols=["clone_id", "cell_id"])
-                tar.add(f, arcname=f"{archive}/system_{k}.csv")
-                rows.append(dict(replicate=k, member=f"{archive}/system_{k}.csv", source_file=f, rows=len(table),
+                tar.add(f, arcname=f"{archive}/replicate_{k}.csv")
+                rows.append(dict(replicate=k, member=f"{archive}/replicate_{k}.csv", source_file=f, rows=len(table),
                                  clones=table.clone_id.nunique(), cells=table.cell_id.nunique()))
                 if not holds_lock(lock, owner):
                     print(f"{archive}: another task took over the packing", flush=True)

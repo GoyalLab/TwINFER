@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """The 15 most co-expressed TFs and the statistics and direction test of all their pairs.
 
-Selection : all pairs of universe TFs (Lambert catalogue; ChIP is not used), ranked by |Spearman rho| at 15 h over every cell with a clone;
+Selection : all pairs of universe TFs (Lambert catalogue; ChIP is not used), ranked by |Spearman rho| at 15 h, twin cells only;
             the first 15 distinct TFs down the ranking.
-Pairs     : the 105 pairs (x before y alphabetically): rho and z_rho (every cell), rho_s, z_rho_s, rho_Delta, z_rho_Delta (twin cells, package defaults),
+Pairs     : the 105 pairs (x before y alphabetically): rho, z_rho, rho_s, z_rho_s, rho_Delta, z_rho_Delta (twin cells, package defaults),
             h at 0 h, and the direction test of direction_test.py (a direction x -> y is untestable, NaN, if h(y) <= 0).
-Inputs    : h5ad, preprocessing/.
+Inputs    : h5ad, preprocessing/, stage1_cutoff.csv of tf_pairs.py.
 Outputs   : analysis_data/inference/top15/{tf_list.csv, pairs_statistics.csv.gz, pairs_direction.csv.gz}
-Usage     : python tf_top15.py      Runtime: a few minutes, < 4 GB."""
+Usage     : python3 tf_top15.py      Runtime: a few minutes, < 4 GB."""
 # %% Imports
 import numpy as np, pandas as pd
-from common import ALL_CELLS, OUT, Z_STAGE1, Data, clone_twin_stats_matrix, tf_names
+from common import OUT, TWINS, Data, clone_twin_stats_matrix, stage1_cutoff, tf_names
 from direction_test import direction_test
 
 # %% Settings
@@ -21,7 +21,7 @@ if __name__ == "__main__":
     d = Data(); out = OUT / "top15"; out.mkdir(parents=True, exist_ok=True)
     tfs = np.array([g for g in d.genes if g.upper() in tf_names()])
     X = d.X["T15"][:, d.u[tfs].values].astype(float)
-    s = ALL_CELLS(X, X, d.clone["T15"], keys=["rho", "z_rho"])
+    s = TWINS(X, X, d.clone["T15"], keys=["rho", "z_rho"])
     i, j = np.triu_indices(len(tfs), 1)
     ranking = pd.DataFrame({"x": tfs[i], "y": tfs[j], "s15_rho": s["rho"][i, j], "s15_z_rho": s["z_rho"][i, j]})
     ranking = ranking.assign(a=ranking.s15_rho.abs()).sort_values("a", ascending=False, kind="stable")
@@ -32,7 +32,7 @@ if __name__ == "__main__":
         if len(chosen) == N_TFS: break
     pd.DataFrame({"rank": np.arange(1, N_TFS + 1), "tf": chosen}).to_csv(out / "tf_list.csv", index=False)
     p = ranking[ranking.x.isin(chosen) & ranking.y.isin(chosen)].drop(columns="a").sort_values(["x", "y"]).reset_index(drop=True)
-    p["pass_stage1_15h"] = p.s15_z_rho.abs() >= Z_STAGE1 - 1e-9
+    p["pass_stage1_15h"] = p.s15_z_rho.abs() >= stage1_cutoff(OUT) - 1e-9
     keys = ["rho_s", "z_rho_s", "rho_Delta", "z_rho_Delta"]
     for x, ix in p.groupby("x").indices.items():
         t = clone_twin_stats_matrix(d.X["T15"][:, [d.u[x]]].astype(float), d.X["T15"][:, d.u[p.y.values[ix]].values].astype(float), d.clone["T15"], keys=keys)

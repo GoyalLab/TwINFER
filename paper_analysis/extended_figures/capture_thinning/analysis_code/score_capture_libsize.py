@@ -12,11 +12,11 @@ Measurement model per cell (one row = one cell at one time point; sisters measur
   normalisation     log1p(x / L x 1e4) (the CP10k recipe of the real data); a cell with L = 0 gives 0.
                     M = 0 ("libnet") = library size from the 2-3 network genes only.
 Conditions: none (check), cell_cv0.3_lib<M>, both_p0.5_cv0.3_lib<M> for M in 0 (libnet), 200, 1000, 5000.
-Scoring  : run_fig2/3/4 of score_capture_thinning.py (final analysis code of each figure, unchanged); "none" must reproduce the shipped
+Scoring  : run_heterogeneity / run_causal_direction / run_motifs of score_capture_thinning.py (final analysis code of each figure, unchanged); "none" must reproduce the stored
            tables (same check). The "none" table is not written again (already in the folder, identical).
-Outputs  : <out-dir>/fig<F>_<condition>.csv, libsize_mrna_means.csv. Default out-dir is the capture
+Outputs  : <out-dir>/<analysis>_<condition>.csv, libsize_mrna_means.csv. Default out-dir is the capture
            thinning folder, so plot_capture_thinning.py picks the new conditions up (series cell_lib).
-Usage    : python3 score_capture_libsize.py [--jobs 32] [--out-dir DIR] [--figures 2 3 4]
+Usage    : python3 score_capture_libsize.py [--jobs 32] [--out-dir DIR] [--analyses heterogeneity causal_direction motifs]
 Requires : numpy, pandas, the twinfer package (the twinfer-code environment).
 """
 import argparse
@@ -89,14 +89,14 @@ def measure_sister_arrays(arrays, genes, p, cv, spec, seed):
     return {g: values[:, i].reshape(arrays[g].shape) for i, g in enumerate(genes)}
 
 
-sct.measure = measure                                                    # run_fig2/3/4 look these up at call time
+sct.measure = measure                                                    # run_heterogeneity / run_causal_direction / run_motifs look these up at call time
 sct.measure_table = measure_table
 sct.measure_sister_arrays = measure_sister_arrays
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--figures", type=int, nargs="+", default=[2, 3, 4], choices=[2, 3, 4])
+    ap.add_argument("--analyses", nargs="+", default=["heterogeneity", "causal_direction", "motifs"], choices=["heterogeneity", "causal_direction", "motifs"])
     ap.add_argument("--jobs", type=int, default=32)
     ap.add_argument("--out-dir", default=os.path.join(sct.PROJECT, "analysis_data", "capture_thinning_20261129"))
     a = ap.parse_args()
@@ -105,14 +105,14 @@ if __name__ == "__main__":
     info = {c[0]: dict(capture=c[1], cv=c[2], normalised="none" if c[3] is None else "log1p_cp10k",
                        background_umis=np.nan if c[3] is None else c[3]["M"]) for c in conds}
     all_means = []
-    for figure, run in ((2, sct.run_fig2), (3, sct.run_fig3), (4, sct.run_fig4)):
-        if figure not in a.figures:
+    for analysis, run in (("heterogeneity", sct.run_heterogeneity), ("causal_direction", sct.run_causal_direction), ("motifs", sct.run_motifs)):
+        if analysis not in a.analyses:
             continue
         tables, mrna = run(conds, a.jobs)
-        sct.check_against_shipped(figure, tables["none"])
+        sct.check_against_stored(analysis, tables["none"])
         all_means += mrna
         for cname, t in tables.items():
             if cname != "none":
-                t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"fig{figure}_{cname}.csv"), index=False)
+                t.assign(condition=cname, **info[cname]).to_csv(os.path.join(a.out_dir, f"{analysis}_{cname}.csv"), index=False)
         pd.DataFrame(all_means).to_csv(os.path.join(a.out_dir, "libsize_mrna_means.csv"), index=False)
     print(f"done: {a.out_dir}", flush=True)

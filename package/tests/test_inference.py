@@ -9,8 +9,8 @@ import pandas as pd
 from scipy.stats import norm
 
 from twinfer.inference.analytical_z_scores import twin_stats
-from twinfer.inference.covariance_decomposition_z_scores import classify_inference_scenario, infer_with_twinfer, sister_arrays
-from twinfer.inference.numerical_z_scores import bootstrap_null_rho_s, bootstrap_rho_s
+from twinfer.inference.coexpression_decomposition_z_scores import classify_inference_scenario, infer_with_twinfer, sister_arrays
+from twinfer.inference.numerical_z_scores import bootstrap_rho_s
 from twinfer.simulation.sample_cells import sample_cells_once
 from twinfer.utils.ranked_edges import pair_directions, ranked_edge_lists
 
@@ -43,13 +43,14 @@ class TestOneTimePoint(unittest.TestCase):
         self.assertEqual(numerical.inference_scenario, 2)
         self.assertEqual(numerical.rho_kept, 1)
 
-    def test_bootstrap_for_clones_equals_the_one_for_twin_pairs(self):
-        _, sisters = sister_arrays(self.table, GENES, 20)
-        x, y = (sisters[gene][:300] for gene in GENES)
-        draws = bootstrap_rho_s(x, y, 50, 5)[0]
-        mean, sd, _ = bootstrap_null_rho_s(x.ravel(), y.ravel(), np.repeat(np.arange(300), 2), 50, 5)
-        self.assertAlmostEqual(mean, draws.mean(), places=12)
-        self.assertAlmostEqual(sd, draws.std(ddof=1), places=12)
+    def test_numerical_uses_the_bootstrap_of_rho_s(self):
+        few = self.table[self.table.clone_id.isin(self.table.clone_id.unique()[:300])]
+        row = infer_with_twinfer(few, GENES, time_points=[20], method="numerical", n_draws=50, seed=5).iloc[0]
+        clones, sisters = sister_arrays(few, GENES, 20)
+        x, y = (sisters[gene].ravel() for gene in GENES)
+        draws, _, info = bootstrap_rho_s(x, y, np.repeat(clones, 2), 50, np.append(5, 0))
+        self.assertAlmostEqual(row.sigma_rho_s, draws.std(ddof=1), places=9)
+        self.assertAlmostEqual(row.z_rho_s, info["z_rho_s_numerical"], places=9)
 
     def test_few_clones_use_shuffles(self):
         few = self.table[self.table.clone_id.isin(self.table.clone_id.unique()[:15])]

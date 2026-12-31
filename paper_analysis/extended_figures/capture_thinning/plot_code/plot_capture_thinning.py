@@ -1,7 +1,7 @@
 """Distribution plots: how the z-scores of Figure 2 shift under capture thinning and a cell-level capture factor.
 
-Input    : the tables of score_capture_thinning.py in --data-dir (fig<F>_<condition>.csv).
-Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x = scenario (heterogeneity_vs_regulation, causal_direction_inference) or motif : gene pair (identifying_motifs),
+Input    : the tables of score_capture_thinning.py in --data-dir (<analysis>_<condition>.csv).
+Plots    : one PDF (+ PNG preview) per analysis and series, rows = statistics, x = scenario (heterogeneity_vs_regulation, causal_direction_inference) or motif : gene pair (identifying_motifs),
            one box per condition inside each group (100 replicates per box; whiskers 1.5 IQR, no outliers drawn), dashed lines at +-1.96.
            Series  uniform   : none, uniform p 0.9 / 0.8 / 0.5
                    cell_raw  : none, cell factor (CV 0.3), cell factor + p 0.9 / 0.8 / 0.5 (raw counts)
@@ -9,8 +9,8 @@ Plots    : one PDF (+ PNG preview) per figure and series, rows = statistics, x =
            heterogeneity_vs_regulation: N = 3,000 twin pairs (the final setting), statistics z_rho, z_rho_s, z_rho_Delta.
            causal_direction_inference, identifying_motifs: z_rho_t2, z_rho_s_t2, z_rho_Delta_t2 (twin pairs at 20 h), z_rho_dag_xy, z_rho_dag_yx (cross pairs);
            identifying_motifs also z_rho_dag_minus_rho_s_xy, z_rho_dag_minus_rho_s_yx.
-Tables   : <out-dir>/plot_data/<figure>_<series>_plot_data.csv (the plotted values: group, condition, statistic, value) and
-           <out-dir>/summary_<figure>.csv: per group, condition and statistic the median z and the fraction with |z| > 1.96, plus the
+Tables   : <out-dir>/plot_data/<analysis>_<series>_plot_data.csv (the plotted values: group, condition, statistic, value) and
+           <out-dir>/summary_<analysis>.csv: per group, condition and statistic the median z and the fraction with |z| > 1.96, plus the
            change of both against condition none.
 Usage    : python3 plot_capture_thinning.py [--data-dir DIR] [--out-dir DIR]
 Requires : numpy, pandas, matplotlib.
@@ -51,40 +51,40 @@ for _pre, _lab in (("cell_cv0.3", "cell"), ("both_p0.5_cv0.3", "cell + p 0.5")):
     LABEL.update({f"{_pre}_lib{m}": f"{_lab}, CP10k, library {m} UMIs" for m in (200, 1000, 5000)})
 LABEL["cell_cv0.3"] = "cell CV 0.3 (raw)"
 LABEL.update({f"both_p{p}_cv0.3_norm": f"cell + p {p}, /s (ideal)" for p in ("0.9", "0.8")})
-STATS = {2: ["z_rho", "z_rho_s", "z_rho_Delta"],
-         3: ["z_rho_t2", "z_rho_s_t2", "z_rho_Delta_t2", "z_rho_dag_xy", "z_rho_dag_yx"]}
-STATS[4] = STATS[3] + ["z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
-GROUP_ORDER = {2: ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"],
-               3: ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]}
+STATS = {"heterogeneity": ["z_rho", "z_rho_s", "z_rho_Delta"],
+         "causal_direction": ["z_rho_t2", "z_rho_s_t2", "z_rho_Delta_t2", "z_rho_dag_xy", "z_rho_dag_yx"]}
+STATS["motifs"] = STATS["causal_direction"] + ["z_rho_dag_minus_rho_s_xy", "z_rho_dag_minus_rho_s_yx"]
+GROUP_ORDER = {"heterogeneity": ["X_Y (single state)", "X_to_Y (single state)", "X_to_Y (two states)", "X_Y (two states)"],
+               "causal_direction": ["X_Y", "X_to_Y", "X_rep_Y", "X_and_Y_both_repress", "X_rep_Y_Y_to_X", "X_and_Y"]}
 
 
-def load(data_dir, figure):
-    """Read the z-score tables of one figure (fig<N>_*.csv, not the directed ones) and add the ``group`` column (scenario, or motif : gene pair); heterogeneity_vs_regulation keeps N = 3000."""
-    frames = [pd.read_csv(f) for f in sorted(glob.glob(os.path.join(data_dir, f"fig{figure}_*.csv"))) if "_directed_" not in f]
+def load(data_dir, analysis):
+    """Read the z-score tables of one analysis (<analysis>_*.csv, not the directed ones) and add the ``group`` column (scenario, or motif : gene pair); heterogeneity_vs_regulation keeps N = 3000."""
+    frames = [pd.read_csv(f) for f in sorted(glob.glob(os.path.join(data_dir, f"{analysis}_*.csv"))) if "_directed_" not in f]
     t = pd.concat(frames, ignore_index=True)
-    if figure == 2:
+    if analysis == "heterogeneity":
         t = t[t.N == 3000].copy()
         t["group"] = t.scenario
-    elif figure == 3:
+    elif analysis == "causal_direction":
         t["group"] = t.scenario
     else:
         t["group"] = t.motif + " : " + t.gene_x.str.replace("_mRNA", "") + " - " + t.gene_y.str.replace("_mRNA", "")
     return t
 
 
-def group_order(figure, t):
-    """Order of the groups on the x axis: the fixed order of the figure, else motif by motif (fan out, feed forward, mutual regulation)."""
-    if figure in GROUP_ORDER:
-        return [g for g in GROUP_ORDER[figure] if g in set(t.group)]
+def group_order(analysis, t):
+    """Order of the groups on the x axis: the fixed order of the analysis, else motif by motif (fan out, feed forward, mutual regulation)."""
+    if analysis in GROUP_ORDER:
+        return [g for g in GROUP_ORDER[analysis] if g in set(t.group)]
     order = []
     for motif in ["fan_out", "feed_forward", "mutual_regulation"]:
         order += sorted(g for g in t.group.unique() if g.startswith(motif + " "))
     return order
 
 
-def plot_series(t, figure, series, conds, out_dir):
-    """Box plots of the z-scores of one figure, one row per statistic, one box per capture condition within each group; saves the plot and returns the plotted values."""
-    groups, stats = group_order(figure, t), STATS[figure]
+def plot_series(t, analysis, series, conds, out_dir):
+    """Box plots of the z-scores of one analysis, one row per statistic, one box per capture condition within each group; saves the plot and returns the plotted values."""
+    groups, stats = group_order(analysis, t), STATS[analysis]
     colours = plt.cm.Greys(np.linspace(0.15, 0.85, len(conds)))
     width = 0.8 / len(conds)
     fig, axes = plt.subplots(len(stats), 1, figsize=(max(3.5, 0.55 * len(groups) * len(conds) / 2.2), 1.25 * len(stats)), squeeze=False)
@@ -110,7 +110,7 @@ def plot_series(t, figure, series, conds, out_dir):
     handles = [plt.Rectangle((0, 0), 1, 1, facecolor=colours[i], edgecolor="black", linewidth=0.5) for i in range(len(conds))]
     axes[0, 0].legend(handles, [LABEL[c] for c in conds], ncol=len(conds), fontsize=6, frameon=False, loc="lower left",
                       bbox_to_anchor=(0, 1.02))
-    name = {2: "fig2_heterogeneity_vs_regulation", 3: "fig3_causal_direction", 4: "fig4_motifs"}[figure]
+    name = analysis
     fig.suptitle(f"{name}: {series}", fontsize=8, y=1.0)
     fig.tight_layout()
     for ext in ("pdf", "png"):
@@ -120,18 +120,18 @@ def plot_series(t, figure, series, conds, out_dir):
     pd.DataFrame(rows).to_csv(os.path.join(out_dir, "plot_data", f"{name}_{series}_plot_data.csv"), index=False)
 
 
-def summary(t, figure, out_dir):
+def summary(t, analysis, out_dir):
     """Median z and fraction with |z| > 1.96 per group, condition and statistic, with the change against the condition ``none``; written to ``summary_fig<N>.csv``."""
     rows = []
     for (g, cond), d in t.groupby(["group", "condition"]):
-        for stat in STATS[figure]:
+        for stat in STATS[analysis]:
             v = d[stat].dropna()
             rows.append(dict(group=g, condition=cond, statistic=stat, n=len(v), median_z=v.median(), frac_abs_z_gt_1p96=(v.abs() > 1.96).mean()))
     s = pd.DataFrame(rows)
     base = s[s.condition == "none"].set_index(["group", "statistic"])
     s["median_change_vs_none"] = s.apply(lambda r: r.median_z - base.loc[(r.group, r.statistic), "median_z"], axis=1)
     s["frac_change_vs_none"] = s.apply(lambda r: r.frac_abs_z_gt_1p96 - base.loc[(r.group, r.statistic), "frac_abs_z_gt_1p96"], axis=1)
-    s.to_csv(os.path.join(out_dir, f"summary_fig{figure}.csv"), index=False)
+    s.to_csv(os.path.join(out_dir, f"summary_{analysis}.csv"), index=False)
 
 
 if __name__ == "__main__":
@@ -141,12 +141,12 @@ if __name__ == "__main__":
     a = ap.parse_args()
     out = a.out_dir or os.path.join(a.data_dir, "plots")
     os.makedirs(os.path.join(out, "plot_data"), exist_ok=True)
-    for figure in (2, 3, 4):
-        if not glob.glob(os.path.join(a.data_dir, f"fig{figure}_none.csv")):
-            print(f"figure {figure}: no tables yet, skipped")
+    for analysis in ("heterogeneity", "causal_direction", "motifs"):
+        if not glob.glob(os.path.join(a.data_dir, f"{analysis}_none.csv")):
+            print(f"{analysis}: no tables yet, skipped")
             continue
-        t = load(a.data_dir, figure)
+        t = load(a.data_dir, analysis)
         for series, conds in SERIES.items():
-            plot_series(t, figure, series, [c for c in conds if c in set(t.condition)], out)
-        summary(t, figure, out)
-        print(f"figure {figure}: plots and summary written to {out}")
+            plot_series(t, analysis, series, [c for c in conds if c in set(t.condition)], out)
+        summary(t, analysis, out)
+        print(f"{analysis}: plots and summary written to {out}")

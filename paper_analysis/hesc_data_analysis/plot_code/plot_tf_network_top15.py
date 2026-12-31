@@ -23,7 +23,7 @@ CSV = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "final_figure_data/hesc
 OUTDIR = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "final_plots/hesc_data_analysis"; OUTDIR.mkdir(parents=True, exist_ok=True)
 for f in glob.glob(str(HERE.parents[3] / "package/twinfer/plotting/assets/fonts/Arial*.ttf")): font_manager.fontManager.addfont(f)
 plt.rcParams.update({"svg.fonttype": "none", "pdf.fonttype": 42, "ps.fonttype": 42, "font.sans-serif": ["Arial"], "font.family": "sans-serif", "mathtext.fontset": "cm"})
-ORDER = ["HAND1", "MSX1", "LHX1", "TBX3", "MESP1", "ZEB2", "TCF4", "HES1", "SOX17", "PRDM1", "FOXA2", "GATA6", "MESP2", "POU5F1", "IRX3"]   # clockwise from the top
+ORDER = ["HAND1", "MSX1", "LHX1", "TBX3", "MESP1", "ZEB2", "TCF4", "MSX2", "SOX17", "PRDM1", "FOXA2", "GATA6", "MESP2", "POU5F1", "IRX3"]   # clockwise from the top
 SPACING = dict(terminal_spread=0.8, terminal_angle_tolerance=1.8, reciprocal_separation=0.6, reciprocal_curve=0.3)
 PW, GAP, LH, HEAD = 260, 20, 92, 2.5          # panel width, gap and legend height in pt; arrow / bar head size
 
@@ -72,7 +72,7 @@ for k, mode in enumerate(["coexpression", "twinfer"]):
     lax = fig.add_axes([x0 / W, 0, PW / W, LH / H]); lax.axis("off"); lax.set_xlim(0, PW); lax.set_ylim(0, LH); lax.set_facecolor("none")
     if mode == "coexpression":
         colourbar(lax, 120, LH - 12, 90, 7, vmax, "Spearman $\\rho$ (15 h)")   # over all cells, also those of single-cell clones: no hat
-        lax.plot([30, 48], [44, 44], color="0.3", lw=0.8); lax.text(54, 44, "co-expressed pair ($|z_\\rho| \\geq$ 3.05)", va="center", fontsize=6)
+        lax.plot([30, 48], [44, 44], color="0.3", lw=0.8); lax.text(54, 44, "co-expressed pair (BH $q \\leq$ 0.05)", va="center", fontsize=6)
         lax.text(54, 31, "blue: positive;  red: negative", va="center", fontsize=6)
     else:
         colourbar(lax, 120, LH - 12, 90, 7, vmax, "$z_{\\hat{\\rho}_\\Delta}$ (15 h)")

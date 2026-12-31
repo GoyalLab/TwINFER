@@ -28,7 +28,7 @@ plt.rcParams.update({"font.family": "Arial", "mathtext.fontset": "cm", "pdf.font
                      "axes.linewidth": 0.6, "xtick.major.width": 0, "ytick.major.width": 0.6, "ytick.major.size": 2.5})
 # method in the csv, legend label, colour, marker, line style, filled marker, sideways shift
 STYLE = [("TwINFER", "TwINFER, top 1 %", "#2a78d6", "o", (0, (4, 2)), False, -0.075), ("GRNBoost2", "GRNBoost2, top 1 %", "#eb6834", "s", "-", True, -0.025),
-         ("GENIE3", "GENIE3, top 1 %", "#1baf7a", "^", "-", True, 0.025), ("SCODE", "SCODE, top 1 %", "#eda100", "D", "-", True, 0.075)]
+         ("GENIE3", "GENIE3 (jitter), top 1 %", "#1baf7a", "^", "-", True, 0.025), ("SCODE", "SCODE, top 1 %", "#eda100", "D", "-", True, 0.075)]
 
 D = pd.read_csv(CSV).sort_values(["method", "TF_h_group"])
 g = D[D.method == "SCODE"]; assert len(g) == 4
@@ -36,7 +36,7 @@ x = np.arange(4)
 fig = plt.figure(figsize=(4.6, 3.2)); ax = fig.add_axes([0.12, 0.19, 0.86, 0.62])
 ax.bar(x, g.baseline_TF_more_h, width=0.56, color="#efeeea", lw=0, zorder=0)
 ax.axhline(0.5, color="#a5a39c", lw=0.7, ls=(0, (1, 2)), zorder=1)
-for m, lab, c, mk, ls, filled, shift in STYLE:
+for m, _, c, mk, ls, filled, shift in STYLE:
     d = D[D.method == m]; assert len(d) == 4
     ax.plot(x + shift, d.frac_TF_to_target, ls=ls, lw=1.5, color=c, marker=mk, ms=5.6 if mk != "D" else 5, mfc=c if filled else "white", mec=c if not filled else "white",
             mew=1.3 if not filled else 0.7, zorder=6 if m == "TwINFER" else 4, solid_capstyle="round")
@@ -52,9 +52,8 @@ ax.set_xticks(x); ax.set_xticklabels([f"{l}\n$n$ = {n}" for l, n in zip(labels, 
 ax.set_xlim(-0.45, 3.45); ax.set_ylim(0, 1.08); ax.set_yticks([0, .25, .5, .75, 1]); ax.set_yticklabels(["0", "0.25", "0.50", "0.75", "1.00"])
 ax.spines["left"].set_bounds(0, 1); [ax.spines[s].set_visible(False) for s in ("top", "right")]; ax.spines["bottom"].set_color("#a5a39c")
 ax.set_ylabel("fraction TF → target"); ax.set_xlabel("TF heritability $h$ (0 h)", labelpad=5)
-# h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls (BH 0.05)")]
-h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls ($h$ > 0, BH 0.1)")]
-h += [Line2D([], [], color=c, ls=ls, lw=1.5, marker=mk, ms=5, mfc=c if filled else "white", mec=c, mew=1.1 if not filled else 0, label=lab) for m, lab, c, mk, ls, filled, _ in STYLE]
+h = [Line2D([], [], ls="", marker="o", ms=7, color="#2a78d6", mec="white", label="TwINFER calls ($h$ > 0, BH 0.05)")]
+h += [Line2D([], [], color=c, ls=ls, lw=1.5, marker=mk, ms=5, mfc=c if filled else "white", mec=c, mew=1.1 if not filled else 0, label=lab) for _, lab, c, mk, ls, filled, _ in STYLE]
 h += [Patch(fc="#efeeea", ec="none", label="pairs with TF more heritable")]
 fig.legend(handles=[h[0], h[1], h[5], h[2], h[3], h[4]], loc="upper center", bbox_to_anchor=(0.52, 0.995), ncol=2, frameon=False, fontsize=7.5, handlelength=2.2,
            columnspacing=1.6, labelspacing=0.45)

@@ -13,19 +13,21 @@ Three genes in three motifs (regulator → target):
 Genes 2 and 3 of the fan-out are correlated without a link between them. The question is whether twin cross-correlations separate this
 shared-regulator correlation from a real link (feed-forward, mutual).
 
+**`replicate` has two meanings.** In the archives, their manifests and all result tables, the replicate is the number of the simulation (0-99).
+Inside a simulation file, the column `replicate` is the twin: 1 or 2, the two sister cells of the clone `clone_id`.
+
 ## Folders
 
 | Folder | Script | Does |
 |---|---|---|
 | `simulation_code/` | `simulation_settings.json` | the settings to edit: input folder, output folder, clones per replicate, replicates per motif, replicates per SLURM task, workers and cores |
 | | `simulation_configs.py` | the model of the three motifs: parameter row 0 for every gene, 6,000 h burn-in, twins for 48 h after division sampled hourly, additive model |
-| | `simulate_systems.py`, `run_simulate_systems.sbatch` | 100 replicates of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
+| | `simulate_replicates.py`, `run_simulate_replicates.sbatch` | 100 replicates of 12,000 clones per motif, stored as `<motif>.tar.gz`; compute and disk in the launcher header |
 | `analysis_code/` | `score_motifs.py` | z-scores and twin cross-correlations of the three gene pairs of every motif and replicate → `analysis_data/twin_cross_correlation_z_scores_motifs.csv` |
 | | `twin_cross_correlation_z_scores_motifs.py` | motifs and settings used by the script above |
-| `plot_code/` | `plot_z_scores_motifs.py` | `z_rho_t2`, `z_rho_s_t2`, `z_rho_Delta_t2`, `z_rho_dag`, `z_rho_dag_minus_rho_s`, `z_rho_dag_minus_rho_s_signed`, `z_rho_and_z_rho_dag_minus_rho_s_XY`, `z_rho_and_z_rho_dag_minus_rho_s_XY_two_panels`, `rho_t2`, `rho_s_t2`, `rho_Delta_t2` |
-| | `plot_cross_correlation_scores_motifs.py` | `rho_dag`, `rho_dag_minus_rho_s` |
+| `plot_code/` | `plot_z_scores_motifs.py` | `z_rho_and_z_rho_dag_minus_rho_s_XY` and `z_rho_and_z_rho_dag_minus_rho_s_XY_two_panels`: the pair X,Y (genes 2 and 3) of every motif |
 
-Every plot script also writes the plotted values to `plot_data/`.
+The plot script also writes the plotted values to `plot_data/`.
 
 ## Data
 
@@ -55,10 +57,9 @@ $TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8
 
 # 2. plots
 $TWINFER_PYTHON $PA/plot_code/plot_z_scores_motifs.py
-$TWINFER_PYTHON $PA/plot_code/plot_cross_correlation_scores_motifs.py
 ```
 
-To re-make only the plots, skip step 1. Every plot script takes `--data`, `--out-dir` and `--plot-data-dir` for other tables or folders.
+To re-make only the plots, skip step 1. The plot script takes `--data`, `--out-dir` and `--plot-data-dir` for other tables or folders.
 
 ## From scratch
 
@@ -67,7 +68,7 @@ source env.sh
 PA=paper_analysis/identifying_motifs
 
 # 1. simulations (settings: simulation_code/simulation_settings.json; account and partition: the #SBATCH lines)
-sbatch $PA/simulation_code/run_simulate_systems.sbatch
+sbatch $PA/simulation_code/run_simulate_replicates.sbatch
 
 # 2. table; --simulation-dir is the output_dir of the settings
 $TWINFER_PYTHON $PA/analysis_code/score_motifs.py --jobs 8 \

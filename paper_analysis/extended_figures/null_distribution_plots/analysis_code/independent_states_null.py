@@ -44,10 +44,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "heterogeneity_vs_regulation" / "analysis_code"))
 sys.path.append(str(HERE.parents[2]))                                  # paper_analysis/simulate_and_compress.py
 from simulate_and_compress import read_settings
-import twin_covariance_decomposition_z_scores as fig2     # heterogeneity_vs_regulation archive reader
+import twin_coexpression_decomposition_z_scores as heterogeneity     # heterogeneity_vs_regulation archive reader
 
 CONFIGS = ("X_Y_low_k_on", "X_Y_high_k_on")
-GENE_X, GENE_Y = fig2.GENES                                                               # gene_1_mRNA, gene_2_mRNA
+GENE_X, GENE_Y = heterogeneity.GENES                                                               # gene_1_mRNA, gene_2_mRNA
 COLUMNS = ["rho", "rho_s", "h_x", "h_y", "sigma_rho", "sigma_rho_s", "sigma_rho_Delta", "z_rho", "z_rho_s", "z_rho_Delta"]
 
 
@@ -67,7 +67,7 @@ def cell_factor(x, y, cv, rng):
 
 def pseudo_clones(low, high, n_twins, rng):
     """X and Y twin pairs with independent low / high states, from disjoint clones. low, high: {gene: (6000, 2)}. Returns x, y, n_x_high, n_y_high."""
-    n_clones = fig2.N_CLONES
+    n_clones = heterogeneity.N_CLONES
     halves = {c: np.split(rng.permutation(n_clones), 2) for c in CONFIGS}                 # [X half, Y half] of each configuration
     arrays = {"X_Y_low_k_on": low, "X_Y_high_k_on": high}
     picked = {}
@@ -84,8 +84,8 @@ def pseudo_clones(low, high, n_twins, rng):
 
 def score_replicate(replicate, tables, settings):
     """Rows (one per cv) of one replicate."""
-    low = {g: tables["X_Y_low_k_on"][replicate][g][: fig2.N_CLONES] for g in fig2.GENES}       # the first 6,000 clones
-    high = {g: tables["X_Y_high_k_on"][replicate][g][: fig2.N_CLONES] for g in fig2.GENES}
+    low = {g: tables["X_Y_low_k_on"][replicate][g][: heterogeneity.N_CLONES] for g in heterogeneity.GENES}       # the first 6,000 clones
+    high = {g: tables["X_Y_high_k_on"][replicate][g][: heterogeneity.N_CLONES] for g in heterogeneity.GENES}
     x0, y0, nx, ny = pseudo_clones(low, high, settings["n_twins"], np.random.default_rng([settings["seed"], replicate]))
     rows = []
     for i, cv in enumerate(settings["cell_factor_cvs"]):
@@ -115,9 +115,9 @@ if __name__ == "__main__":
     jobs = [(os.path.join(settings["archives_dir"], f"{c}.tar.gz"), set(replicates)) for c in CONFIGS]
     if settings["workers"] > 1:
         with mp.Pool(min(settings["workers"], len(jobs))) as pool:
-            loaded = pool.map(fig2.load_archive, jobs)
+            loaded = pool.map(heterogeneity.load_archive, jobs)
     else:
-        loaded = [fig2.load_archive(j) for j in jobs]
+        loaded = [heterogeneity.load_archive(j) for j in jobs]
     tables = dict(loaded)
     print(f"read replicates {first}-{last} of {', '.join(CONFIGS)}", flush=True)
 

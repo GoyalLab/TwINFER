@@ -20,7 +20,7 @@ ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT
 FIGURE = f"{ROOT}/final_figure_data/real_data_analysis_and_melanoma"
 FIN = os.environ.get("QCV_FIN", f"{FIGURE}/final_data")
 OUT = os.environ.get("QCV_OUT", f"{FIGURE}/analysis_data/transcriptomic_distance_analysis")
-PETRACE_STAGES = ["E9.5"]
+PETRACER_STAGES = ["E9.5"]
 
 
 # %% Functions
@@ -59,7 +59,7 @@ def load_spacebar():
     """5 tissue sections (cell_by_gene CSV: object_id + targeted gene panel + barcode-call columns), restricted to the genes
     common to all 5 sections."""
     panels = []
-    d = f"{FIN}/SpaceBar_data"
+    d = f"{FIN}/melanoma_xenograft_SpaceBar"
     for i in range(1, 6):
         f = f"{d}/Section{i}_cell_by_gene_clustered.csv"
         hd = open(f).readline().rstrip("\n").split(",")
@@ -77,7 +77,7 @@ def load_spacebar():
 
 def load_celltag():
     """CellTag (celltag_clones_repaired_nopad.h5ad; values are log1p CP10k, not counts); sample = day."""
-    f = f"{FIN}/cellTag3_data/celltag_clones_repaired_nopad.h5ad"
+    f = f"{FIN}/mouse_LSK_CellTag/celltag_clones_repaired_nopad.h5ad"
     obs, var = read_h5ad_obs_var(f)
     obs = obs.copy()
     obs["sample"] = "day" + obs["Time point"].astype(str)
@@ -86,7 +86,7 @@ def load_celltag():
 
 def load_dna_typewriter():
     """DNA Typewriter: counts of the cells of the sister pairs and of the single cells; sample = sequencing experiment (exp1 and exp2 are cells of the same embryo)."""
-    d = f"{FIN}/DTT_mouse_data"
+    d = f"{FIN}/mouse_embryo_DTT"
     z = np.load(f"{d}/counts_sister_pairs_and_single_cells.npz", allow_pickle=True)
     X = sp.csr_matrix((z["data"], z["indices"], z["indptr"]), shape=tuple(z["shape"]))
     cells = pd.read_csv(f"{d}/counts_sister_pairs_and_single_cells_cells.csv")
@@ -97,11 +97,11 @@ def load_dna_typewriter():
     return X, list(obs.index), m["rowname"].tolist(), obs
 
 
-def load_petrace(stage):
-    """PeTrace: replicates R1, R2 and R3 of one stage together (the gene list is the same in every file)."""
+def load_petracer(stage):
+    """PEtracer: replicates R1, R2 and R3 of one stage together (the gene list is the same in every file)."""
     mats, cells, obs_all, genes = [], [], [], None
     for r in (1, 2, 3):
-        f = f"{FIN}/PeTrace/{stage}-R{r}.h5td"
+        f = f"{FIN}/mouse_embryo_PEtracer/{stage}-R{r}.h5td"
         obs, var = read_h5ad_obs_var(f)
         if genes is None:
             genes = list(var.index)
@@ -120,7 +120,7 @@ def load_t_cell():
     """T-cell progenitors: T1 and T2 after filtering; cell ids 'T1|<barcode>-1'."""
     mats, cells, obs_all, genes = [], [], [], None
     for s in ("T1", "T2"):
-        f = f"{FIN}/Michaels_T1T2_counts/michaels_{s}_qc.h5ad"
+        f = f"{FIN}/t_cell_Michaels_counts/michaels_{s}_qc.h5ad"
         obs, var = read_h5ad_obs_var(f)
         genes = genes or list(var.index)
         assert list(var.index) == genes
@@ -139,13 +139,13 @@ def final_counts(name):
 
 # %% Datasets
 LOADERS = {
-    "FM01": lambda: load_filtered(f"{FIN}/FM01_data/qc_filtered", "fm01_qc_counts.mtx", "replicate"),            # melanoma, vemurafenib-treated
-    "FM06": lambda: load_filtered(f"{FIN}/FM06_data/qc_filtered", "fm06_qc_counts.mtx", "replicate"),            # melanoma, untreated
-    "Watermelon_naive": lambda: load_filtered(f"{FIN}/Watermelon_naive_data/qc_filtered", "watermelon_naive_qc_counts.mtx", "sample"),
-    "LARRY": lambda: load_filtered(f"{FIN}/LARRY_data/filtered", "larry_qc_counts.mtx", "library"),
-    "CellTag3": load_celltag,
-    "DTT_mouse": load_dna_typewriter,
-    "Michaels_T1T2": load_t_cell,
-    "SpaceBar": load_spacebar,
-    **{f"PeTrace_{stage}": (lambda stage=stage: load_petrace(stage)) for stage in PETRACE_STAGES},
+    "melanoma_treated_FM01": lambda: load_filtered(f"{FIN}/melanoma_treated_FM01/qc_filtered", "fm01_qc_counts.mtx", "replicate"),            # melanoma, vemurafenib-treated
+    "melanoma_untreated_FM06": lambda: load_filtered(f"{FIN}/melanoma_untreated_FM06/qc_filtered", "fm06_qc_counts.mtx", "replicate"),            # melanoma, untreated
+    "breast_cancer_Watermelon_naive": lambda: load_filtered(f"{FIN}/breast_cancer_Watermelon_naive/qc_filtered", "watermelon_naive_qc_counts.mtx", "sample"),
+    "mouse_LSK_LARRY": lambda: load_filtered(f"{FIN}/mouse_LSK_LARRY/filtered", "larry_qc_counts.mtx", "library"),
+    "mouse_LSK_CellTag": load_celltag,
+    "mouse_embryo_DTT": load_dna_typewriter,
+    "t_cell_Michaels": load_t_cell,
+    "melanoma_xenograft_SpaceBar": load_spacebar,
+    **{f"mouse_embryo_PEtracer_{stage}": (lambda stage=stage: load_petracer(stage)) for stage in PETRACER_STAGES},
 }

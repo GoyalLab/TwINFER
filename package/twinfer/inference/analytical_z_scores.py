@@ -1,7 +1,7 @@
 """Analytical part of the inference: the correlations, their standard deviations and the z-scores, each from a formula.
 
-What the scores mean is explained at the top of `covariance_decomposition_z_scores`; the derivation is in
-docs/covariance_decomposition_derivation.ipynb.
+What the scores mean is explained at the top of `coexpression_decomposition_z_scores`; the derivation is in
+docs/coexpression_decomposition_derivation.ipynb.
 
 Formulas for N twin pairs (ranks are taken over all 2N cells)
     z_rho        rho / sqrt((1 + h_x h_y) / (2N))
@@ -124,13 +124,13 @@ def twin_stats(x, y, variance=DEFAULT_VARIANCE, max_shuffles=SHUFFLE_MAX, seed=0
         h_x, h_y                      similarity of the sisters in each gene; negative values are chance and are returned as 0
         sigma_rho                     standard deviation of rho
         With variance="exact" also sigma_rho_Delta and sigma_rho_s (standard deviations), n_eff (pairs that really contribute to rho_Delta),
-        p_rho_Delta (its p-value) and n_shuffles (shuffles used; 0 = no shuffles needed).
+        p_rho_Delta (its p-value) and n_shuffles_used (shuffles used; 0 = no shuffles needed).
     """
     _check_variance(variance)
     _check_finite(x, y)
     # A gene that never varies has no correlation.
     if x.std() == 0 or y.std() == 0:
-        exact_only = {"sigma_rho_Delta": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "n_shuffles": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}
+        exact_only = {"sigma_rho_Delta": np.nan, "n_eff": np.nan, "p_rho_Delta": np.nan, "n_shuffles_used": 0.0, "sigma_rho_s": np.nan} if variance == "exact" else {}
         return {name: np.nan for name in STAT_COLUMNS} | exact_only
     with np.errstate(all="ignore"):
         return _twin_stats(x, y, variance, max_shuffles, seed)
@@ -167,7 +167,7 @@ def _twin_stats(x, y, variance, max_shuffles, seed):
         ex = clone_twin_stats(np.asarray(x, float).ravel(), np.asarray(y, float).ravel(), np.repeat(np.arange(n), 2), variance="exact",
                               include_singletons=True, seed=seed, max_shuffles=max_shuffles)
         sigma_rho_Delta = ex["sigma_rho_Delta"]
-        extra.update(sigma_rho_Delta=sigma_rho_Delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], n_shuffles=ex["n_shuffles"],
+        extra.update(sigma_rho_Delta=sigma_rho_Delta, n_eff=ex["n_eff"], p_rho_Delta=ex["p_rho_Delta"], n_shuffles_used=ex["n_shuffles_used"],
                      sigma_rho_s=sigma_rho_s)
     return dict(**extra,
         z_rho=rho_hat / sigma_rho,
@@ -311,7 +311,7 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
     -------
     dict of arrays, genes of X x genes of Y
         rho, rho_s, rho_Delta, h_x, h_y, their standard deviations sigma_rho, sigma_rho_s, sigma_rho_Delta and the z-scores z_rho,
-        z_rho_s, z_rho_Delta. With variance="exact" also n_eff, p_rho_Delta and n_shuffles (see `twin_stats`).
+        z_rho_s, z_rho_Delta. With variance="exact" also n_eff, p_rho_Delta and n_shuffles_used (see `twin_stats`).
     """
     _check_variance(variance)
     X, Y, clone = np.asarray(X, float), np.asarray(Y, float), np.asarray(clone)
@@ -332,10 +332,10 @@ def clone_twin_stats_matrix(X, Y, clone, chunk_x=None, chunk_y=None, keys=None, 
             if variance == "exact":
                 with np.errstate(all="ignore"):
                     p = 2 * norm.sf(np.abs(res["z_rho_Delta"]))
-                n_shuffles = np.zeros(p.shape)
+                n_shuffles_used = np.zeros(p.shape)
                 for i, j in zip(*np.nonzero(np.isfinite(res["n_eff"]) & (res["n_eff"] < N_EFF_MIN))):
-                    p[i, j], n_shuffles[i, j] = exact_shuffle_p_rho_Delta(s, bx["R"][:, i], by["R"][:, j], seed, (a + i, b + j), max_shuffles)
-                res["p_rho_Delta"], res["n_shuffles"] = p, n_shuffles
+                    p[i, j], n_shuffles_used[i, j] = exact_shuffle_p_rho_Delta(s, bx["R"][:, i], by["R"][:, j], seed, (a + i, b + j), max_shuffles)
+                res["p_rho_Delta"], res["n_shuffles_used"] = p, n_shuffles_used
             for key in (keys or res):
                 out.setdefault(key, np.empty((X.shape[1], Y.shape[1])))[a:a + step_x, b:b + step_y] = res[key]
     return out

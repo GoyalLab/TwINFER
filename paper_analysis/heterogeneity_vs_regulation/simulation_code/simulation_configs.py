@@ -1,6 +1,6 @@
 """Settings of the six single-state / two-state simulation configurations of the heterogeneity_vs_regulation figure.
 
-Used by: simulate_systems.py, which sets the number of clones per replicate (12,000) and the output folder.
+Used by: simulate_replicates.py, which sets the number of clones per replicate (12,000) and the output folder.
 Makes  : `get_base_configs()` returns the six configurations (a list of dictionaries, index = configuration number):
               0 X_Y               no regulation, single state     parameter rows [0, 1]  (k_on 0.66)
               1 X_Y_low_k_on      no regulation, low k_on         parameter rows [2, 2]  (k_on 0.12)

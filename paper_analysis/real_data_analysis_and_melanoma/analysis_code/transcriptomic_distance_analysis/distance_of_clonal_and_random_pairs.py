@@ -15,7 +15,7 @@ Definitions
   * clonal pair  = two distinct cells of the same clone within the same sample. Only cells carrying a clone label are used.
   * random pair  = two distinct cells of the same sample drawn from DIFFERENT clones (same clone-labelled population, so the
     baseline has the same cell mix as the clonal pairs); as many random pairs as clonal pairs.
-  * DNA Typewriter and PeTrace have no clone labels but dated lineage trees. The same rule is used for both:
+  * DNA Typewriter and PEtracer have no clone labels but dated lineage trees. The same rule is used for both:
       clonal (sister) pair = two cells that are the only two children of one node of the tree, the node dated at most MAX_DAYS_SINCE_SPLIT days
       before the embryo was collected. The two cells can have different cell types, as in the clonal pairs of the other datasets;
       random pair = two cells of different sister pairs from the same embryo, whatever their cell types. DNA Typewriter: one embryo, sequenced in two
@@ -49,10 +49,11 @@ PD_DIR = f"{OUT}/pair_distance"
 CAP = 20_000          # max clonal pairs per group (clone-balanced, see balanced_counts)
 KEEP = 20_000         # pair-level rows saved per group and pair type
 MIN_PAIRS = 20        # min homotypic clonal pairs for a (sample, cell type) group
-COLLECTION_DAY = {"DTT_mouse": 13.5, "PeTrace_E9.5": 9.5}      # datasets with a dated lineage tree: embryonic day of collection
+COLLECTION_DAY = {"mouse_embryo_DTT": 13.5, "mouse_embryo_PEtracer_E9.5": 9.5}      # datasets with a dated lineage tree: embryonic day of collection
 MAX_DAYS_SINCE_SPLIT = 1.0
 MAX_PANELS = 24       # cell-type panels per plot (all are in the table)
-rng = np.random.default_rng(0)
+SEED = 0              # the random numbers restart from this seed for every group (sample x cell type), so a group does not depend on the others
+rng = np.random.default_rng(SEED)
 
 
 # %% Functions
@@ -65,34 +66,32 @@ def _qc(ds_dir):
 
 def meta(name):
     """DataFrame indexed by cell id with columns sample, clone, celltype (celltype may be NaN everywhere)."""
-    if name in ("FM01", "FM06"):
-        o = _qc(f"{name}_data")
+    if name in ("melanoma_treated_FM01", "melanoma_untreated_FM06"):
+        o = _qc(name)
         return pd.DataFrame({"sample": name, "clone": o["fatemap_clone_singletcode"], "celltype": np.nan}, index=o.index)      # replicates A and B = one sample
-    if name.startswith("Watermelon_"):
-        o = _qc(f"{name}_data")
+    if name.startswith("breast_cancer_Watermelon_"):
+        o = _qc(name)
         return pd.DataFrame({"sample": o["sample"], "clone": o["fatemap_clone_singletcode"], "celltype": np.nan}, index=o.index)
-    if name == "LARRY":
-        o, _ = read_h5ad_obs_var(f"{FIN}/LARRY_data/annotated/filtered_annotated_k15.h5ad")
-        ids = [f"{a}:{b[:8]}-{b[8:]}" for a, b in (i.split("|") for i in o.index)]
+    if name == "mouse_LSK_LARRY":
+        o = pd.read_csv(f"{FIN}/mouse_LSK_LARRY/filtered/obs_metadata.csv", index_col=0)
         # all libraries of a day are one sample (LSK_d2_1..3 -> day2, LSK_d4_* -> day4, LSK_d6_* -> day6); clone = barcode string, shared across libraries
         day = o["library"].astype(str).str.extract(r"_d(\d+)_")[0].map(lambda d: f"day{d}")
-        return pd.DataFrame({"sample": day.to_numpy(), "clone": o["larry_clone_singletcode"].astype(str).to_numpy(),
-                             "celltype": o["Cell type annotation"].astype(str).to_numpy()}, index=ids)
-    if name == "Michaels_T1T2":
-        c = pd.read_csv(f"{FIN}/Michaels_T1T2_data/cell_to_clone.csv")
+        return pd.DataFrame({"sample": day.to_numpy(), "clone": o["larry_clone_singletcode"].astype(str).to_numpy(), "celltype": np.nan}, index=o.index)
+    if name == "t_cell_Michaels":
+        c = pd.read_csv(f"{FIN}/t_cell_Michaels/cell_to_clone.csv")
         ids = [f"{s}|{b}-1" for s, b in zip(c["sample"], c["cell_barcode"])]
         lab = pd.Series(c["clone_id"].astype(str).to_numpy(), index=ids)
-        z = np.load(f"{PCA_DIR}/Michaels_T1T2_pca5k.npz", allow_pickle=True)
+        z = np.load(f"{PCA_DIR}/t_cell_Michaels_pca5k.npz", allow_pickle=True)
         cells = pd.Index(z["cells"].astype(str))
         return pd.DataFrame({"sample": [x.split("|")[0] for x in cells], "clone": lab.reindex(cells).to_numpy(), "celltype": np.nan}, index=cells)
-    if name == "CellTag3":
-        o, _ = read_h5ad_obs_var(f"{FIN}/cellTag3_data/celltag_clones_repaired_nopad.h5ad")
+    if name == "mouse_LSK_CellTag":
+        o, _ = read_h5ad_obs_var(f"{FIN}/mouse_LSK_CellTag/celltag_clones_repaired_nopad.h5ad")
         return pd.DataFrame({"sample": "day" + o["Time point"].astype(str), "clone": o["repaired_clone"].astype(float),
                              "celltype": o["Cell type annotation"].astype(str)}, index=o.index)
-    if name == "SpaceBar":
+    if name == "melanoma_xenograft_SpaceBar":
         fr = []
         for i in range(1, 6):
-            o = pd.read_csv(f"{FIN}/SpaceBar_data/Section{i}_cell_by_gene_clustered.csv", usecols=["object_id", "bc_cluster"], index_col="object_id")
+            o = pd.read_csv(f"{FIN}/melanoma_xenograft_SpaceBar/Section{i}_cell_by_gene_clustered.csv", usecols=["object_id", "bc_cluster"], index_col="object_id")
             fr.append(pd.DataFrame({"sample": f"Section{i}", "clone": o["bc_cluster"].astype(float).to_numpy(), "celltype": np.nan},
                                    index=[f"Section{i}:{c}" for c in o.index]))
         return pd.concat(fr)
@@ -191,6 +190,8 @@ def auc_less(c, r):
 
 def group_stats(P, K, idx, clones):
     """idx: indices (into P) of the group's cells. -> (summary dict, pair-level DataFrame) or None."""
+    global rng
+    rng = np.random.default_rng(SEED)
     cl = np.asarray(clones)[idx]
     I, J, total, nclones = clonal_pairs(cl, CAP)
     if len(I) < MIN_PAIRS:
@@ -228,16 +229,16 @@ def group_stats(P, K, idx, clones):
 
 def dna_typewriter_sister_pairs():
     """Pairs of cells that are the only two children of one node: cells, cell types, day of the node, embryo. All cells are from one embryo."""
-    pairs = pd.read_csv(f"{FIN}/DTT_mouse_data/sister_pairs_strict.csv")          # made by preprocessing_code/mouse_embryo_dna_typewriter
+    pairs = pd.read_csv(f"{FIN}/mouse_embryo_DTT/sister_pairs_strict.csv")          # made by preprocessing_code/mouse_embryo_DTT
     return pairs.assign(embryo="E13.5", sample="E13.5")
 
 
-def petrace_sister_pairs(stage):
+def petracer_sister_pairs(stage):
     """Pairs of cells that are the only two children of one node: cells, cell types, day of the node, embryo. All embryos of a stage are one sample."""
     import h5py
     tables = []
     for embryo in (f"{stage}-R{i}" for i in (1, 2, 3)):
-        path = f"{FIN}/PeTrace/{embryo}.h5td"
+        path = f"{FIN}/mouse_embryo_PEtracer/{embryo}.h5td"
         cell_type = read_h5ad_obs_var(path)[0]["cell_type"].astype(str)
         with h5py.File(path, "r") as f:
             trees = json.loads(f["obst"][()].decode())
@@ -279,6 +280,8 @@ def random_pairs_of_embryo(pairs, used):
 
 def sister_pair_stats(P, pairs, name, sample, cell_type):
     """Distances of sister pairs and of their random pairs: summary row and pair table."""
+    global rng
+    rng = np.random.default_rng(SEED)
     used = np.arange(len(pairs)) if len(pairs) <= CAP else np.sort(rng.choice(len(pairs), size=CAP, replace=False))
     a, b = pairs["i"].to_numpy()[used], pairs["j"].to_numpy()[used]
     c, d = random_pairs_of_embryo(pairs, used)
@@ -300,7 +303,7 @@ def sister_pair_stats(P, pairs, name, sample, cell_type):
 
 def analyse_sister_pairs(name, cells, P):
     """Sister pairs against random pairs: all pairs together (ALL), and per cell type the pairs with two cells of that type; returns the summary rows and the pair tables."""
-    pairs = dna_typewriter_sister_pairs() if name == "DTT_mouse" else petrace_sister_pairs(name[len("PeTrace_"):])
+    pairs = dna_typewriter_sister_pairs() if name == "mouse_embryo_DTT" else petracer_sister_pairs(name[len("mouse_embryo_PEtracer_"):])
     pairs = select_sister_pairs(pairs, COLLECTION_DAY[name])
     index = pd.Index(cells)
     pairs["i"], pairs["j"] = index.get_indexer(pairs["cell_A"]), index.get_indexer(pairs["cell_B"])
@@ -383,7 +386,7 @@ def get_significance_symbol(pval):
 
 
 def add_stat_annotation(ax, label, ymax, y_offset=0.05):
-    """significance bracket above the two boxes (as in plot.ipynb)"""
+    """significance bracket above the two boxes"""
     h = ymax * (1 + y_offset)
     ax.plot([0, 0, 1, 1], [h, h * 1.05, h * 1.05, h], lw=1.5, color="black", clip_on=False)
     ax.text(0.5, h * 1.07, label, ha="center", va="bottom", fontsize=12, clip_on=False)

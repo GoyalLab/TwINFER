@@ -2,7 +2,7 @@
 
 Two genes, X and Y, simulated without regulation (X,Y) and with regulation (X → Y: X activates Y), in a single state and in two states
 (two states: 3,000 twin pairs from a low-k_on simulation pooled with 3,000 from a high-k_on simulation of the same number). Each simulated replicate has 12,000 clones, the budget of the two-time-point design: 3,000 twin clones at t1, 3,000 at t2 and 6,000 cross clones (1 : 1 : 2).
-For each scenario, 100 replicates are scored with `z_rho`, `z_rho_s` and `z_rho_Delta` (`twinfer.inference.covariance_decomposition_z_scores`) using only 3,000 twin pairs at t2 (20 h after division): a random subset of the first 6,000 clones of the replicate (for two states, of the pooled 3,000 low + 3,000 high).
+For each scenario, 100 replicates are scored with `z_rho`, `z_rho_s` and `z_rho_Delta` (`twinfer.inference.coexpression_decomposition_z_scores`) using only 3,000 twin pairs at t2 (20 h after division): a random subset of the first 6,000 clones of the replicate (for two states, of the pooled 3,000 low + 3,000 high).
 
 Outputs (in `final_plots/heterogeneity_vs_regulation/`): `z_rho_3000_twins.pdf`, `z_rho_s_3000_twins.pdf`, `z_rho_Delta_3000_twins.pdf`
 (3,000 twin pairs at t2; the plot script's default `--n-twins 3000`).
@@ -18,7 +18,7 @@ Part of this analysis lives with the extended figures (see "Extended figures bui
 
 ```bash
 source env.sh
-$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py
 $TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
 ```
 
@@ -32,10 +32,10 @@ source env.sh                                # after editing section A of env.sh
 # 1. simulations: edit simulation_code/simulation_settings.json first
 #    (input_dir, output_dir, n_cells, n_replicates, workers/cores)
 #    and the account/partition in the #SBATCH header of the launcher
-sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_systems.sbatch
+sbatch paper_analysis/heterogeneity_vs_regulation/simulation_code/run_simulate_replicates.sbatch
 
 # 2. z-scores; --simulation-dir is the output_dir of the settings
-$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py --simulation-dir $TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/simulation_data_regenerated
+$TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py --simulation-dir $TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/simulation_data_regenerated
 
 # 3. plots
 $TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scores_twins.py
@@ -43,8 +43,8 @@ $TWINFER_PYTHON paper_analysis/heterogeneity_vs_regulation/plot_code/plot_z_scor
 
 | Step | Script | Output |
 |---|---|---|
-| 1 | `simulation_code/simulate_systems.py` (launched by `run_simulate_systems.sbatch`; model in `simulation_configs.py`) | `<configuration>.tar.gz` for X_Y, X_Y_low_k_on, X_Y_high_k_on, X_to_Y, X_to_Y_low_k_on, X_to_Y_high_k_on: 100 replicates of 12,000 clones each |
-| 2 | `analysis_code/twin_covariance_decomposition_z_scores.py` | `final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv` (one row per scenario × replicate × number of twin pairs; the plot uses N = 3000) |
+| 1 | `simulation_code/simulate_replicates.py` (launched by `run_simulate_replicates.sbatch`; model in `simulation_configs.py`) | `<configuration>.tar.gz` for X_Y, X_Y_low_k_on, X_Y_high_k_on, X_to_Y, X_to_Y_low_k_on, X_to_Y_high_k_on: 100 replicates of 12,000 clones each |
+| 2 | `analysis_code/twin_coexpression_decomposition_z_scores.py` | `final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_coexpression_decomposition_z_scores.csv` (one row per scenario × replicate × number of twin pairs; the plot uses N = 3000) |
 | 3 | `plot_code/plot_z_scores_twins.py` | the three PDFs above, and the plotted values in `final_figure_data/heterogeneity_vs_regulation/plot_data/3000_twins/` |
 
 Folders: data are read from and written to `$TWINFER_PROJECT_ROOT/final_figure_data/heterogeneity_vs_regulation/`

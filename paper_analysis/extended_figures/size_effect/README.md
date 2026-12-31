@@ -32,7 +32,7 @@ final_figure_data/extended_figures/size_effect/plot_data/z_rho_dag_n_clones_plot
 p_value_lines.csv (shared with plot_n_twins_effect.py: the same four lines).
 ```
 
-* **Usage**: python3 plot_n_clones_effect_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+* **Usage**: $TWINFER_PYTHON plot_n_clones_effect_cross_correlation.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 
 ## plot_n_twins_effect.py
 
@@ -46,12 +46,12 @@ z_rho_effect_n_twin.pdf, z_rho_s_effect_n_twin.pdf, z_rho_Delta_effect_n_twin.pd
 **Input**
 
 ```
-final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_covariance_decomposition_z_scores.csv
-(made by heterogeneity_vs_regulation/analysis_code/twin_covariance_decomposition_z_scores.py);
+final_figure_data/heterogeneity_vs_regulation/analysis_data/twin_coexpression_decomposition_z_scores.csv
+(made by heterogeneity_vs_regulation/analysis_code/twin_coexpression_decomposition_z_scores.py);
 columns scenario, replicate, N, z_rho, z_rho_s, z_rho_Delta. Other values of N in the csv are ignored. No analysis is done here.
 ```
 
-* **Usage**: python3 plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
+* **Usage**: $TWINFER_PYTHON plot_n_twins_effect.py [--data CSV] [--out-dir DIR] [--plot-data-dir DIR]
 
 ## Run
 
@@ -59,8 +59,8 @@ columns scenario, replicate, N, z_rho, z_rho_s, z_rho_Delta. Other values of N i
 source env.sh                                 # from the repository root
 S=paper_analysis/extended_figures/size_effect
 # number of cross clones (causal_direction_inference): edit analysis_code/cross_correlation_n_clones_settings.json first (about 5-10 min with 3 processes)
-python3 $S/analysis_code/cross_correlation_n_clones.py
-python3 $S/plot_code/plot_n_clones_effect_cross_correlation.py
+$TWINFER_PYTHON $S/analysis_code/cross_correlation_n_clones.py
+$TWINFER_PYTHON $S/plot_code/plot_n_clones_effect_cross_correlation.py
 # number of twin pairs (heterogeneity_vs_regulation): reads the heterogeneity_vs_regulation z-score table (step 2 of paper_analysis/heterogeneity_vs_regulation), so run that first
-python3 $S/plot_code/plot_n_twins_effect.py
+$TWINFER_PYTHON $S/plot_code/plot_n_twins_effect.py
 ```

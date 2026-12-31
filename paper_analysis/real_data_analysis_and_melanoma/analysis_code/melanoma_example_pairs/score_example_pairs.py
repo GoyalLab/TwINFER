@@ -25,11 +25,11 @@ import scipy.io as sio
 # %% Settings
 REPO = pathlib.Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(REPO / "package"))
-from twinfer.inference.covariance_decomposition_z_scores import infer_with_twinfer
+from twinfer.inference.coexpression_decomposition_z_scores import infer_with_twinfer
 
 ROOT = (os.environ.get("TWINFER_PROJECT_ROOT") or sys.exit("TWINFER_PROJECT_ROOT is not set: export TWINFER_PROJECT_ROOT (or source env.sh) first"))
 FIGURE_DATA = os.path.join(ROOT, "final_figure_data", "real_data_analysis_and_melanoma")
-STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; used for the saved data folders. Same pairs in both; "panel" = group chosen in treated cells
+STUDY_NAME = {"treated": "FM01", "untreated": "FM06"}      # name in GEO; part of the names of the saved data folders. Same pairs in both; "panel" = group chosen in treated cells
 PAIRS = [("unshared", "VDR", "WRAP53"), ("unshared", "VDR", "PPT1"), ("unshared", "REST", "PML"), ("unshared", "REST", "SPCS3"),
          ("unshared", "AR", "FBXO33"), ("unshared", "AR", "WDR92"), ("unshared", "TEAD4", "SHB"), ("unshared", "TEAD1", "RAB6A"),
          ("unshared", "FOS", "HEBP1"), ("shared", "VDR", "SOX4"), ("shared", "REST", "LAMP1"), ("shared", "REST", "APEX1"),
@@ -41,7 +41,7 @@ LABEL = {"WDR92": "DNAAF10"}                                  # current HGNC sym
 def score(sample, out_root):
     """Shared / unshared decomposition of the example pairs of one sample (treated or untreated): CP10k values of the barcoded cells, the z-scores and correlations of each pair; returns the table."""
     study = STUDY_NAME[sample]
-    QC = os.path.join(FIGURE_DATA, "final_data", f"{study}_data", "qc_filtered")
+    QC = os.path.join(FIGURE_DATA, "final_data", f"melanoma_{sample}_{study}", "qc_filtered")
     X = sio.mmread(os.path.join(QC, f"{study.lower()}_qc_counts.mtx"))
     genes = np.array(open(os.path.join(QC, "genes.txt")).read().split())
     obs = pd.read_csv(os.path.join(QC, "obs_metadata.csv"), index_col=0, dtype={"replicate": str})

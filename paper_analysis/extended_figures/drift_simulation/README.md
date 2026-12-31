@@ -1,11 +1,14 @@
 # extended_figures / drift_simulation
 
+**`replicate` has two meanings.** In the archives, their manifests and all result tables, the replicate is the number of the simulation (0-99).
+Inside a simulation file, the column `replicate` is the twin: 1 or 2, the two sister cells of the clone `clone_id`.
+
 ## Code
 
 | Script | Does |
 |---|---|
-| `simulation_code/run_simulate_drift_systems.sbatch` | SLURM / shell launcher |
-| `simulation_code/simulate_drift_systems.py` | Extended figure drift_simulation, drift scenarios: simulate 100 replicates of 12,000 clones for X_Y and X_to_Y and store them as <output_dir>/drift_<network>.tar.gz, the layout the analyses |
+| `simulation_code/run_simulate_drift_replicates.sbatch` | SLURM / shell launcher |
+| `simulation_code/simulate_drift_replicates.py` | Extended figure drift_simulation, drift scenarios: simulate 100 replicates of 12,000 clones for X_Y and X_to_Y and store them as <output_dir>/drift_<network>.tar.gz, the layout the analyses |
 | `analysis_code/drift_simulation_analysis.py` | Drift simulation (k_on ramp) for the extended figure: state trajectories and the z-scores of the twin statistics, the twin cross-correlation and the hESC direction score L. |
 | `analysis_code/run_drift_simulation_analysis.sbatch` | SLURM / shell launcher |
 | `plot_code/plot_drift_simulation.py` | Drift simulation (k_on ramp) extended figure: state trajectories (mean +- SD) and the z-scores of the drift replicates. |
@@ -31,7 +34,7 @@ final_figure_data/extended_figures/drift_simulation/analysis_data/{trajectory,z_
 ```
 
 * **Plot data**: final_figure_data/extended_figures/drift_simulation/plot_data/{trajectory_plot_data.csv, z_scores_plot_data.csv}
-* **Usage**: python3 plot_drift_simulation.py
+* **Usage**: $TWINFER_PYTHON plot_drift_simulation.py
 
 ## Run
 
@@ -41,12 +44,12 @@ Scenarios where k_on of both genes drifts into one of two states after division 
 source env.sh                                 # from the repository root
 # 1. simulate: edit simulation_code/drift_settings.json first (input_dir = the heterogeneity_vs_regulation input_folder; output_dir);
 #    20 array tasks (2 networks x 10 blocks of 10 replicates), 20 cores, 8 GB, 4 h each; about 400 CPU-hours and 12 GB of disk. Set --account/--partition first.
-sbatch paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_systems.sbatch
+sbatch paper_analysis/extended_figures/drift_simulation/simulation_code/run_simulate_drift_replicates.sbatch
 # 2. analysis: edit analysis_code/drift_settings.json first (simulation_dir = the folder that holds drift_X_Y.tar.gz and drift_X_to_Y.tar.gz);
-#    array 0-1, one task per network (or: python3 drift_simulation_analysis.py <0 | 1>)
+#    array 0-1, one task per network (or: $TWINFER_PYTHON drift_simulation_analysis.py <0 | 1>)
 sbatch paper_analysis/extended_figures/drift_simulation/analysis_code/run_drift_simulation_analysis.sbatch
 # 3. plots
-python3 paper_analysis/extended_figures/drift_simulation/plot_code/plot_drift_simulation.py
+$TWINFER_PYTHON paper_analysis/extended_figures/drift_simulation/plot_code/plot_drift_simulation.py
 ```
 
 

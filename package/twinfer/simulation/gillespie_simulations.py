@@ -1218,7 +1218,7 @@ def run_simulation(update_propensities, update_matrix, pop0, time_points, n_cell
                                    
     for cell in range(n_cells):
         if verbose_flags[cell] == 1:
-            print(f"⚠️ WARNING: Cell {cell} got stuck (zero propensities).")
+            print(f"WARNING: Cell {cell} got stuck (zero propensities).")
     return samples
 
 def get_promoter_indices(species_index, gene_list):
@@ -1304,7 +1304,7 @@ def divide_mother_cell_content(
     twin_1[copy_indices] = mother_states[copy_indices]
     twin_2[copy_indices] = mother_states[copy_indices]
 
-    # total molecules available to split (your "keep mean = M" rule)
+    # twice the mother's molecules are split, so each daughter has the mother's count on average
     doubled = 2 * mother_states[partition_indices]  # shape: (n_part, n_cells)
 
     # per-cell probability for twin_1
@@ -1517,7 +1517,7 @@ def process_param_set(rows, label, base_config):
     flag = 0
     if not is_steady_state(samples = base_samples, time_points =  time_points, param_dict = full_param_dict, interaction_matrix = connectivity_matrix, gene_list = gene_list,
                            combinatorial_interaction_type = combinatorial_interaction_type):
-        print(f"⚠️ Base simulation (basal) for {label} may not be steady. Please manually verify and increase pre-division time if it has not reached steady state.")
+        print(f"WARNING: Base simulation (basal) for {label} may not be steady. Please manually verify and increase pre-division time if it has not reached steady state.")
         # Log the issue in a separate file
         error_record = {
             "id": uuid.uuid4().hex[:8],
@@ -1613,7 +1613,7 @@ def check_if_file_exists(rows, output_folder, type_name):
     """
     Check if a file for the given parameter set already exists
     """
-    # Create the pattern that matches your existing filename format
+    # File names written by process_param_set
     row_pattern = "_".join(map(str, rows))
     pattern = f"{output_folder}/df_row_{row_pattern}_*_{type_name}_*.csv"
     
@@ -1774,7 +1774,7 @@ if __name__ == "__main__":
             print(f"Warning: scale_K matrix shape {base_config['scale_K'].shape} doesn't match expected {expected_shape}")
     
     
-    start_pair = base_config["row_to_start"]  # row_to_start now refers to pair_id
+    start_pair = base_config["row_to_start"]  # row_to_start and row_to_end are values of pair_id
     end_pair = base_config["row_to_end"]
     print(f"start_pair: {start_pair}, end_pair: {end_pair}")
     row_list = []
@@ -1798,7 +1798,6 @@ if __name__ == "__main__":
             break
         
     param_sets = list(zip(row_list, labels))
-    # Modified function wrapper for joblib that sets numba threads internally
     def process_param_set_with_numba_config(rows, label, config):
         """
         Wrapper function that configures numba threads and then processes the parameter set
@@ -1806,10 +1805,9 @@ if __name__ == "__main__":
         set_num_threads(base_config['number_of_cores_per_parameter'])
         print(f"Worker process - Numba threads set to: {get_num_threads()}")
         
-        # Call your original processing function
+        # Call simulation function
         return process_param_set(rows, label, config)
 
-    # Use joblib instead of concurrent.futures
     
 
     print(f"Starting joblib with {base_config['number_parallel_processes']} parallel processes")
