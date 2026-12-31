@@ -96,14 +96,14 @@ def _labels(values):
 
 
 def load_larry(day):
-    """LARRY counts of one day (analysis_data/stage1_inputs/larry: 33,362 cells, all 25,289 genes); CP10k uses
-    total_counts."""
-    s = os.path.join(ROOT, "analysis_data", "stage1_inputs", "larry")
+    """LARRY counts of one day (final_data/mouse_LSK_LARRY/filtered: 33,362 cells, all 25,289 genes; gene names in
+    capitals); CP10k uses total_counts."""
+    s = os.path.join(FINALIZED, "LARRY_data", "filtered")
     obs = pd.read_csv(os.path.join(s, "obs_metadata.csv"), index_col=0)
-    X = sp.load_npz(os.path.join(s, "counts.npz")).tocsr().astype(np.float32)
-    g = np.array(open(os.path.join(s, "genes.txt")).read().split())
-    assert X.shape == (len(obs), len(g)) and np.all(X.data == np.round(X.data)), "staged LARRY counts"
-    keep = (obs["unit"].astype(str) == str(day)).to_numpy()
+    X = sio.mmread(os.path.join(s, "larry_qc_counts.mtx")).tocsr().astype(np.float32)
+    g = np.array(open(os.path.join(s, "genes.txt")).read().upper().split())
+    assert X.shape == (len(obs), len(g)) and np.all(X.data == np.round(X.data)), "filtered LARRY counts"
+    keep = (obs["library"].str.extract(r"_d(\d+)_")[0] == str(day)).to_numpy()
     lib = obs["total_counts"].to_numpy(float)
     return X[keep], g, g, _labels(obs["larry_clone_singletcode"])[keep], lib[keep]
 
